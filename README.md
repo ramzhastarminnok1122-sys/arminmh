@@ -1,16 +1,20 @@
-# React + Vite
+# امداد باتری شبانه‌روزی چابهار ⚡
 
-This template provides a minimal setup to get React working in Vite with HMR and some Oxlint rules.
+پلتفرم جامع درخواست آنلاین امداد خودرو، فروشگاه باتری سبک و سنگین (آذر و کارپیل از ۵۰ تا ۲۲۵ آمپر)، پشتیبان هوشمند و تور راهنمای صوتی با پشتیبانی از دیسک پایدار لیارا (Liara NodeJS).
 
-Currently, two official plugins are available:
+## استقرار در لیارا (Liara)
+فایل آماده استقرار: **`emdad-liara-masterpiece.zip`**
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+محتویات پکیج استقرار لیارا:
+- `dist/` — فایل‌های کامپایل‌شده فرانت‌اند به همراه تصاویر محصولات، عکس واقعی فروشگاه و فایل‌های راهنمای صوتی (`tour-step1..3.mp3`)
+- `server.js` — سرور NodeJS Express با دیتابیس اتمیک روی دیسک پایدار (`data/database.json`)، درگاه پرداخت آنلاین زیبال و وب‌سرویس پیامک کاوه‌نگار
+- `package.json` — پیکربندی سبک پروداکشن بدون اسکریپت `build` اضافه
+- `liara.json` — تنظیمات پورت ۳۰۰۰ و اتصال دیسک `data`
+- `liara_nginx.conf` — افزایش سقف آپلود تصاویر تا ۱۰۰ مگابایت
 
-## React Compiler
-
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
-
-## Expanding the Oxlint configuration
-
-If you are developing a production application, we recommend using TypeScript with type-aware lint rules enabled. Check out the [TS template](https://github.com/vitejs/vite/tree/main/packages/create-vite/template-react-ts) for information on how to integrate TypeScript and Oxlint's TypeScript related rules in your project.
+## اجرای محلی
+```bash
+npm install
+npm run build
+npm start
+```

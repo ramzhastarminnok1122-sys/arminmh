@@ -1,16 +1,19 @@
-import { StrictMode } from 'react'
-import { createRoot } from 'react-dom/client'
-import { BrowserRouter } from 'react-router-dom'
-import App from './App.jsx'
-import { ErrorBoundary } from './ErrorBoundary.jsx'
-import './index.css'
+import React from 'react';
+import ReactDOM from 'react-dom/client';
+import { HashRouter } from 'react-router-dom';
+import 'vazirmatn/Vazirmatn-font-face.css';
+import './styles.css';
+import App from './App';
+import { StoreProvider } from './lib/store';
+import { ToastHost } from './components/ui';
 
-createRoot(document.getElementById('root')).render(
-  <StrictMode>
-    <ErrorBoundary>
-      <BrowserRouter>
+ReactDOM.createRoot(document.getElementById('root')).render(
+  <React.StrictMode>
+    <HashRouter>
+      <StoreProvider>
         <App />
-      </BrowserRouter>
-    </ErrorBoundary>
-  </StrictMode>,
-)
+        <ToastHost />
+      </StoreProvider>
+    </HashRouter>
+  </React.StrictMode>
+);
