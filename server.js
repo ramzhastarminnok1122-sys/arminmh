@@ -480,20 +480,75 @@ app.post('/api/sms', (req, res) => {
   });
 });
 
-app.use(express.static(path.join(__dirname, 'dist'), {
+const DIST_DIR = path.join(__dirname, 'dist');
+const PUBLIC_DIR = path.join(__dirname, 'public');
+
+// حذف خودکار هرگونه Service Worker قدیمی مرورگر کاربران از نسخه‌های قبل
+app.get(['/sw.js', '/service-worker.js'], (req, res) => {
+  res.setHeader('Content-Type', 'application/javascript; charset=utf-8');
+  res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
+  res.send(
+    "self.addEventListener('install', () => self.skipWaiting());" +
+    "self.addEventListener('activate', (e) => { e.waitUntil(self.registration.unregister().then(() => self.clients.matchAll()).then((cs) => cs.forEach((c) => c.navigate(c.url)))); });"
+  );
+});
+
+app.use(express.static(DIST_DIR, {
   maxAge: '7d',
   setHeaders: (res, filePath) => {
-    if (filePath.endsWith('index.html')) {
-      res.setHeader('Cache-Control', 'no-cache');
+    if (filePath.endsWith('index.html') || filePath.endsWith('.webmanifest')) {
+      res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
+      res.setHeader('Pragma', 'no-cache');
+      res.setHeader('Expires', '0');
     }
   }
 }));
 
+// پشتیبانی تکمیلی از پوشه public
+if (fs.existsSync(PUBLIC_DIR)) {
+  app.use(express.static(PUBLIC_DIR, { maxAge: '7d' }));
+}
+
+// اگر مرورگر کاربر index.html قدیمی را کش کرده باشد و دنبال فایل هش‌شده قبلی (index-OLD.js / index-OLD.css) بگردد،
+// به جای برگرداندن اشتباهی index.html (که صفحه سفید می‌دهد)، باندل جدید فعلی را به او تحویل بده!
+app.get('/assets/:file', (req, res) => {
+  const reqFile = String(req.params.file || '');
+  const assetsDir = path.join(DIST_DIR, 'assets');
+  try {
+    if (fs.existsSync(assetsDir)) {
+      if (/^index-[A-Za-z0-9_-]+\.js$/.test(reqFile)) {
+        const currentJs = fs.readdirSync(assetsDir).find((f) => /^index-[A-Za-z0-9_-]+\.js$/.test(f));
+        if (currentJs) {
+          res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
+          res.type('application/javascript');
+          return res.sendFile(path.join(assetsDir, currentJs));
+        }
+      }
+      if (/^index-[A-Za-z0-9_-]+\.css$/.test(reqFile)) {
+        const currentCss = fs.readdirSync(assetsDir).find((f) => /^index-[A-Za-z0-9_-]+\.css$/.test(f));
+        if (currentCss) {
+          res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
+          res.type('text/css');
+          return res.sendFile(path.join(assetsDir, currentCss));
+        }
+      }
+    }
+  } catch (e) {}
+  return res.status(404).end();
+});
+
 app.get('*', (req, res) => {
-  res.sendFile(path.join(__dirname, 'dist', 'index.html'));
+  res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
+  res.setHeader('Pragma', 'no-cache');
+  res.setHeader('Expires', '0');
+  const indexFile = path.join(DIST_DIR, 'index.html');
+  if (fs.existsSync(indexFile)) {
+    return res.sendFile(indexFile);
+  }
+  res.status(503).send('در حال آماده‌سازی سامانه — لطفاً چند لحظه دیگر صفحه را رفرش کنید.');
 });
 
 const PORT = process.env.PORT || 3000;
 app.listen(PORT, '0.0.0.0', () => {
-  console.log('Server started successfully on port ' + PORT);
+  console.log('Server started successfully on port ' + PORT + ' | dist ready: ' + fs.existsSync(path.join(DIST_DIR, 'index.html')));
 });
