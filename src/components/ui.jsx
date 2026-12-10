@@ -50,6 +50,10 @@ const P = {
   banknote: <><rect x="2.5" y="6" width="19" height="12" rx="2" /><circle cx="12" cy="12" r="2.6" /><path d="M6 9.5v.01M18 14.5v.01" /></>,
   sparkle: <path d="M12 3.5 13.8 9l5.5 1.8-5.5 1.8L12 18l-1.8-5.4L4.7 10.8 10.2 9 12 3.5ZM19 15.5l.8 2.2 2.2.8-2.2.8-.8 2.2-.8-2.2-2.2-.8 2.2-.8.8-2.2Z" />,
   lock: <><rect x="4" y="11" width="16" height="10" rx="2.5" /><path d="M8 11V7a4 4 0 0 1 8 0v4" /></>,
+  minus: <path d="M5 12h14" />,
+  box: <><path d="m12 2.8 8.4 4.6v9.2L12 21.2 3.6 16.6V7.4L12 2.8Z" /><path d="m3.6 7.4 8.4 4.6 8.4-4.6M12 12v9.2" /></>,
+  globe: <><circle cx="12" cy="12" r="9" /><path d="M3.4 9h17.2M3.4 15h17.2M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18" /></>,
+  scale: <><path d="M12 3v18M6 6h12M4 13l2.5-7L9 13a2.6 2.6 0 0 1-5 0Zm11 0 2.5-7L20 13a2.6 2.6 0 0 1-5 0ZM8 21h8" /></>,
 };
 
 export function Icon({ name, size = 20, className, strokeWidth = 1.8, style }) {
@@ -64,10 +68,11 @@ export function Icon({ name, size = 20, className, strokeWidth = 1.8, style }) {
 /* ---------------- Logo ---------------- */
 export function Logo({ dark = false, small = false, brand }) {
   const s = brand || {};
+  const logoSrc = s.brandLogo || s.logoUrl;
   return (
     <span className={cn('logo', dark && 'logo-dark', small && 'logo-sm')}>
-      {s.logoUrl ? (
-        <img src={s.logoUrl} alt={s.brandShort || 'لوگو'} style={{ width: small ? 32 : 42, height: small ? 32 : 42, borderRadius: 10, objectFit: 'cover' }} />
+      {logoSrc ? (
+        <img src={logoSrc} alt={s.brandShort || 'لوگو'} style={{ width: small ? 32 : 40, height: small ? 32 : 40, borderRadius: 10, objectFit: 'cover' }} />
       ) : (
         <span className="logo-mark">
           <Icon name="bolt" size={small ? 16 : 20} />
@@ -205,19 +210,29 @@ export function Skeleton({ w = '100%', h = 16, r = 10, className, style }) {
   return <span className={cn('sk', className)} style={{ width: w, height: h, borderRadius: r, ...style }} />;
 }
 
-/* ---------------- Reveal on scroll ---------------- */
+/* ---------------- Reveal on scroll (Fast & GPU-friendly) ---------------- */
 export function Reveal({ children, delay = 0, className, style, as: Tag = 'div' }) {
   const ref = useRef(null);
   useEffect(() => {
     const el = ref.current;
     if (!el) return;
+    if (typeof IntersectionObserver === 'undefined') {
+      el.classList.add('in');
+      return;
+    }
+    const fallback = setTimeout(() => el.classList.add('in'), 380);
     const io = new IntersectionObserver(([e]) => {
-      if (e.isIntersecting) { el.classList.add('in'); io.disconnect(); }
-    }, { threshold: 0.12 });
+      if (e.isIntersecting) {
+        el.classList.add('in');
+        clearTimeout(fallback);
+        io.disconnect();
+      }
+    }, { threshold: 0.04 });
     io.observe(el);
-    return () => io.disconnect();
+    return () => { clearTimeout(fallback); io.disconnect(); };
   }, []);
-  return <Tag ref={ref} className={cn('reveal', className)} style={{ transitionDelay: `${delay}ms`, ...style }}>{children}</Tag>;
+  const fastDelay = Math.min(Number(delay || 0), 90);
+  return <Tag ref={ref} className={cn('reveal', className)} style={{ transitionDelay: `${fastDelay}ms`, ...style }}>{children}</Tag>;
 }
 
 /* ---------------- فیلد شماره موبایل با بررسی زنده ---------------- */
@@ -316,9 +331,7 @@ export function ToastHost() {
   );
 }
 
-/* ---------------- fake loading hook (skeletons) ---------------- */
-export function useFakeLoad(ms = 320) {
-  const [loading, setLoading] = useState(true);
-  useEffect(() => { const t = setTimeout(() => setLoading(false), ms); return () => clearTimeout(t); }, [ms]);
-  return loading;
+/* ---------------- Instant load (no artificial lag) ---------------- */
+export function useFakeLoad() {
+  return false;
 }

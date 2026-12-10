@@ -3,6 +3,7 @@ import { seed } from './seed';
 import { uid } from './utils';
 
 const KEY = 'chb_store_v1';
+const CART_KEY = 'chb_battery_box_v1';
 const Ctx = createContext(null);
 
 export const RANK = { new: 0, reviewing: 1, assigned: 2, enroute: 3, arrived: 4, done: 5, approved: 5 };
@@ -38,72 +39,80 @@ function migrate(s) {
   const base = seed();
   if (!s || typeof s !== 'object') return base;
 
-  const isLegacyVersion = (Number(s.__v) || 0) < 4;
+  const ver = Number(s.__v) || 0;
   const state = deepMerge(base, s);
 
-  if (isLegacyVersion) {
-    // 1. Replace old demo batteries (bt1..bt8) with real Azar & CarPile 50-225A batteries, keeping any custom admin batteries
-    const customBatteries = (s.batteries || []).filter(
-      (b) => b && b.id && !LEGACY_BATTERY_IDS.has(b.id) && !String(b.id).startsWith('bt-azar-') && !String(b.id).startsWith('bt-carpile-')
+  if (ver < 7) {
+    // ارتقا به نسخه ۶ (ورژن ۲ تمیز و استاندارد):
+    // ۱. به‌روزرسانی عکس تمامی ۲۳ باتری به باکس‌های پلمپ تمیز و باکیفیت هر آمپر، با حفظ قیمت‌های سفارشی مدیر
+    const baseMap = new Map(base.batteries.map((b) => [b.id, b]));
+    const existingMap = new Map(
+      (s.batteries || [])
+        .filter((b) => b && b.id && !LEGACY_BATTERY_IDS.has(b.id))
+        .map((b) => [b.id, b])
     );
-    state.batteries = [...base.batteries, ...customBatteries];
 
-    // 2. Upgrade legacy default phones, address, instagram & deposit wording
-    if (!state.settings.emergencyPhone || state.settings.emergencyPhone.includes('0915')) {
-      state.settings.emergencyPhone = base.settings.emergencyPhone;
-    }
-    if (!state.settings.whatsapp || state.settings.whatsapp.includes('0915')) {
-      state.settings.whatsapp = base.settings.whatsapp;
-    }
-    if (!state.settings.officePhone || state.settings.officePhone.includes('054')) {
-      state.settings.officePhone = base.settings.officePhone;
-    }
-    if (!state.settings.instagram || state.settings.instagram === 'chabahar.battery') {
-      state.settings.instagram = base.settings.instagram;
-    }
-    if (!state.settings.address || state.settings.address.includes('بلوار ملت')) {
-      state.settings.address = base.settings.address;
-    }
-    if (!state.settings.speedDialIcon) {
-      state.settings.speedDialIcon = base.settings.speedDialIcon;
-    }
-    if (state.settings.deposit?.note && state.settings.deposit.note.includes('ودیعه')) {
-      state.settings.deposit.note = base.settings.deposit.note;
-    }
+    const mergedBase = base.batteries.map((bb) => {
+      const prev = existingMap.get(bb.id);
+      if (!prev) return bb;
+      const isCustomDataUrl = typeof prev.image === 'string' && prev.image.startsWith('data:');
+      return {
+        ...bb,
+        price: Number(prev.price) > 0 ? prev.price : bb.price,
+        oldPrice: prev.oldPrice ?? null,
+        stock: prev.stock || bb.stock,
+        active: prev.active !== false,
+        type: '',
+        model: bb.model,
+        image: isCustomDataUrl ? prev.image : bb.image
+      };
+    });
 
-    // 3. Upgrade legacy technician phone
-    if (Array.isArray(state.technicians)) {
-      state.technicians = state.technicians.map((t) =>
-        t.id === 'tc1' && (!t.phone || t.phone === '09962896763' || t.phone.includes('0915'))
-          ? { ...t, phone: '09378330096', zone: base.technicians[0].zone }
-          : t
-      );
-    }
-
-    // 4. Upgrade legacy single-area to full 3-zone coverage if unmodified
-    if (!Array.isArray(state.areas) || (state.areas.length === 1 && state.areas[0]?.id === 'ar1')) {
-      state.areas = base.areas;
-    }
-
-    // 5. Remove legacy fake coupon offers (CHB15, FREEINSTALL, SAFAR30) and refresh default hero/banners/slides
-    const customOffers = (s.offers || []).filter(
-      (o) => o && !LEGACY_OFFER_CODES.has(String(o.code || '').toUpperCase()) && !['of1', 'of2', 'of3'].includes(o.id)
+    const customExtras = (s.batteries || []).filter(
+      (b) => b && b.id && !LEGACY_BATTERY_IDS.has(b.id) && !baseMap.has(b.id)
     );
-    state.offers = customOffers.length > 0 ? [...base.offers, ...customOffers] : base.offers;
+    state.batteries = [...mergedBase, ...customExtras];
+
+    // ۲. تنظیم پیش‌فرض بالای صفحه اصلی به تصویر ثابت تابلوی اصلاح‌شده (بدون اسکرول ماشین)
+    state.homeContent = {
+      ...base.homeContent,
+      ...(s.homeContent || {}),
+      hero: {
+        ...base.homeContent.hero,
+        ...(s.homeContent?.hero || {}),
+        heroMode: 'image',
+        bgDesktop: base.homeContent.hero.bgDesktop,
+        bgMobile: base.homeContent.hero.bgMobile,
+        overlayColor: '#050d24',
+        overlayOpacity: 58,
+        overlayBlur: 0,
+        badge: base.homeContent.hero.badge,
+        subtitle: base.homeContent.hero.subtitle
+      }
+    };
+
+    // ۳. به‌روزرسانی اسلایدر ۲تایی اصلاح‌شده، بنر افقی، آفرهای بدون تکرار عکس و بدون کلمه داغی، و گالری مجزا
+    state.settings.emergencyPhone = base.settings.emergencyPhone;
+    state.settings.whatsapp = base.settings.whatsapp;
+    state.settings.officePhone = base.settings.officePhone;
+    state.settings.instagram = base.settings.instagram;
+    state.settings.address = base.settings.address;
+    state.settings.tagline = base.settings.tagline;
+    state.settings.aboutShort = base.settings.aboutShort;
+    state.settings.aiConfig = { ...base.settings.aiConfig, ...(s.settings?.aiConfig || {}) };
+
+    state.areas = base.areas;
     state.banners = base.banners;
     state.slides = base.slides;
     state.faqs = base.faqs;
-    if (!s.homeContent?.hero?.bgDesktop || String(s.homeContent.hero.bgDesktop).includes('hero-van')) {
-      state.homeContent.hero = {
-        ...base.homeContent.hero,
-        title: state.homeContent?.hero?.title || base.homeContent.hero.title
-      };
-    }
+    state.galleryCats = base.galleryCats;
+    state.galleryItems = base.galleryItems;
+    state.media = base.media;
+    state.offers = base.offers;
   }
 
-  state.__v = 4;
+  state.__v = 7;
 
-  // Normalize offers without injecting fake coupon codes
   if (Array.isArray(state.offers)) {
     state.offers = state.offers.map((o) => ({
       ...o,
@@ -127,11 +136,22 @@ function loadLocal() {
   return seed();
 }
 
+function loadCart() {
+  try {
+    const raw = localStorage.getItem(CART_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (Array.isArray(parsed)) return parsed;
+    }
+  } catch (e) { /* ignore */ }
+  return [];
+}
+
 const REPORTS = [
-  { battery: 'آذر AZAR ۶۰ آمپر سیلد', oldState: 'سلول معیوب — غیرقابل شارژ', price: 6450000, note: 'باتری تعویض؛ دینام تست شد و سالم بود.' },
-  { battery: 'آذر AZAR ۵۵ آمپر سیلد', oldState: 'تخلیه کامل — نیازمند تعویض', price: 5850000, note: 'تعویض انجام شد؛ قطب‌ها سرویس شد.' },
+  { battery: 'آذر AZAR ۶۰ آمپر', oldState: 'سلول معیوب — غیرقابل شارژ', price: 6450000, note: 'باتری تعویض؛ دینام تست شد و سالم بود.' },
+  { battery: 'آذر AZAR ۵۵ آمپر', oldState: 'تخلیه کامل — نیازمند تعویض', price: 5850000, note: 'تعویض انجام شد؛ قطب‌ها سرویس شد.' },
   { battery: '—', oldState: 'باتری سالم؛ اتصالات شل', price: 250000, note: 'سرویس اتصالات و تست شارژ؛ بدون نیاز به تعویض باتری.' },
-  { battery: 'کارپیل CARPILE ۷۴ آمپر سیلد', oldState: 'کاملاً فرسوده — پایان عمر مفید', price: 8700000, note: 'نصب و تست دیجیتال انجام شد؛ گارانتی تحویل شد.' }
+  { battery: 'کارپیل CARPILE ۷۴ آمپر', oldState: 'فرسودگی کامل — پایان عمر مفید', price: 8700000, note: 'نصب و تست دیجیتال انجام شد؛ گارانتی تحویل شد.' }
 ];
 const pick = (a) => a[Math.floor(Math.random() * a.length)];
 
@@ -185,8 +205,19 @@ function simulate(s) {
 export function StoreProvider({ children }) {
   const [state, setState] = useState(loadLocal());
   const [isLoaded, setIsLoaded] = useState(false);
+  const [cart, setCart] = useState(loadCart);
+  const [cartOpen, setCartOpen] = useState(false);
 
-  // Fetch initial state from remote server
+  useEffect(() => {
+    const handleOpenCart = () => setCartOpen(true);
+    window.addEventListener('open-cart', handleOpenCart);
+    return () => window.removeEventListener('open-cart', handleOpenCart);
+  }, []);
+
+  useEffect(() => {
+    try { localStorage.setItem(CART_KEY, JSON.stringify(cart)); } catch (e) {}
+  }, [cart]);
+
   useEffect(() => {
     fetch('/api/db?t=' + Date.now())
       .then((r) => r.json())
@@ -206,11 +237,10 @@ export function StoreProvider({ children }) {
 
   const toast = (msg, type = 'success') => {
     const id = uid();
-    setToasts((t) => [...t, { id, msg, type }]);
-    setTimeout(() => setToasts((t) => t.filter((x) => x.id !== id)), 4200);
+    setToasts((t) => [...t.slice(-2), { id, msg, type }]);
+    setTimeout(() => setToasts((t) => t.filter((x) => x.id !== id)), 3800);
   };
 
-  // Save to remote server whenever state changes
   useEffect(() => {
     if (!isLoaded) return;
     try {
@@ -220,11 +250,10 @@ export function StoreProvider({ children }) {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(state)
       }).then((r) => {
-        if (!r.ok) {
-          console.error('Server DB save rejected with status', r.status);
-          if (r.status === 413) toast('خطا: حجم اطلاعات (تصاویر) برای ذخیره بسیار زیاد است!', 'error');
+        if (!r.ok && r.status === 413) {
+          toast('خطا: حجم تصویر انتخاب‌شده بیش از حد مجاز است!', 'error');
         }
-      }).catch((e) => console.warn('Failed to save to remote DB', e));
+      }).catch(() => {});
     } catch (e) { /* ignore */ }
   }, [state, isLoaded]);
 
@@ -240,6 +269,55 @@ export function StoreProvider({ children }) {
   const patch = (coll, id, part) => update((s) => ({
     ...s, [coll]: (s[coll] || []).map((x) => (x.id === id ? { ...x, ...part } : x))
   }));
+
+  /* ---------- عملیات «صندوق باتری» (سبد خرید چندتایی) ---------- */
+  const addToCart = (battery, qty = 1) => {
+    if (!battery || !battery.id) return;
+    setCart((prev) => {
+      const idx = prev.findIndex((it) => it.id === battery.id);
+      if (idx >= 0) {
+        const next = [...prev];
+        next[idx] = { ...next[idx], qty: Math.min(20, next[idx].qty + qty) };
+        return next;
+      }
+      return [
+        ...prev,
+        {
+          id: battery.id,
+          brand: battery.brand,
+          model: battery.model,
+          capacity: battery.capacity,
+          price: battery.price,
+          image: battery.image,
+          qty: Math.max(1, qty)
+        }
+      ];
+    });
+  };
+
+  const setCartQty = (id, qty) => {
+    if (qty <= 0) {
+      setCart((prev) => prev.filter((it) => it.id !== id));
+    } else {
+      setCart((prev) => prev.map((it) => (it.id === id ? { ...it, qty: Math.min(20, qty) } : it)));
+    }
+  };
+
+  const removeFromCart = (id) => setCart((prev) => prev.filter((it) => it.id !== id));
+  const clearCart = () => setCart([]);
+
+  const cartItemsResolved = useMemo(() => {
+    const batMap = new Map((state.batteries || []).map((b) => [b.id, b]));
+    return cart.map((it) => {
+      const live = batMap.get(it.id);
+      return live
+        ? { ...it, brand: live.brand, model: live.model, capacity: live.capacity, price: live.price, image: live.image }
+        : it;
+    });
+  }, [cart, state.batteries]);
+
+  const cartCount = useMemo(() => cartItemsResolved.reduce((s, it) => s + (it.qty || 1), 0), [cartItemsResolved]);
+  const cartTotal = useMemo(() => cartItemsResolved.reduce((s, it) => s + Number(it.price || 0) * (it.qty || 1), 0), [cartItemsResolved]);
 
   const validateDiscountCode = (rawCode, basePrice = 0) => {
     const clean = String(rawCode || '').trim().toUpperCase();
@@ -296,34 +374,18 @@ export function StoreProvider({ children }) {
     };
   };
 
-  // Disable rapid polling (24h) to prevent admin panel dirty-state race conditions
-  useEffect(() => {
-    if (!isLoaded) return;
-    const interval = setInterval(() => {
-      fetch('/api/db?t=' + Date.now())
-        .then((r) => r.json())
-        .then((remoteState) => {
-          if (remoteState && remoteState.__v) {
-            setState((prev) => {
-              const prevStr = JSON.stringify(prev);
-              const remoteStr = JSON.stringify(remoteState);
-              return prevStr !== remoteStr ? migrate(remoteState) : prev;
-            });
-          }
-        })
-        .catch(() => {});
-    }, 86400000);
-    return () => clearInterval(interval);
-  }, [isLoaded]);
-
   useEffect(() => {
     const iv = setInterval(() => setState((prev) => simulate(prev)), 4000);
     return () => clearInterval(iv);
   }, []);
 
   const value = useMemo(
-    () => ({ state, update, upsert, remove, patch, toast, toasts, validateDiscountCode, calculateInvoice }),
-    [state, toasts]
+    () => ({
+      state, update, upsert, remove, patch, toast, toasts,
+      validateDiscountCode, calculateInvoice,
+      cart: cartItemsResolved, cartOpen, setCartOpen, addToCart, setCartQty, removeFromCart, clearCart, cartCount, cartTotal
+    }),
+    [state, toasts, cartItemsResolved, cartOpen, cartCount, cartTotal]
   );
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

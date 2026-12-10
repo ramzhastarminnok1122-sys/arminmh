@@ -3,6 +3,7 @@ import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useStore, RANK } from '../lib/store';
 import { Btn, Icon, Reveal, SectionHead, Stars, Badge, LiveCountdown } from '../components/ui';
+import ScrollHero from '../components/ScrollHero';
 import { toFa, fmtToman, cn } from '../lib/utils';
 
 /* نبض زنده امداد — آمار واقعی همین لحظه، خودکار به‌روز می‌شود */
@@ -18,7 +19,7 @@ function LivePulse() {
         <span className="lp-dot" />
         <span><b>همین حالا:</b> {toFa(online.length)} امدادگر آنلاین</span>
         <span className="lp-sep" />
-        <span>{toFa(active.length)} ماموریت در خیابان</span>
+        <span>{toFa(active.length)} ماموریت در مسیر</span>
         <span className="lp-sep" />
         <span>امروز {toFa(todayDone.length)} خودرو راه افتاد</span>
         <span className="lp-sep" />
@@ -28,7 +29,7 @@ function LivePulse() {
   );
 }
 
-/* اسلایدشو اتوماتیک با نوار پیشرفت — محتوا کاملاً از پنل ادمین */
+/* اسلایدشو اتوماتیک با نوار پیشرفت — با تصاویر واقعی فروشگاه و نصب */
 function SlidesCarousel({ slides }) {
   const [idx, setIdx] = useState(0);
   const [key, setKey] = useState(0);
@@ -47,21 +48,30 @@ function SlidesCarousel({ slides }) {
     <section className="section tight">
       <div className="container">
         <div
-          className="carousel"
+          className="carousel graphic-fit"
           onMouseEnter={() => setPaused(true)}
           onMouseLeave={() => setPaused(false)}
           onTouchStart={() => setPaused(true)}
           onTouchEnd={() => setPaused(false)}
         >
           {slides.map((s, i) => (
-            <div key={s.id} className={cn('slide', i === idx && 'on')} aria-hidden={i !== idx}>
-              <img src={s.image} alt={s.title} loading={i === 0 ? 'eager' : 'lazy'} />
-              <div className="slide-ov">
-                {s.badge && <span className="slide-badge">{s.badge}</span>}
-                <h3>{s.title}</h3>
-                <p>{s.subtitle}</p>
-                {s.link && <Link to={s.link} className="btn btn-yellow btn-sm">مشاهده</Link>}
-              </div>
+            <div key={s.id} className={cn('slide', i === idx && 'on', s.fullGraphic && 'is-graphic')} aria-hidden={i !== idx}>
+              {s.fullGraphic ? (
+                <Link to={s.link || '/batteries'} className="slide-graphic-link" aria-label={s.title}>
+                  <img src={s.image} alt={s.title} loading={i === 0 ? 'eager' : 'lazy'} />
+                  <span className="slide-corner-cta">مشاهده و سفارش ‹</span>
+                </Link>
+              ) : (
+                <>
+                  <img src={s.image} alt={s.title} loading={i === 0 ? 'eager' : 'lazy'} />
+                  <div className="slide-ov">
+                    {s.badge && <span className="slide-badge">{s.badge}</span>}
+                    <h3>{s.title}</h3>
+                    <p>{s.subtitle}</p>
+                    {s.link && <Link to={s.link} className="btn btn-yellow btn-sm">مشاهده</Link>}
+                  </div>
+                </>
+              )}
             </div>
           ))}
           {n > 1 && (
@@ -75,7 +85,6 @@ function SlidesCarousel({ slides }) {
             </>
           )}
         </div>
-        {/* نوار آلبوم */}
         <div className="album-strip" role="tablist" aria-label="اسلایدها">
           {slides.map((s, i) => (
             <button key={s.id} className={cn('album-cell', i === idx && 'on')} onClick={() => go(i)} aria-label={s.title}>
@@ -84,7 +93,7 @@ function SlidesCarousel({ slides }) {
                 key={i === idx ? key : 'idle'}
                 style={i === idx && !paused ? { animation: 'albumFill 6s linear forwards' } : { width: i < idx ? '100%' : 0 }}
               />
-              <img src={s.image} alt="" />
+              <img src={s.image} alt="" loading="lazy" />
             </button>
           ))}
         </div>
@@ -105,53 +114,56 @@ export default function Home() {
   const galleryTop = (state.galleryItems || []).slice(0, 5);
   const AV = ['#1e6bff', '#17b26a', '#ffb800', '#8b5cf6', '#ee3a2c', '#0a94c8'];
 
+  const useInteractiveHero = (hc?.hero?.heroMode || 'image') !== 'image';
+
   return (
     <>
-      {/* ---------- Hero ---------- */}
-      <section className="hero">
-        <style dangerouslySetInnerHTML={{ __html: `
-          .hero-bg img { 
-            width: 100%; height: 100%; object-fit: cover; object-position: center 42%;
-            filter: blur(${hc.hero.overlayBlur || 0}px);
-          }
-          .hero-overlay {
-            position: absolute; inset: 0; z-index: -1;
-            background: ${hc.hero.overlayColor || '#0a1226'};
-            opacity: ${(hc.hero.overlayOpacity !== undefined ? hc.hero.overlayOpacity : 85) / 100};
-          }
-          @media (max-width: 768px) {
-            .hero-bg img.desktop { display: ${hc.hero.bgMobile ? 'none' : 'block'}; }
-            .hero-bg img.mobile { display: ${hc.hero.bgMobile ? 'block' : 'none'}; }
-          }
-          @media (min-width: 769px) {
-            .hero-bg img.mobile { display: none; }
-          }
-        `}} />
-        <div className="hero-bg">
-          <img src={hc.hero.bgDesktop || heroVan} alt="امداد باتری" className="desktop" />
-          {hc.hero.bgMobile && <img src={hc.hero.bgMobile} alt="امداد باتری موبایل" className="mobile" />}
-        </div>
-        <div className="hero-overlay" />
-        <div className="hero-glow g1" /><div className="hero-glow g2" />
-        <div className="container hero-in">
-          <div>
-            <span className="hero-badge"><i className="dot" /> {hc.hero.badge}</span>
-            <h1>{hc.hero.title}</h1>
-            <p className="hero-sub">{hc.hero.subtitle}</p>
-            <div className="hero-cta">
-              <Btn to="/emergency" variant="red" size="lg" icon="bolt">{hc.hero.cta1}</Btn>
-              <Btn to="/batteries" variant="outline-light" size="lg" iconEnd="chevron">{hc.hero.cta2}</Btn>
+      {/* ---------- Hero (نسخه ۲: تصویر ثابت تابلوی اصلاح‌شده ۱۰۰٪ فیت در کادر) ---------- */}
+      {useInteractiveHero ? (
+        <ScrollHero hero={hc.hero} phone={s.emergencyPhone} />
+      ) : (
+        <section className="hero hero-sign-fit">
+          <style dangerouslySetInnerHTML={{ __html: `
+            .hero.hero-sign-fit {
+              background: radial-gradient(circle at 50% 45%, #071948 0%, #030a1f 100%);
+            }
+            .hero.hero-sign-fit .hero-bg img {
+              width: 100%; height: 100%;
+              object-fit: contain;
+              object-position: center center;
+              filter: blur(${hc.hero.overlayBlur || 0}px);
+            }
+            .hero.hero-sign-fit .hero-overlay {
+              position: absolute; inset: 0; z-index: -1;
+              background: linear-gradient(90deg, rgba(4, 11, 30, 0.35) 0%, ${hc.hero.overlayColor || '#050d24'} 68%);
+              opacity: ${(hc.hero.overlayOpacity !== undefined ? hc.hero.overlayOpacity : 58) / 100};
+            }
+            @media (max-width: 768px) {
+              .hero-bg img.desktop { display: ${hc.hero.bgMobile ? 'none' : 'block'}; }
+              .hero-bg img.mobile { display: ${hc.hero.bgMobile ? 'block' : 'none'}; }
+            }
+            @media (min-width: 769px) {
+              .hero-bg img.mobile { display: none; }
+            }
+          `}} />
+          <div className="hero-bg">
+            <img src={hc.hero.bgDesktop || heroVan} alt="امداد باتری شبانه‌روزی چابهار" className="desktop" />
+            {hc.hero.bgMobile && <img src={hc.hero.bgMobile} alt="امداد باتری شبانه‌روزی چابهار" className="mobile" />}
+          </div>
+          <div className="hero-overlay" />
+          <div className="container hero-in hero-in-clean">
+            <div className="hero-text-glass">
+              <span className="hero-badge"><i className="dot" /> {hc.hero.badge}</span>
+              <h1>{hc.hero.title}</h1>
+              <p className="hero-sub">{hc.hero.subtitle}</p>
+              <div className="hero-cta">
+                <Btn to="/emergency" variant="red" size="lg" icon="bolt">{hc.hero.cta1}</Btn>
+                <Btn to="/batteries" variant="outline-light" size="lg" iconEnd="chevron">{hc.hero.cta2}</Btn>
+              </div>
             </div>
           </div>
-          <div className="hero-visual">
-            <div className="battery-hero">
-              <Icon name="battery" size={92} strokeWidth={1.1} />
-            </div>
-            <div className="hero-card hc1"><Icon name="clock" size={18} /> ارسال و نصب <b>رایگان در محل</b></div>
-            <div className="hero-card hc2"><Icon name="shield" size={18} /> باتری ۵۰ تا ۲۲۵ آمپر <b>با گارانتی</b></div>
-          </div>
-        </div>
-      </section>
+        </section>
+      )}
 
       {/* ---------- نبض زنده امداد ---------- */}
       <LivePulse />
@@ -161,7 +173,7 @@ export default function Home() {
         <div className="container trust-strip">
           <div className="trust-grid">
             {hc.trust.items.map((t, i) => (
-              <Reveal key={i} delay={i * 80} className="trust-item">
+              <Reveal key={i} delay={i * 40} className="trust-item">
                 <span className="trust-ic"><Icon name={t.icon} size={22} /></span>
                 <span><b>{t.title}</b><span>{t.desc}</span></span>
               </Reveal>
@@ -176,14 +188,14 @@ export default function Home() {
           <div className="container">
             <div className="stats-row">
               {hc.stats.items.map((it, i) => (
-                <Reveal key={i} delay={i * 70} className="stat-cell"><b>{it.n}</b><span>{it.l}</span></Reveal>
+                <Reveal key={i} delay={i * 40} className="stat-cell"><b>{it.n}</b><span>{it.l}</span></Reveal>
               ))}
             </div>
           </div>
         </section>
       )}
 
-      {/* ---------- اسلایدشو تبلیغاتی ---------- */}
+      {/* ---------- اسلایدشو ---------- */}
       {slides.length > 0 && <SlidesCarousel slides={slides} />}
 
       {/* ---------- Services ---------- */}
@@ -198,7 +210,7 @@ export default function Home() {
             />
             <div className="cards-grid">
               {services.map((sv, i) => (
-                <Reveal key={sv.id} delay={i * 80}>
+                <Reveal key={sv.id} delay={i * 40}>
                   <div className="card" style={{ height: '100%' }}>
                     <span className="svc-ic"><Icon name={sv.icon} size={25} /></span>
                     <h3>{sv.title}</h3>
@@ -222,27 +234,27 @@ export default function Home() {
         <section className="section section-alt">
           <div className="container">
             <SectionHead
-              kicker="فرصت‌های محدود با تایمر زنده"
+              kicker="مزایای خرید مستقیم"
               title={hc.offers.title}
               desc={hc.offers.desc}
-              action={<Btn to="/offers" variant="ghost" iconEnd="chevron">مشاهده همه آفرها</Btn>}
+              action={<Btn to="/offers" variant="ghost" iconEnd="chevron">مشاهده همه طرح‌ها</Btn>}
             />
             {banner && (
               <Reveal className="banner-hero" style={{ marginBottom: 26 }}>
-                <img src={banner.imageDesktop} alt={banner.title} />
+                <img src={banner.imageDesktop} alt={banner.title} loading="lazy" />
                 <span className="discount-chip">{banner.discount}</span>
                 <div className="banner-ov">
                   <div><h3>{banner.title}</h3><p>{banner.subtitle}</p></div>
-                  <Btn to={banner.link} variant="yellow" iconEnd="chevron">شروع کنید</Btn>
+                  <Btn to={banner.link} variant="yellow" iconEnd="chevron">مشاهده فروشگاه</Btn>
                 </div>
               </Reveal>
             )}
             <div className="cards-grid g3">
               {offers.map((o, i) => (
-                <Reveal key={o.id} delay={i * 90}>
+                <Reveal key={o.id} delay={i * 45}>
                   <div className="card offer-card" style={{ height: '100%' }}>
                     <span className="offer-thumb" style={{ position: 'relative' }}>
-                      {o.image ? <img src={o.image} alt={o.title} /> : <Icon name="tag" size={40} />}
+                      {o.image ? <img src={o.image} alt={o.title} loading="lazy" /> : <Icon name="tag" size={40} />}
                       {o.discountPercent > 0 && (
                         <span className="off-tag" style={{ top: 10, insetInlineStart: 10 }}>{toFa(o.discountPercent)}٪ تخفیف</span>
                       )}
@@ -302,11 +314,11 @@ export default function Home() {
               kicker="اعتماد شما، سرمایه ما"
               title={hc.reviews.title}
               desc={hc.reviews.desc}
-              action={<Btn to="/reviews" variant="ghost" iconEnd="chevron">مشاهده همه نظرات و رسانه‌ها</Btn>}
+              action={<Btn to="/reviews" variant="ghost" iconEnd="chevron">ثبت نظر و مشاهده همه دیدگاه‌ها</Btn>}
             />
             <div className="cards-grid g3">
               {reviews.map((r, i) => (
-                <Reveal key={r.id} delay={i * 90}>
+                <Reveal key={r.id} delay={i * 45}>
                   <div className="card review-card" style={{ height: '100%' }}>
                     <span className="quote-ic">”</span>
                     <Badge tone="amber" className="featured-flag"><Icon name="star" size={12} /> نظر برگزیده</Badge>
@@ -329,14 +341,14 @@ export default function Home() {
         <section className="section tight">
           <div className="container">
             <SectionHead
-              kicker="به روایت تصویر"
-              title="گالری عملیات"
-              desc="گوشه‌ای از ماموریت‌های واقعی تیم ما در شهر و جاده."
+              kicker="به روایت تصویر واقعی"
+              title="گالری فروشگاه و عملیات"
+              desc="تصاویر واقعی موجودی باتری‌ها و خدمات نصب در چابهار و حومه."
               action={<Btn to="/gallery" variant="ghost" iconEnd="chevron">مشاهده گالری کامل</Btn>}
             />
             <div className="gallery-strip">
               {galleryTop.map((g, i) => (
-                <Reveal key={g.id} delay={i * 60} className="gallery-strip-item">
+                <Reveal key={g.id} delay={i * 35} className="gallery-strip-item">
                   <img src={g.image} alt={g.title} loading="lazy" />
                   <span>{g.title}</span>
                 </Reveal>

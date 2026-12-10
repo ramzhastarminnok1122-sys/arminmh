@@ -1,21 +1,23 @@
 import React, { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useStore } from '../lib/store';
-import { Btn, Icon, Modal, Field, Badge, useFakeLoad, Skeleton, Reveal, Empty } from '../components/ui';
+import { Btn, Icon, Modal, Field, Badge, Empty } from '../components/ui';
 import { cn, isMobile, normPhone, toFa, toEn, fmtToman, uid, loyaltyOf } from '../lib/utils';
 import { notifyOwner, fmMoney } from '../lib/notify';
 
 const CUST_KEY = 'chb_customer';
 
 export default function Batteries() {
-  const { state, update, toast, validateDiscountCode } = useStore();
+  const {
+    state, update, toast, validateDiscountCode,
+    cart, addToCart, setCartQty, cartCount, setCartOpen
+  } = useStore();
   const nav = useNavigate();
   const [acct] = useState(() => {
     try { return JSON.parse(localStorage.getItem(CUST_KEY)) || null; } catch { return null; }
   });
   const loy = acct ? loyaltyOf(state, acct.phone) : null;
   const loyDisc = loy?.discount || 0;
-  const loading = useFakeLoad();
 
   const [category, setCategory] = useState('all'); // all | light | semi | heavy
   const [brand, setBrand] = useState('');
@@ -42,6 +44,12 @@ export default function Batteries() {
   const all = (state.batteries || []).filter((b) => b.active !== false);
   const brands = [...new Set(all.map((b) => b.brand))];
   const caps = [...new Set(all.map((b) => b.capacity))].sort((a, b) => a - b);
+
+  const cartQtyMap = useMemo(() => {
+    const m = new Map();
+    cart.forEach((it) => m.set(it.id, it.qty));
+    return m;
+  }, [cart]);
 
   const list = useMemo(() => {
     const qClean = toEn(q).trim().toLowerCase();
@@ -123,7 +131,7 @@ export default function Batteries() {
     });
     setOrderFor(null);
     setTouched(false);
-    toast(totalDiscPercent > 0 ? `سفارش ثبت شد — ${toFa(totalDiscPercent)}٪ تخفیف اعمال شد!` : 'سفارش ثبت شد؛ اکنون به درگاه پرداخت منتقل می‌شوید.');
+    toast(totalDiscPercent > 0 ? `سفارش ثبت شد — ${toFa(totalDiscPercent)}٪ تخفیف اعمال شد!` : 'سفارش ثبت شد؛ در حال انتقال به درگاه پرداخت...');
     nav(`/pay?order=${order.id}`, { replace: true });
   };
 
@@ -131,12 +139,26 @@ export default function Batteries() {
     <div className="page">
       <div className="container">
         <div className="page-head" style={{ textAlign: 'center' }}>
-          <span className="kicker">ارسال و نصب رایگان در چابهار و حومه • ارسال باتری سنگین تا ۱۵۰ کیلومتر</span>
+          <span className="kicker">ارسال، نصب و تست دینام رایگان در چابهار و مرز ریمدان • امداد سنگین تا ۱۵۰ کیلومتر</span>
           <h1>فروشگاه و لیست قیمت روز باتری</h1>
           <p style={{ marginInline: 'auto' }}>
-            عرضه مستقیم باتری‌های آکبند <b>آذر (AZAR)</b> و <b>کارپیل (اشجع)</b> از ۵۰ تا ۲۲۵ آمپر با گارانتی معتبر شرکتی — سفارش مستقیم بدون نیاز به ثبت مدل خودرو.
+            عرضه مستقیم باتری‌های آکبند <b>آذر (AZAR)</b>، <b>کارپیل (اشجع)</b>، <b>کومهو (وایا باتری)</b> و <b>ای‌پلاس (دورنا باتری)</b> از ۵۰ تا ۲۲۵ آمپر با گارانتی معتبر شرکتی.
           </p>
         </div>
+
+        {/* نوار سریع صندوق باتری در صورت انتخاب آیتم */}
+        {cartCount > 0 && (
+          <div className="cart-inline-banner" onClick={() => setCartOpen(true)}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+              <span className="cart-head-ic"><Icon name="box" size={19} /></span>
+              <div>
+                <b>{toFa(cartCount)} عدد باتری در «صندوق باتری» شما آماده ثبت است</b>
+                <small style={{ display: 'block', color: 'var(--muted)' }}>می‌توانید باتری دیگری اضافه کنید یا یکجا تسویه نمایید.</small>
+              </div>
+            </div>
+            <Btn variant="primary" size="sm" iconEnd="chevron">مشاهده صندوق باتری</Btn>
+          </div>
+        )}
 
         {loy && loyDisc > 0 && (
           <div className="loyalty-card" style={{ padding: '16px 20px', marginBottom: 22 }}>
@@ -175,7 +197,7 @@ export default function Batteries() {
             placeholder="جستجوی آمپر، برند یا خودرو..."
           />
           <select className="input" value={brand} onChange={(e) => setBrand(e.target.value)}>
-            <option value="">همه برندها (آذر و کارپیل)</option>
+            <option value="">همه برندها</option>
             {brands.map((b) => <option key={b} value={b}>{b}</option>)}
           </select>
           <select className="input" value={cap} onChange={(e) => setCap(e.target.value)}>
@@ -189,108 +211,115 @@ export default function Batteries() {
           </select>
         </div>
 
-        {loading ? (
-          <div className="cards-grid g3">
-            {[...Array(6)].map((_, i) => (
-              <div key={i} className="card">
-                <Skeleton h={160} r={14} />
-                <Skeleton h={22} w="55%" style={{ marginTop: 14 }} />
-                <Skeleton h={15} w="80%" style={{ marginTop: 8 }} />
-              </div>
-            ))}
-          </div>
-        ) : list.length === 0 ? (
+        {list.length === 0 ? (
           <Empty icon="battery" title="باتری با این فیلترها پیدا نشد" desc="فیلترها را تغییر دهید یا برای مشاوره رایگان تماس بگیرید." />
         ) : (
           <div className="cards-grid g3">
-            {list.map((b, i) => {
+            {list.map((b) => {
               const hasRealOldPrice = Boolean(b.oldPrice && b.oldPrice > b.price);
               const finalDisplayPrice = calcFinalBatteryPrice(b.price);
               const strikePrice = hasRealOldPrice ? b.oldPrice : (totalDiscPercent > 0 ? b.price : null);
               const off = strikePrice ? Math.max(1, Math.round((1 - finalDisplayPrice / strikePrice) * 100)) : 0;
+              const qtyInCart = cartQtyMap.get(b.id) || 0;
 
               return (
-                <Reveal key={b.id} delay={(i % 3) * 60}>
-                  <div className="card battery-card" style={{ height: '100%' }}>
-                    <div className="battery-img">
-                      <img src={b.image} alt={`${b.brand} ${b.model}`} loading="lazy" />
-                      {off > 0 ? (
-                        <span className="off-tag">{toFa(off)}٪ تخفیف</span>
-                      ) : (
-                        <span className="off-tag" style={{ background: 'var(--navy)', color: '#fff' }}>نصب رایگان</span>
-                      )}
-                    </div>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 8 }}>
-                      <h3>
-                        {b.brand} <span style={{ color: 'var(--muted)', fontWeight: 600, fontSize: '.95rem' }}>{b.model}</span>
-                      </h3>
-                      {b.stock === 'in' && <Badge tone="green">موجود</Badge>}
-                      {b.stock === 'low' && <Badge tone="amber">آخرین موجودی</Badge>}
-                      {b.stock === 'out' && <Badge tone="gray">ناموجود</Badge>}
-                    </div>
-                    <div className="spec-chips" style={{ marginTop: 10 }}>
-                      <Badge tone="brand">{toFa(b.capacity)} آمپر</Badge>
-                      <Badge tone="gray">CCA {toFa(b.cca)}</Badge>
-                      <Badge tone="gray">{b.type}</Badge>
-                      <Badge tone="violet">{toFa(b.warranty)} ماه گارانتی</Badge>
-                    </div>
-                    {b.suitable && (
-                      <p style={{ fontSize: '.84rem', color: 'var(--muted)', margin: '6px 0 14px' }}>
-                        کاربرد رایج: {b.suitable}
-                      </p>
+                <div key={b.id} className="card battery-card" style={{ height: '100%' }}>
+                  <div className="battery-img">
+                    <img src={b.image} alt={`${b.brand} ${b.model}`} loading="lazy" decoding="async" />
+                    {off > 0 ? (
+                      <span className="off-tag">{toFa(off)}٪ تخفیف</span>
+                    ) : (
+                      <span className="off-tag" style={{ background: 'var(--navy)', color: '#fff' }}>نصب رایگان</span>
                     )}
+                  </div>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 8 }}>
+                    <h3>
+                      {b.brand} <span style={{ color: 'var(--muted)', fontWeight: 600, fontSize: '.95rem' }}>{b.model}</span>
+                    </h3>
+                    {b.stock === 'in' && <Badge tone="green">موجود</Badge>}
+                    {b.stock === 'low' && <Badge tone="amber">آخرین موجودی</Badge>}
+                    {b.stock === 'out' && <Badge tone="gray">ناموجود</Badge>}
+                  </div>
+                  <div className="spec-chips" style={{ marginTop: 10 }}>
+                    <Badge tone="brand">{toFa(b.capacity)} آمپر</Badge>
+                    {b.cca ? <Badge tone="gray">CCA {toFa(b.cca)}</Badge> : null}
+                    {b.type && String(b.type).trim() !== '' ? <Badge tone="gray">{b.type}</Badge> : null}
+                    <Badge tone="violet">{toFa(b.warranty)} ماه گارانتی</Badge>
+                  </div>
+                  {b.suitable && (
+                    <p style={{ fontSize: '.84rem', color: 'var(--muted)', margin: '6px 0 14px' }}>
+                      کاربرد رایج: {b.suitable}
+                    </p>
+                  )}
 
-                    <div className="dual-price-box" style={{ marginTop: 'auto', paddingTop: 12, borderTop: '1px dashed var(--line)' }}>
-                      {strikePrice && (
-                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
-                          <span style={{ fontSize: '0.78rem', color: 'var(--muted)' }}>قیمت قبل:</span>
-                          <s className="old-price-strike" style={{ textDecoration: 'line-through', color: '#94a3b8', fontSize: '0.92rem', fontWeight: 600 }}>
-                            {fmtToman(strikePrice)}
-                          </s>
-                        </div>
-                      )}
-                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 8, marginTop: strikePrice ? 4 : 0 }}>
-                        <span style={{ fontSize: '0.82rem', fontWeight: 700, color: 'var(--ink)' }}>قیمت روز (با نصب رایگان):</span>
-                        <b className="new-price-brand" style={{ color: 'var(--brand)', fontSize: '1.35rem', fontWeight: 900 }}>
-                          {fmtToman(finalDisplayPrice)}
-                        </b>
+                  <div className="dual-price-box" style={{ marginTop: 'auto', paddingTop: 12, borderTop: '1px dashed var(--line)' }}>
+                    {strikePrice && (
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+                        <span style={{ fontSize: '0.78rem', color: 'var(--muted)' }}>قیمت قبل:</span>
+                        <s className="old-price-strike" style={{ textDecoration: 'line-through', color: '#94a3b8', fontSize: '0.92rem', fontWeight: 600 }}>
+                          {fmtToman(strikePrice)}
+                        </s>
                       </div>
+                    )}
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 8, marginTop: strikePrice ? 4 : 0 }}>
+                      <span style={{ fontSize: '0.82rem', fontWeight: 700, color: 'var(--ink)' }}>قیمت روز (با نصب رایگان):</span>
+                      <b className="new-price-brand" style={{ color: 'var(--brand)', fontSize: '1.32rem', fontWeight: 900 }}>
+                        {fmtToman(finalDisplayPrice)}
+                      </b>
                     </div>
+                  </div>
 
-                    <div className="battery-actions">
+                  <div className="battery-actions">
+                    <Btn
+                      variant="primary"
+                      icon="bolt"
+                      size="sm"
+                      disabled={b.stock === 'out'}
+                      onClick={() => {
+                        setOrderFor(b);
+                        setTouched(false);
+                      }}
+                    >
+                      {b.stock === 'out' ? 'ناموجود' : 'خرید فوری'}
+                    </Btn>
+
+                    {qtyInCart > 0 ? (
+                      <div className="card-cart-stepper">
+                        <button type="button" onClick={() => setCartQty(b.id, qtyInCart + 1)} aria-label="افزایش">+</button>
+                        <span onClick={() => setCartOpen(true)} title="مشاهده صندوق باتری">{toFa(qtyInCart)} در صندوق</span>
+                        <button type="button" onClick={() => setCartQty(b.id, qtyInCart - 1)} aria-label="کاهش">−</button>
+                      </div>
+                    ) : (
                       <Btn
-                        variant="primary"
-                        icon="battery"
+                        variant="ghost"
+                        icon="box"
                         size="sm"
                         disabled={b.stock === 'out'}
                         onClick={() => {
-                          setOrderFor(b);
-                          setTouched(false);
+                          addToCart(b, 1);
+                          toast(`${b.brand} (${toFa(b.capacity)} آمپر) به صندوق باتری اضافه شد 🧰`);
                         }}
                       >
-                        {b.stock === 'out' ? 'ناموجود' : 'سفارش و نصب رایگان'}
+                        + صندوق باتری
                       </Btn>
-                      <Btn href={`tel:${state.settings.emergencyPhone.replace(/\s/g, '')}`} variant="ghost" icon="phone" size="sm">
-                        تماس
-                      </Btn>
-                    </div>
+                    )}
                   </div>
-                </Reveal>
+                </div>
               );
             })}
           </div>
         )}
 
-        <p style={{ textAlign: 'center', color: 'var(--muted)', fontSize: '.86rem', marginTop: 32 }}>
-          <Icon name="info" size={14} /> تمامی قیمت‌ها با احتساب تحویل باتری فرسوده (داغی) هم‌آمپر و همراه با ارسال، نصب و تست دینام رایگان در چابهار و حومه است.
+        <p style={{ textAlign: 'center', color: 'var(--muted)', fontSize: '.88rem', marginTop: 32, fontWeight: 600 }}>
+          <Icon name="info" size={15} /> تمامی قیمت‌ها به همراه ارسال، نصب و تست دینام رایگان در چابهار و مرز ریمدان می‌باشد.
         </p>
       </div>
 
-      {/* مودال سفارش مستقیم باتری — بدون اجبار به انتخاب خودرو */}
+      {/* مودال خرید فوری تکی — باز شدن آنی بدون تاخیر */}
       <Modal
         open={!!orderFor}
         onClose={() => setOrderFor(null)}
-        title={orderFor ? `سفارش مستقیم ${orderFor.brand} — ${orderFor.model}` : ''}
+        title={orderFor ? `ثبت سریع سفارش — ${orderFor.brand} ${orderFor.model}` : ''}
         footer={
           <>
             <Btn variant="ghost" onClick={() => setOrderFor(null)}>انصراف</Btn>
@@ -308,7 +337,7 @@ export default function Batteries() {
                 <b>{orderFor.brand} — {orderFor.model} ({toFa(orderFor.capacity)} آمپر)</b>
               </div>
               <div className="sum-row">
-                <span>ارسال و نصب در چابهار و حومه</span>
+                <span>ارسال، نصب و تست دینام (چابهار و مرز ریمدان)</span>
                 <b style={{ color: 'var(--green)' }}>رایگان ✔</b>
               </div>
               {appliedOffer && (
@@ -318,7 +347,7 @@ export default function Batteries() {
                 </div>
               )}
               <div className="sum-row">
-                <span>مبلغ قابل پرداخت (با احتساب داغی)</span>
+                <span>مبلغ قابل پرداخت</span>
                 <b style={{ color: 'var(--brand)', fontSize: '1.2rem' }}>{fmtToman(calcFinalBatteryPrice(orderFor.price))}</b>
               </div>
             </div>
@@ -351,12 +380,12 @@ export default function Batteries() {
                   placeholder="نام و نام خانوادگی"
                 />
               </Field>
-              <Field label="شماره موبایل" error={touched && !isMobile(form.phone) && 'شماره معتبر وارد کنید'}>
+              <Field label="شماره موبایل" error={touched && !isMobile(form.phone) && 'شماره موبایل معتبر وارد کنید'}>
                 <input
                   className={cn('input', touched && !isMobile(form.phone) && 'err')}
                   value={form.phone}
                   onChange={(e) => setForm({ ...form, phone: e.target.value })}
-                  placeholder="0937 833 0096"
+                  placeholder="0915 123 4567"
                   dir="ltr"
                 />
               </Field>
@@ -366,7 +395,7 @@ export default function Batteries() {
                   rows={2}
                   value={form.address}
                   onChange={(e) => setForm({ ...form, address: e.target.value })}
-                  placeholder="چابهار، نام خیابان، کوچه و پلاک..."
+                  placeholder="چابهار، منطقه آزاد یا مسیر مرز ریمدان..."
                 />
               </Field>
               <Field label="توضیحات دلخواه (اختیاری — نیازی به ثبت مدل خودرو نیست)" className="span2">

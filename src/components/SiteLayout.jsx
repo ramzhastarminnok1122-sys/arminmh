@@ -5,16 +5,32 @@ import { Icon, Logo, Btn } from './ui';
 import { toFa, cn } from '../lib/utils';
 import Chatbot from './Chatbot';
 import TourGuide from './TourGuide';
+import Preloader from './Preloader';
+import VpnBanner from './VpnBanner';
+import CartDrawer from './CartDrawer';
 
 const NAV = [
   { to: '/', label: 'خانه' },
-  { to: '/services', label: 'خدمات' },
   { to: '/batteries', label: 'فروشگاه باتری' },
+  { to: '/services', label: 'خدمات' },
   { to: '/offers', label: 'طرح‌های ویژه' },
-  { to: '/areas', label: 'مناطق تحت پوشش' },
-  { to: '/about', label: 'درباره ما' },
-  { to: '/faq', label: 'سوالات متداول' },
+  { to: '/areas', label: 'مناطق پوشش' },
+  { to: '/reviews', label: 'نظرات' },
   { to: '/contact', label: 'تماس با ما' }
+];
+
+const ALL_DRAWER_LINKS = [
+  { to: '/', label: 'خانه' },
+  { to: '/batteries', label: 'فروشگاه و لیست قیمت باتری' },
+  { to: '/services', label: 'خدمات تخصصی در محل' },
+  { to: '/offers', label: 'طرح‌های ویژه' },
+  { to: '/areas', label: 'مناطق تحت پوشش (چابهار و ریمدان)' },
+  { to: '/reviews', label: 'نظرات مشتریان و ثبت دیدگاه' },
+  { to: '/gallery', label: 'گالری تصاویر واقعی' },
+  { to: '/faq', label: 'سوالات متداول' },
+  { to: '/about', label: 'درباره ما' },
+  { to: '/contact', label: 'پشتیبانی و تماس با ما' },
+  { to: '/terms', label: 'قوانین و مقررات حقوقی' }
 ];
 
 const MOBILE_NAV = [
@@ -25,30 +41,28 @@ const MOBILE_NAV = [
   { to: '/account', label: 'حساب من', icon: 'user' }
 ];
 
-/* دکمهٔ شناور هوشمند موبایل — پشتیبان هوشمند، راهنمای صوتی، تماس، پیگیری، منو */
+/* دکمهٔ شناور دایره‌ای موبایل — پشتیبان هوشمند، صندوق باتری، راهنمای صوتی، تماس، فهرست */
 function SpeedDial({ phone, onMenu }) {
-  const { state } = useStore();
+  const { state, setCartOpen, cartCount } = useStore();
   const [open, setOpen] = useState(false);
   const iconSrc = state.settings?.speedDialIcon || '/assets/speed-dial-icon.png';
   const items = [
-    { icon: 'sparkle', label: 'پشتیبان هوشمند', action: () => window.dispatchEvent(new CustomEvent('open-chatbot')), cls: 'sd-amber' },
-    { icon: 'headset', label: 'راهنمای صوتی سایت', action: () => window.dispatchEvent(new CustomEvent('open-tour')), cls: 'sd-blue' },
+    { icon: 'sparkle', label: 'پشتیبان هوشمند آنلاین', action: () => window.dispatchEvent(new CustomEvent('open-chatbot')), cls: 'sd-amber' },
+    { icon: 'box', label: `صندوق باتری${cartCount > 0 ? ` (${toFa(cartCount)})` : ''}`, action: () => setCartOpen(true), cls: 'sd-blue' },
+    { icon: 'search', label: 'راهنمای تصویری گام‌به‌گام', action: () => window.dispatchEvent(new CustomEvent('open-tour')), cls: 'sd-blue' },
     { icon: 'phone', label: 'تماس فوری با امداد', href: `tel:${(phone || '').replace(/\s/g, '')}`, cls: 'sd-green' },
-    { icon: 'pin', label: 'پیگیری درخواست', to: '/track', cls: 'sd-blue' },
-    { icon: 'menu', label: 'فهرست کامل سایت', action: onMenu, cls: 'sd-navy' }
+    { icon: 'menu', label: 'فهرست کامل بخش‌ها', action: onMenu, cls: 'sd-navy' }
   ];
   return (
     <div className={cn('speed-dial', open && 'open')}>
       {open && <div className="sd-ov" onClick={() => setOpen(false)} />}
       <div className="sd-items">
         {items.map((it, i) => (
-          <span key={i} className="sd-item" style={{ transitionDelay: open ? `${i * 45}ms` : '0ms' }}>
+          <span key={i} className="sd-item" style={{ transitionDelay: open ? `${i * 32}ms` : '0ms' }}>
             <span className="sd-lbl">{it.label}</span>
             {it.href
               ? <a className={cn('sd-btn', it.cls)} href={it.href} onClick={() => setOpen(false)} aria-label={it.label}><Icon name={it.icon} size={20} /></a>
-              : it.to
-                ? <Link className={cn('sd-btn', it.cls)} to={it.to} onClick={() => setOpen(false)} aria-label={it.label}><Icon name={it.icon} size={20} /></Link>
-                : <button type="button" className={cn('sd-btn', it.cls)} onClick={() => { setOpen(false); if (it.action) it.action(); }} aria-label={it.label}><Icon name={it.icon} size={20} /></button>}
+              : <button type="button" className={cn('sd-btn', it.cls)} onClick={() => { setOpen(false); if (it.action) it.action(); }} aria-label={it.label}><Icon name={it.icon} size={20} /></button>}
           </span>
         ))}
       </div>
@@ -64,15 +78,14 @@ function SpeedDial({ phone, onMenu }) {
 }
 
 export default function SiteLayout() {
-  const { state } = useStore();
+  const { state, cartCount, setCartOpen } = useStore();
   const s = state.settings;
   const [open, setOpen] = useState(false);
   const loc = useLocation();
   useEffect(() => { setOpen(false); }, [loc.pathname]);
 
-  // سوایپ موبایل: از لبهٔ راست = باز شدن منو، به راست = بستن
   useEffect(() => {
-    let sx = 0, sy = 0, t0 = 0;
+    let sx = 0, sy = 0, t0 = Date.now();
     const start = (e) => { const t = e.touches[0]; sx = t.clientX; sy = t.clientY; t0 = Date.now(); };
     const end = (e) => {
       const t = e.changedTouches[0];
@@ -88,6 +101,9 @@ export default function SiteLayout() {
 
   return (
     <div className="site-root">
+      <Preloader />
+      <VpnBanner />
+
       {s.status !== 'active' && (
         <div className={cn('status-banner', s.status)} role="alert">
           <div className="container">
@@ -98,19 +114,31 @@ export default function SiteLayout() {
 
       <header className="site-header">
         <div className="container header-in">
-          <Link to="/" aria-label={s.brandName}><Logo brand={s} /></Link>
+          <Link to="/" className="header-logo-link" aria-label={s.brandName}><Logo small brand={s} /></Link>
           <nav className="main-nav" aria-label="ناوبری اصلی">
             {NAV.map((n) => <NavLink key={n.to} to={n.to} end={n.to === '/'}>{n.label}</NavLink>)}
           </nav>
           <div className="header-cta">
             <a className="phone-chip" href={`tel:${s.emergencyPhone.replace(/\s/g, '')}`} title="تماس مستقیم با امداد">
-              <Icon name="phone" size={16} />{toFa(s.emergencyPhone)}
+              <Icon name="phone" size={15} /><span>{toFa(s.emergencyPhone)}</span>
             </a>
-            <Link to="/tech/login" className="tech-entry-link" title="ورود امدادگران"><Icon name="truck" size={15} /> ورود امدادگر</Link>
+
+            <button
+              type="button"
+              className="cart-header-btn"
+              onClick={() => setCartOpen(true)}
+              aria-label="صندوق باتری"
+              title="صندوق باتری (سفارش یک یا چند باتری)"
+            >
+              <Icon name="box" size={18} />
+              <span className="cart-btn-label">صندوق باتری</span>
+              {cartCount > 0 && <i className="cart-count-badge">{toFa(cartCount)}</i>}
+            </button>
+
             <AccountBtn />
-            <Btn to="/emergency" variant="red" icon="bolt" size="sm">درخواست امداد</Btn>
-            <button type="button" className="icon-btn menu-btn" onClick={() => setOpen(true)} aria-label="منو">
-              <Icon name="menu" size={24} />
+            <Btn to="/emergency" variant="red" icon="bolt" size="sm" className="header-em-btn">درخواست امداد</Btn>
+            <button type="button" className="icon-btn menu-btn" onClick={() => setOpen(true)} aria-label="فهرست">
+              <Icon name="menu" size={23} />
             </button>
           </div>
         </div>
@@ -123,18 +151,25 @@ export default function SiteLayout() {
             <Logo small brand={s} />
             <button type="button" className="icon-btn" onClick={() => setOpen(false)} aria-label="بستن"><Icon name="x" size={20} /></button>
           </div>
-          {NAV.map((n) => <NavLink key={n.to} to={n.to} end={n.to === '/'}>{n.label}</NavLink>)}
-          <NavLink to="/track"><Icon name="pin" size={17} /> پیگیری درخواست</NavLink>
-          <NavLink to="/account"><Icon name="user" size={17} /> حساب کاربری</NavLink>
+          {ALL_DRAWER_LINKS.map((n) => <NavLink key={n.to} to={n.to} end={n.to === '/'}>{n.label}</NavLink>)}
+          <NavLink to="/track"><Icon name="pin" size={17} /> پیگیری وضعیت امداد</NavLink>
+          <NavLink to="/account"><Icon name="user" size={17} /> حساب کاربری و گاراژ من</NavLink>
+          <button
+            type="button"
+            onClick={() => { setOpen(false); setCartOpen(true); }}
+            className="drawer-action-btn"
+          >
+            🧰 صندوق باتری {cartCount > 0 ? `(${toFa(cartCount)} عدد)` : ''}
+          </button>
           <button
             type="button"
             onClick={() => { setOpen(false); window.dispatchEvent(new CustomEvent('open-tour')); }}
-            style={{ background: 'rgba(30,107,255,.12)', border: '1px solid rgba(30,107,255,.28)', color: 'var(--brand)', borderRadius: 12, padding: '10px 14px', fontFamily: 'inherit', fontWeight: 800, cursor: 'pointer', textAlign: 'right', marginTop: 8 }}
+            className="drawer-action-btn tour"
           >
-            🔊 پخش راهنمای صوتی سایت
+            🧭 راهنمای تصویری گام‌به‌گام
           </button>
           <div style={{ marginTop: 'auto', display: 'flex', flexDirection: 'column', gap: 10, paddingTop: 18 }}>
-            <a className="phone-chip" style={{ justifyContent: 'center' }} href={`tel:${s.emergencyPhone.replace(/\s/g, '')}`}>
+            <a className="phone-chip" style={{ justifyContent: 'center', display: 'inline-flex' }} href={`tel:${s.emergencyPhone.replace(/\s/g, '')}`}>
               <Icon name="phone" size={16} />{toFa(s.emergencyPhone)}
             </a>
             <Btn to="/emergency" variant="red" icon="bolt">درخواست امداد فوری</Btn>
@@ -171,10 +206,11 @@ export default function SiteLayout() {
         </div>
       </nav>
 
-      {/* دکمه شناور چندکاره موبایل */}
+      {/* منوی دایره‌ای شناور موبایل */}
       <SpeedDial phone={s.emergencyPhone} onMenu={() => setOpen(true)} />
 
-      {/* پشتیبان هوشمند + راهنمای صوتی */}
+      {/* صندوق باتری، پشتیبان هوشمند و راهنمای صوتی */}
+      <CartDrawer />
       <Chatbot />
       <TourGuide />
     </div>
@@ -206,19 +242,19 @@ function AccountBtn() {
   if (cust) {
     return (
       <Link to="/account" className="acct-btn on" title="حساب کاربری من">
-        <Icon name="user" size={18} /><span className="acct-name">{cust.name.split(' ')[0]}</span>
+        <Icon name="user" size={17} /><span className="acct-name">{cust.name.split(' ')[0]}</span>
       </Link>
     );
   }
   return (
     <Link to="/auth" className="acct-btn">
-      <Icon name="user" size={18} /><span className="acct-name">ورود | ثبت‌نام</span>
+      <Icon name="user" size={17} /><span className="acct-name">ورود | عضویت</span>
     </Link>
   );
 }
 
 function Footer() {
-  const { state } = useStore();
+  const { state, setCartOpen } = useStore();
   const s = state.settings;
   const svcs = (state.services || []).filter((x) => x.active).slice(0, 5);
   const digits = (num) => toFa(num);
@@ -242,26 +278,33 @@ function Footer() {
               <Link to="/emergency">درخواست امداد فوری</Link>
               <Link to="/track">پیگیری درخواست</Link>
               <Link to="/batteries">فروشگاه و لیست قیمت باتری</Link>
+              <button
+                type="button"
+                onClick={() => setCartOpen(true)}
+                className="footer-action-link"
+              >
+                🧰 صندوق باتری
+              </button>
               <Link to="/offers">طرح‌های ویژه و نصب رایگان</Link>
-              <Link to="/gallery">گالری تصاویر</Link>
               <Link to="/reviews">نظرات مشتریان</Link>
-              <Link to="/account">حساب کاربری</Link>
+              <Link to="/account">حساب کاربری و گاراژ من</Link>
+              <Link to="/terms">قوانین و مقررات حقوقی</Link>
               <button
                 type="button"
                 onClick={() => window.dispatchEvent(new CustomEvent('open-tour'))}
-                style={{ background: 'none', border: 'none', color: '#93c5fd', cursor: 'pointer', fontFamily: 'inherit', fontSize: 'inherit', padding: 0, textAlign: 'right' }}
+                className="footer-action-link highlight"
               >
-                🔊 راهنمای صوتی سایت
+                🧭 راهنمای تصویری گام‌به‌گام
               </button>
-              <Link to="/tech/login">ورود امدادگر</Link>
-              <Link to="/owner">پنل مدیر</Link>
-              <Link to="/admin/login">ورود مدیر</Link>
             </div>
           </div>
           <div>
             <h4>خدمات پرطرفدار</h4>
             <div className="footer-links">
               {svcs.map((x) => <Link key={x.id} to="/services">{x.title}</Link>)}
+              <Link to="/tech/login" style={{ marginTop: 8, opacity: 0.78 }}>ورود امدادگر</Link>
+              <Link to="/owner" style={{ opacity: 0.78 }}>پنل مدیر</Link>
+              <Link to="/admin/login" style={{ opacity: 0.78 }}>ورود مدیریت</Link>
             </div>
           </div>
           <div>
@@ -276,7 +319,7 @@ function Footer() {
         </div>
 
         <div className="enamad-box">
-          <h4>مجوزها و نمادها</h4>
+          <h4>مجوزها و نماد اعتماد</h4>
           <div
             className="enamad-symbol"
             dangerouslySetInnerHTML={{
@@ -285,8 +328,8 @@ function Footer() {
           />
         </div>
         <div className="footer-bottom">
-          <span>© تمامی حقوق متعلق به «{s.brandName}» است.</span>
-          <span>ارسال و نصب رایگان در چابهار و حومه • باتری سنگین تا شعاع ۱۵۰ کیلومتری</span>
+          <span>© تمامی حقوق مادی و معنوی متعلق به «{s.brandName}» بوده و تحت حفاظت قوانین جرایم رایانه‌ای است.</span>
+          <span>ارسال، نصب و تست دینام رایگان در چابهار و مرز ریمدان • امداد سنگین تا ۱۵۰ کیلومتر</span>
         </div>
       </div>
     </footer>

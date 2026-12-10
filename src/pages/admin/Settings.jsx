@@ -150,6 +150,50 @@ export default function Settings() {
       </div>
 
       <div className="admin-panel">
+        <div className="panel-head"><div><h2>هوش مصنوعی آنلاین پشتیبان</h2><p>اتصال دستیار هوشمند به موتور متفکر آنلاین (Gemini رایگان گوگل یا OpenAI / AvalAI / OpenRouter)</p></div></div>
+        <div className="form-grid">
+          <Field label="سرویس هوش مصنوعی">
+            <select
+              className="input"
+              value={s.aiConfig?.provider || 'gemini'}
+              onChange={(e) => update((st) => ({ ...st, settings: { ...st.settings, aiConfig: { ...(st.settings.aiConfig || {}), provider: e.target.value } } }))}
+            >
+              <option value="gemini">Google Gemini (پیشنهادی — دارای پلن رایگان)</option>
+              <option value="openai">OpenAI / AvalAI / GapGPT / OpenRouter</option>
+            </select>
+          </Field>
+          <Field label="نام مدل (Model)" hint="مثلاً gemini-2.5-flash یا gpt-4o-mini">
+            <input
+              className="input"
+              style={{ direction: 'ltr', textAlign: 'left' }}
+              value={s.aiConfig?.model || 'gemini-2.5-flash'}
+              onChange={(e) => update((st) => ({ ...st, settings: { ...st.settings, aiConfig: { ...(st.settings.aiConfig || {}), model: e.target.value } } }))}
+            />
+          </Field>
+          <Field label="کلید دسترسی API Key (اختیاری — یا در متغیر محیطی لیارا تنظیم شود)" className="span2">
+            <input
+              className="input"
+              type="password"
+              style={{ direction: 'ltr', textAlign: 'left' }}
+              value={s.aiConfig?.apiKey || ''}
+              onChange={(e) => update((st) => ({ ...st, settings: { ...st.settings, aiConfig: { ...(st.settings.aiConfig || {}), apiKey: e.target.value } } }))}
+              placeholder="AIzaSy... یا sk-..."
+            />
+          </Field>
+          {s.aiConfig?.provider === 'openai' && (
+            <Field label="آدرس پایه API (Base URL)" className="span2" hint="برای سرویس‌های ایرانی مثل AvalAI آدرس https://api.avalai.ir/v1 را قرار دهید">
+              <input
+                className="input"
+                style={{ direction: 'ltr', textAlign: 'left' }}
+                value={s.aiConfig?.baseUrl || 'https://api.openai.com/v1'}
+                onChange={(e) => update((st) => ({ ...st, settings: { ...st.settings, aiConfig: { ...(st.settings.aiConfig || {}), baseUrl: e.target.value } } }))}
+              />
+            </Field>
+          )}
+        </div>
+      </div>
+
+      <div className="admin-panel">
         <div className="panel-head"><div><h2>سقف‌های ضد سوءاستفاده</h2><p>برای جلوگیری از ثبت درخواست‌های ساختگی</p></div></div>
         <div className="form-grid">
           <Field label="حداکثر درخواست فعال همزمان به ازای هر مشتری">
