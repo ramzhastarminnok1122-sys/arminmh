@@ -3,6 +3,15 @@ const path = require('path');
 const https = require('https');
 const http = require('http');
 const fs = require('fs');
+const urlMod = require('url');
+
+// محافظ ضد کرش پردازش اصلی سرور در تمام نسخه‌های Node.js روی لیارا
+process.on('uncaughtException', function (err) {
+  console.error('[UNCAUGHT_EXCEPTION]', err && err.stack ? err.stack : err);
+});
+process.on('unhandledRejection', function (reason) {
+  console.error('[UNHANDLED_REJECTION]', reason);
+});
 
 const app = express();
 app.set('trust proxy', true);
@@ -14,14 +23,22 @@ const DB_FILE = path.join(DATA_DIR, 'database.json');
 const SEC_LOG_FILE = path.join(DATA_DIR, 'security-logs.json');
 
 if (!fs.existsSync(DATA_DIR)) {
-  try { fs.mkdirSync(DATA_DIR, { recursive: true }); } catch (e) {}
+  try {
+    fs.mkdirSync(DATA_DIR, { recursive: true });
+  } catch (e) {
+    try { fs.mkdirSync(DATA_DIR); } catch (e2) {}
+  }
 }
 
-/* ---------- ابزار تشخیص IP واقعی و ثبت لاگ امنیتی (پلیس فتا / ضد سوءاستفاده) ---------- */
+/* ---------- ابزار تشخیص IP واقعی و ثبت لاگ امنیتی ---------- */
 function getClientIp(req) {
-  const xff = req.headers['x-forwarded-for'];
+  const headers = (req && req.headers) || {};
+  const xff = headers['x-forwarded-for'];
   if (xff) return String(xff).split(',')[0].trim();
-  return req.headers['x-real-ip'] || req.socket?.remoteAddress || 'unknown';
+  if (headers['x-real-ip']) return String(headers['x-real-ip']).trim();
+  if (req && req.socket && req.socket.remoteAddress) return req.socket.remoteAddress;
+  if (req && req.connection && req.connection.remoteAddress) return req.connection.remoteAddress;
+  return 'unknown';
 }
 
 function appendSecurityLog(entry) {
@@ -30,7 +47,8 @@ function appendSecurityLog(entry) {
     if (fs.existsSync(SEC_LOG_FILE)) {
       try { logs = JSON.parse(fs.readFileSync(SEC_LOG_FILE, 'utf8')) || []; } catch (e) { logs = []; }
     }
-    logs.unshift({ ...entry, at: new Date().toISOString(), ts: Date.now() });
+    const row = Object.assign({}, entry, { at: new Date().toISOString(), ts: Date.now() });
+    logs.unshift(row);
     if (logs.length > 500) logs = logs.slice(0, 500);
     fs.writeFileSync(SEC_LOG_FILE, JSON.stringify(logs, null, 2));
   } catch (e) { /* ignore disk log errors */ }
@@ -46,24 +64,23 @@ function readDbSync() {
 }
 
 /* ---------- اعتبارسنجی سروری ضد شماره فیک و ربات پیامک ---------- */
-const smsPhoneLog = new Map(); // phone -> [timestamps]
-const smsIpLog = new Map();    // ip -> [timestamps]
+const smsPhoneLog = new Map();
+const smsIpLog = new Map();
 
 function normDigits(s) {
   const fa = '۰۱۲۳۴۵۶۷۸۹';
   const ar = '٠١٢٣٤٥٦٧٨٩';
   return String(s || '')
-    .replace(/[۰-۹]/g, (d) => String(fa.indexOf(d)))
-    .replace(/[٠-٩]/g, (d) => String(ar.indexOf(d)))
+    .replace(/[۰-۹]/g, function (d) { return String(fa.indexOf(d)); })
+    .replace(/[٠-٩]/g, function (d) { return String(ar.indexOf(d)); })
     .replace(/\D/g, '');
 }
 
 function isValidRealIranMobile(raw) {
   let p = normDigits(raw);
-  if (p.startsWith('989') && p.length === 12) p = '0' + p.slice(2);
+  if (p.indexOf('989') === 0 && p.length === 12) p = '0' + p.slice(2);
   if (!/^09\d{9}$/.test(p)) return false;
 
-  // پیش‌شماره‌های معتبر اپراتورهای واقعی ایران
   const prefix = p.slice(0, 4);
   const validPrefixes = new Set([
     '0910','0911','0912','0913','0914','0915','0916','0917','0918','0919',
@@ -74,20 +91,16 @@ function isValidRealIranMobile(raw) {
   ]);
   if (!validPrefixes.has(prefix)) return false;
 
-  const sub = p.slice(4); // 7 رقم پایانی
-  // جلوگیری از ارقام تکراری مثل 1111111 یا 0000000
+  const sub = p.slice(4);
   if (/(\d)\1{4,}/.test(p)) return false;
-  // جلوگیری از تنوع بسیار کم ارقام در ۷ رقم مشترک (مثلاً 1212121 یا 5556555)
   if (new Set(sub.split('')).size < 3) return false;
-  // جلوگیری از الگوهای متوالی ساختگی
   if (/012345|123456|234567|345678|456789|987654|876543|765432|654321|543210/.test(p)) return false;
-  // جلوگیری از تکرار جفتی مثل 121212 یا 343434
   if (/(\d\d)\1{2,}/.test(sub)) return false;
 
   return true;
 }
 
-/* ---------- فیلتر هوشمند ضد فحاشی و دور زدن کلمات (فارسی + فینگلیش) ---------- */
+/* ---------- فیلتر هوشمند ضد فحاشی ---------- */
 const BAD_PATTERNS_FA = [
   'بیشعور', 'بی شعور', 'احمق', 'نفهم', 'کثافت', 'حرومزاده', 'حرامزاده', 'دیوث', 'پدرسگ',
   'مادرسگ', 'توله سگ', 'لاشی', 'عوضی', 'آشغال', 'اشغال', 'کلاهبردار', 'دزد', 'جنده',
@@ -103,7 +116,7 @@ const BAD_PATTERNS_EN = [
 function normalizeObfuscatedPersian(text) {
   return String(text || '')
     .toLowerCase()
-    .replace(/[\u200B-\u200D\uFEFF\u0640]/g, '') // حذف نیم‌فاصله و کشیده
+    .replace(/[\u200B-\u200D\uFEFF\u0640]/g, '')
     .replace(/ك/g, 'ک')
     .replace(/[يئ]/g, 'ی')
     .replace(/ة/g, 'ه')
@@ -112,21 +125,21 @@ function normalizeObfuscatedPersian(text) {
     .replace(/[@4۴]/g, 'a')
     .replace(/[1!|]/g, 'i')
     .replace(/[$5۵]/g, 's')
-    .replace(/[._\-*/\\+,:;~`'"()[\]{}<>|؟?!@#$%^&*=0-9۰-۹\s]+/g, '') // حذف فاصله و علائم بین حروف
-    .replace(/(.)\1{2,}/g, '$1'); // تبدیل حروف کشیده‌شده مثل بـیییشعووور به بیشعور
+    .replace(/[._\-*/\\+,:;~`'"()[\]{}<>|؟?!@#$%^&*=0-9۰-۹\s]+/g, '')
+    .replace(/(.)\1{2,}/g, '$1');
 }
 
 function checkProfanity(text) {
   const raw = String(text || '').trim();
   const squashed = normalizeObfuscatedPersian(raw);
-  for (const w of BAD_PATTERNS_FA) {
-    const cleanW = normalizeObfuscatedPersian(w);
-    if (cleanW && squashed.includes(cleanW)) {
+  for (let i = 0; i < BAD_PATTERNS_FA.length; i++) {
+    const cleanW = normalizeObfuscatedPersian(BAD_PATTERNS_FA[i]);
+    if (cleanW && squashed.indexOf(cleanW) !== -1) {
       return { clean: false, reason: 'استفاده از الفاظ نامناسب یا توهین‌آمیز' };
     }
   }
-  for (const w of BAD_PATTERNS_EN) {
-    if (squashed.includes(w)) {
+  for (let j = 0; j < BAD_PATTERNS_EN.length; j++) {
+    if (squashed.indexOf(BAD_PATTERNS_EN[j]) !== -1) {
       return { clean: false, reason: 'استفاده از کلمات نامناسب' };
     }
   }
@@ -137,11 +150,10 @@ function checkProfanity(text) {
 }
 
 /* ---------- API سلامت و تشخیص شبکه/VPN ---------- */
-app.get('/api/health', (req, res) => {
+app.get('/api/health', function (req, res) {
   res.json({ ok: true, app: 'emdad-battery', ts: Date.now() });
 });
 
-// بلاک‌های دیتاسنتر و رنج‌های خارج از RIPE ایران (کلودفلر وارپ، آمازون، گوگل، دیجیتال‌اوشن، هتزنر، OVH و ...)
 const NON_IRAN_FIRST_OCTETS = new Set([
   3,4,8,12,13,15,16,18,20,23,24,34,35,40,44,45,47,50,52,54,
   63,64,65,66,67,68,69,70,71,72,73,74,75,76,
@@ -160,20 +172,23 @@ function detectForeignOrVpnIp(ip, countryHeader) {
   if (countryHeader === 'IR') return false;
   const cleanIp = String(ip || '').replace(/^::ffff:/, '').trim();
   if (!/^\d+\.\d+\.\d+\.\d+$/.test(cleanIp)) return false;
-  if (cleanIp.startsWith('127.') || cleanIp.startsWith('10.') || cleanIp.startsWith('192.168.')) return false;
+  if (cleanIp.indexOf('127.') === 0 || cleanIp.indexOf('10.') === 0 || cleanIp.indexOf('192.168.') === 0) return false;
   const o1 = Number(cleanIp.split('.')[0]);
   if (NON_IRAN_FIRST_OCTETS.has(o1)) return true;
-  if (KNOWN_VPN_PREFIXES.some((p) => cleanIp.startsWith(p))) return true;
+  for (let i = 0; i < KNOWN_VPN_PREFIXES.length; i++) {
+    if (cleanIp.indexOf(KNOWN_VPN_PREFIXES[i]) === 0) return true;
+  }
   return false;
 }
 
-app.get('/api/client-info', (req, res) => {
+app.get('/api/client-info', function (req, res) {
   const ip = getClientIp(req);
+  const headers = req.headers || {};
   const country = String(
-    req.headers['cf-ipcountry'] ||
-    req.headers['x-country-code'] ||
-    req.headers['x-geo-country'] ||
-    req.headers['ar-real-country'] ||
+    headers['cf-ipcountry'] ||
+    headers['x-country-code'] ||
+    headers['x-geo-country'] ||
+    headers['ar-real-country'] ||
     ''
   ).toUpperCase().trim();
 
@@ -183,7 +198,7 @@ app.get('/api/client-info', (req, res) => {
 });
 
 /* ---------- API دیتابیس ---------- */
-app.get('/api/db', (req, res) => {
+app.get('/api/db', function (req, res) {
   res.set('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
   if (fs.existsSync(DB_FILE)) {
     res.sendFile(DB_FILE);
@@ -192,32 +207,46 @@ app.get('/api/db', (req, res) => {
   }
 });
 
-app.post('/api/db', (req, res) => {
+app.post('/api/db', function (req, res) {
+  const payload = JSON.stringify(req.body);
   const tempFile = DB_FILE + '.tmp';
-  fs.writeFile(tempFile, JSON.stringify(req.body), (err) => {
-    if (err) return res.status(500).json({ ok: false, error: err.message });
-    fs.rename(tempFile, DB_FILE, (err2) => {
-      if (err2) return res.status(500).json({ ok: false, error: err2.message });
+  fs.writeFile(tempFile, payload, function (err) {
+    if (err) {
+      return fs.writeFile(DB_FILE, payload, function (errFallback) {
+        if (errFallback) return res.status(500).json({ ok: false, error: errFallback.message });
+        res.json({ ok: true });
+      });
+    }
+    fs.rename(tempFile, DB_FILE, function (err2) {
+      if (err2) {
+        return fs.writeFile(DB_FILE, payload, function (errFallback2) {
+          if (errFallback2) return res.status(500).json({ ok: false, error: errFallback2.message });
+          res.json({ ok: true });
+        });
+      }
       res.json({ ok: true });
     });
   });
 });
 
 /* ---------- API بررسی هوشمند نظر مشتری + ثبت لاگ قانونی ---------- */
-app.post('/api/reviews/moderate', (req, res) => {
-  const { name, phone, text } = req.body || {};
+app.post('/api/reviews/moderate', function (req, res) {
+  const body = req.body || {};
+  const name = body.name;
+  const phone = body.phone;
+  const text = body.text;
   const ip = getClientIp(req);
-  const ua = String(req.headers['user-agent'] || '').slice(0, 180);
+  const ua = String((req.headers && req.headers['user-agent']) || '').slice(0, 180);
 
   if (!isValidRealIranMobile(phone)) {
     return res.status(400).json({ ok: false, error: 'لطفاً شماره موبایل معتبر خود را وارد کنید.' });
   }
-  const mod = checkProfanity(`${name || ''} ${text || ''}`);
+  const mod = checkProfanity((name || '') + ' ' + (text || ''));
   if (!mod.clean) {
     appendSecurityLog({
       type: 'BLOCKED_REVIEW_PROFANITY',
-      ip,
-      ua,
+      ip: ip,
+      ua: ua,
       phone: normDigits(phone),
       name: String(name || '').slice(0, 60),
       text: String(text || '').slice(0, 300),
@@ -226,68 +255,80 @@ app.post('/api/reviews/moderate', (req, res) => {
     return res.status(422).json({
       ok: false,
       blocked: true,
-      error: `${mod.reason}. طبق مقررات جرایم رایانه‌ای، مشخصات فنی ارسال‌کننده ثبت گردید.`
+      error: mod.reason + '. طبق مقررات جرایم رایانه‌ای، مشخصات فنی ارسال‌کننده ثبت گردید.'
     });
   }
 
   appendSecurityLog({
     type: 'REVIEW_SUBMITTED',
-    ip,
-    ua,
+    ip: ip,
+    ua: ua,
     phone: normDigits(phone),
     name: String(name || '').slice(0, 60)
   });
 
   res.json({
     ok: true,
-    ipMasked: ip.includes('.') ? ip.split('.').slice(0, 2).join('.') + '.*.*' : 'ثبت‌شده'
+    ipMasked: ip.indexOf('.') !== -1 ? ip.split('.').slice(0, 2).join('.') + '.*.*' : 'ثبت‌شده'
   });
 });
 
-/* ---------- API هوش مصنوعی آنلاین (پشتیبان متفکر) ---------- */
-function httpsPostJson(urlStr, headers, bodyObj, timeoutMs = 16000) {
-  return new Promise((resolve, reject) => {
-    const u = new URL(urlStr);
-    const lib = u.protocol === 'http:' ? http : https;
+/* ---------- API هوش مصنوعی آنلاین ---------- */
+function httpsPostJson(urlStr, extraHeaders, bodyObj, timeoutMs) {
+  const tMs = timeoutMs || 16000;
+  return new Promise(function (resolve, reject) {
+    let parsedUrl;
+    try {
+      parsedUrl = new urlMod.URL(urlStr);
+    } catch (e) {
+      return reject(e);
+    }
+    const isHttp = parsedUrl.protocol === 'http:';
+    const lib = isHttp ? http : https;
     const payload = JSON.stringify(bodyObj);
-    const req = lib.request(
+    const headers = Object.assign(
       {
-        hostname: u.hostname,
-        port: u.port || (u.protocol === 'http:' ? 80 : 443),
-        path: u.pathname + u.search,
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'Content-Length': Buffer.byteLength(payload),
-          ...headers
-        },
-        timeout: timeoutMs
+        'Content-Type': 'application/json',
+        'Content-Length': Buffer.byteLength(payload)
       },
-      (res) => {
+      extraHeaders || {}
+    );
+    const reqOut = lib.request(
+      {
+        hostname: parsedUrl.hostname,
+        port: parsedUrl.port || (isHttp ? 80 : 443),
+        path: parsedUrl.pathname + parsedUrl.search,
+        method: 'POST',
+        headers: headers,
+        timeout: tMs
+      },
+      function (resIn) {
         let data = '';
-        res.on('data', (chunk) => { data += chunk; });
-        res.on('end', () => {
-          try { resolve({ status: res.statusCode, json: JSON.parse(data) }); }
-          catch (e) { resolve({ status: res.statusCode, raw: data }); }
+        resIn.on('data', function (chunk) { data += chunk; });
+        resIn.on('end', function () {
+          try { resolve({ status: resIn.statusCode, json: JSON.parse(data) }); }
+          catch (e) { resolve({ status: resIn.statusCode, raw: data }); }
         });
       }
     );
-    req.on('timeout', () => { req.destroy(); reject(new Error('AI timeout')); });
-    req.on('error', reject);
-    req.write(payload);
-    req.end();
+    reqOut.on('timeout', function () { reqOut.destroy(); reject(new Error('AI timeout')); });
+    reqOut.on('error', reject);
+    reqOut.write(payload);
+    reqOut.end();
   });
 }
 
-app.post('/api/ai-chat', async (req, res) => {
+app.post('/api/ai-chat', async function (req, res) {
   try {
-    const { messages = [], contextSummary = '' } = req.body || {};
+    const body = req.body || {};
+    const messages = body.messages || [];
+    const contextSummary = body.contextSummary || '';
     const db = readDbSync();
-    const aiCfg = db?.settings?.aiConfig || {};
+    const aiCfg = (db && db.settings && db.settings.aiConfig) ? db.settings.aiConfig : {};
 
     const provider = process.env.AI_PROVIDER || aiCfg.provider || (process.env.GEMINI_API_KEY ? 'gemini' : 'openai');
     const apiKey = process.env.GEMINI_API_KEY || process.env.AI_API_KEY || aiCfg.apiKey || '';
-    const baseUrl = (process.env.AI_BASE_URL || aiCfg.baseUrl || 'https://api.openai.com/v1').replace(/\/+$/, '');
+    const baseUrl = String(process.env.AI_BASE_URL || aiCfg.baseUrl || 'https://api.openai.com/v1').replace(/\/+$/, '');
     const model = process.env.AI_MODEL || aiCfg.model || (provider === 'gemini' ? 'gemini-2.5-flash' : 'gpt-4o-mini');
 
     if (!apiKey || aiCfg.enabled === false) {
@@ -303,53 +344,70 @@ app.post('/api/ai-chat', async (req, res) => {
       '۴) مشتری برای خرید از فروشگاه مجبور به ثبت مدل خودرو نیست و می‌تواند چند باتری را هم در «صندوق باتری» یکجا سفارش دهد.\n\n' +
       'اطلاعات زنده سامانه و موجودی فعلی:\n' + contextSummary;
 
-    const cleanHistory = (Array.isArray(messages) ? messages : []).slice(-8).map((m) => ({
-      role: m.role === 'user' ? 'user' : 'assistant',
-      content: String(m.content || '').slice(0, 1200)
-    }));
+    const cleanHistory = (Array.isArray(messages) ? messages : []).slice(-8).map(function (m) {
+      return {
+        role: m && m.role === 'user' ? 'user' : 'assistant',
+        content: String((m && m.content) || '').slice(0, 1200)
+      };
+    });
 
     if (provider === 'gemini') {
-      const gemUrl = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`;
-      const contents = cleanHistory.map((m) => ({
-        role: m.role === 'user' ? 'user' : 'model',
-        parts: [{ text: m.content }]
-      }));
+      const gemUrl = 'https://generativelanguage.googleapis.com/v1beta/models/' + encodeURIComponent(model) + ':generateContent?key=' + encodeURIComponent(apiKey);
+      const contents = cleanHistory.map(function (m) {
+        return {
+          role: m.role === 'user' ? 'user' : 'model',
+          parts: [{ text: m.content }]
+        };
+      });
       const r = await httpsPostJson(gemUrl, {}, {
         systemInstruction: { parts: [{ text: systemPrompt }] },
-        contents,
+        contents: contents,
         generationConfig: { temperature: 0.4, maxOutputTokens: 700 }
       });
-      const reply = r.json?.candidates?.[0]?.content?.parts?.map((p) => p.text).join('') || '';
+      let reply = '';
+      if (r && r.json && r.json.candidates && r.json.candidates[0] && r.json.candidates[0].content && Array.isArray(r.json.candidates[0].content.parts)) {
+        reply = r.json.candidates[0].content.parts.map(function (p) { return p && p.text ? p.text : ''; }).join('');
+      }
       if (reply) return res.json({ ok: true, reply: reply.trim(), provider: 'gemini' });
-      return res.json({ ok: false, offlineFallback: true, error: r.json?.error?.message || 'Gemini empty response' });
+      const gemErr = (r && r.json && r.json.error && r.json.error.message) ? r.json.error.message : 'Gemini empty response';
+      return res.json({ ok: false, offlineFallback: true, error: gemErr });
     }
 
-    // OpenAI-compatible (OpenAI, OpenRouter, Groq, AvalAI, GapGPT, DeepSeek)
-    const chatUrl = `${baseUrl}/chat/completions`;
-    const r = await httpsPostJson(
+    const chatUrl = baseUrl + '/chat/completions';
+    const r2 = await httpsPostJson(
       chatUrl,
-      { Authorization: `Bearer ${apiKey}` },
+      { Authorization: 'Bearer ' + apiKey },
       {
-        model,
+        model: model,
         temperature: 0.4,
         max_tokens: 700,
-        messages: [{ role: 'system', content: systemPrompt }, ...cleanHistory]
+        messages: [{ role: 'system', content: systemPrompt }].concat(cleanHistory)
       }
     );
-    const reply = r.json?.choices?.[0]?.message?.content || '';
-    if (reply) return res.json({ ok: true, reply: reply.trim(), provider });
-    return res.json({ ok: false, offlineFallback: true, error: r.json?.error?.message || 'AI error' });
+    let reply2 = '';
+    if (r2 && r2.json && r2.json.choices && r2.json.choices[0] && r2.json.choices[0].message && r2.json.choices[0].message.content) {
+      reply2 = r2.json.choices[0].message.content;
+    }
+    if (reply2) return res.json({ ok: true, reply: reply2.trim(), provider: provider });
+    const aiErr = (r2 && r2.json && r2.json.error && r2.json.error.message) ? r2.json.error.message : 'AI error';
+    return res.json({ ok: false, offlineFallback: true, error: aiErr });
   } catch (e) {
     return res.json({ ok: false, offlineFallback: true, error: e.message });
   }
 });
 
 /* ---------- درگاه زیبال ---------- */
-app.post('/api/zibal/request', (req, res) => {
-  const { amount, callbackUrl, description, orderId } = req.body || {};
+app.post('/api/zibal/request', function (req, res) {
+  const body = req.body || {};
   const merchant = process.env.ZIBAL_MERCHANT || '6ae7394c75be4d13465c9a09';
 
-  const data = JSON.stringify({ merchant, amount, callbackUrl, description, orderId });
+  const data = JSON.stringify({
+    merchant: merchant,
+    amount: body.amount,
+    callbackUrl: body.callbackUrl,
+    description: body.description,
+    orderId: body.orderId
+  });
   const options = {
     hostname: 'gateway.zibal.ir',
     path: '/v1/request',
@@ -357,10 +415,10 @@ app.post('/api/zibal/request', (req, res) => {
     headers: { 'Content-Type': 'application/json', 'Content-Length': Buffer.byteLength(data) }
   };
 
-  const zReq = https.request(options, (zRes) => {
+  const zReq = https.request(options, function (zRes) {
     let d = '';
-    zRes.on('data', (chunk) => { d += chunk; });
-    zRes.on('end', () => {
+    zRes.on('data', function (chunk) { d += chunk; });
+    zRes.on('end', function () {
       try {
         const parsed = JSON.parse(d);
         res.status(200).json({ ok: parsed.result === 100, data: parsed });
@@ -369,16 +427,16 @@ app.post('/api/zibal/request', (req, res) => {
       }
     });
   });
-  zReq.on('error', (e) => res.status(500).json({ ok: false, error: e.message }));
+  zReq.on('error', function (e) { res.status(500).json({ ok: false, error: e.message }); });
   zReq.write(data);
   zReq.end();
 });
 
-app.post('/api/zibal/verify', (req, res) => {
-  const { trackId } = req.body || {};
+app.post('/api/zibal/verify', function (req, res) {
+  const body = req.body || {};
   const merchant = process.env.ZIBAL_MERCHANT || '6ae7394c75be4d13465c9a09';
 
-  const data = JSON.stringify({ merchant, trackId });
+  const data = JSON.stringify({ merchant: merchant, trackId: body.trackId });
   const options = {
     hostname: 'gateway.zibal.ir',
     path: '/v1/verify',
@@ -386,10 +444,10 @@ app.post('/api/zibal/verify', (req, res) => {
     headers: { 'Content-Type': 'application/json', 'Content-Length': Buffer.byteLength(data) }
   };
 
-  const zReq = https.request(options, (zRes) => {
+  const zReq = https.request(options, function (zRes) {
     let d = '';
-    zRes.on('data', (chunk) => { d += chunk; });
-    zRes.on('end', () => {
+    zRes.on('data', function (chunk) { d += chunk; });
+    zRes.on('end', function () {
       try {
         const parsed = JSON.parse(d);
         res.status(200).json({ ok: parsed.result === 100, data: parsed });
@@ -398,45 +456,49 @@ app.post('/api/zibal/verify', (req, res) => {
       }
     });
   });
-  zReq.on('error', (e) => res.status(500).json({ ok: false, error: e.message }));
+  zReq.on('error', function (e) { res.status(500).json({ ok: false, error: e.message }); });
   zReq.write(data);
   zReq.end();
 });
 
 /* ---------- ارسال پیامک کاوه‌نگار با سپر ضد شماره فیک و محدودیت نرخ ---------- */
-app.post('/api/sms', (req, res) => {
-  const { to, message, template, token, token2, token3, hp } = req.body || {};
+app.post('/api/sms', function (req, res) {
+  const body = req.body || {};
+  const to = body.to;
+  const message = body.message;
+  const template = body.template;
+  const token = body.token;
+  const token2 = body.token2;
+  const token3 = body.token3;
+  const hp = body.hp;
   const ip = getClientIp(req);
   const now = Date.now();
 
-  // ۱) تله Honeypot ضد ربات
   if (hp) {
-    appendSecurityLog({ type: 'SMS_HONEYPOT_BLOCKED', ip, to });
+    appendSecurityLog({ type: 'SMS_HONEYPOT_BLOCKED', ip: ip, to: to });
     return res.status(403).json({ ok: false, error: 'درخواست نامعتبر تشخیص داده شد.' });
   }
 
-  // ۲) اعتبارسنجی دقیق شماره موبایل واقعی ایران
   const cleanPhone = normDigits(to);
   if (!isValidRealIranMobile(cleanPhone)) {
-    appendSecurityLog({ type: 'SMS_FAKE_PHONE_BLOCKED', ip, to: cleanPhone });
+    appendSecurityLog({ type: 'SMS_FAKE_PHONE_BLOCKED', ip: ip, to: cleanPhone });
     return res.status(400).json({ ok: false, error: 'شماره موبایل واردشده معتبر نیست یا الگوی آزمایشی دارد.' });
   }
 
-  // ۳) محدودیت نرخ ارسال بر اساس شماره و IP برای جلوگیری از سوختن شارژ پنل پیامکی
   const isOtp = Boolean(template && token && !token2);
   if (isOtp) {
-    const pHist = (smsPhoneLog.get(cleanPhone) || []).filter((t) => now - t < 24 * 3600 * 1000);
-    const ipHist = (smsIpLog.get(ip) || []).filter((t) => now - t < 24 * 3600 * 1000);
+    const pHist = (smsPhoneLog.get(cleanPhone) || []).filter(function (t) { return now - t < 24 * 3600 * 1000; });
+    const ipHist = (smsIpLog.get(ip) || []).filter(function (t) { return now - t < 24 * 3600 * 1000; });
 
     if (pHist.length > 0 && now - pHist[pHist.length - 1] < 85 * 1000) {
       return res.status(429).json({ ok: false, error: 'کد تایید به تازگی ارسال شده است؛ لطفاً ۱.۵ دقیقه صبر کنید.' });
     }
-    if (pHist.filter((t) => now - t < 3600 * 1000).length >= 3 || pHist.length >= 5) {
-      appendSecurityLog({ type: 'SMS_PHONE_RATE_LIMIT', ip, to: cleanPhone });
+    if (pHist.filter(function (t) { return now - t < 3600 * 1000; }).length >= 3 || pHist.length >= 5) {
+      appendSecurityLog({ type: 'SMS_PHONE_RATE_LIMIT', ip: ip, to: cleanPhone });
       return res.status(429).json({ ok: false, error: 'سقف دریافت پیامک این شماره پر شده است. با پشتیبانی تماس بگیرید.' });
     }
-    if (ipHist.filter((t) => now - t < 15 * 60 * 1000).length >= 5 || ipHist.length >= 10) {
-      appendSecurityLog({ type: 'SMS_IP_RATE_LIMIT', ip, to: cleanPhone });
+    if (ipHist.filter(function (t) { return now - t < 15 * 60 * 1000; }).length >= 5 || ipHist.length >= 10) {
+      appendSecurityLog({ type: 'SMS_IP_RATE_LIMIT', ip: ip, to: cleanPhone });
       return res.status(429).json({ ok: false, error: 'تعداد درخواست‌های پیامک از شبکه شما بیش از حد مجاز است.' });
     }
 
@@ -461,13 +523,14 @@ app.post('/api/sms', (req, res) => {
     if (sender) url += '&sender=' + encodeURIComponent(sender);
   }
 
-  https.get(url, (apiRes) => {
+  https.get(url, function (apiRes) {
     let data = '';
-    apiRes.on('data', (chunk) => { data += chunk; });
-    apiRes.on('end', () => {
+    apiRes.on('data', function (chunk) { data += chunk; });
+    apiRes.on('end', function () {
       try {
         const parsed = JSON.parse(data);
-        res.status(apiRes.statusCode === 200 ? 200 : (parsed.return && parsed.return.status === 412 ? 412 : 502)).json({
+        const st = apiRes.statusCode === 200 ? 200 : (parsed && parsed.return && parsed.return.status === 412 ? 412 : 502);
+        res.status(st).json({
           ok: apiRes.statusCode === 200,
           data: parsed
         });
@@ -475,7 +538,7 @@ app.post('/api/sms', (req, res) => {
         res.status(500).json({ ok: false, error: 'Failed to parse SMS provider response' });
       }
     });
-  }).on('error', (e) => {
+  }).on('error', function (e) {
     res.status(500).json({ ok: false, error: e.message });
   });
 });
@@ -483,20 +546,21 @@ app.post('/api/sms', (req, res) => {
 const DIST_DIR = path.join(__dirname, 'dist');
 const PUBLIC_DIR = path.join(__dirname, 'public');
 
-// حذف خودکار هرگونه Service Worker قدیمی مرورگر کاربران از نسخه‌های قبل
-app.get(['/sw.js', '/service-worker.js'], (req, res) => {
+function sendSwKillScript(req, res) {
   res.setHeader('Content-Type', 'application/javascript; charset=utf-8');
   res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
   res.send(
-    "self.addEventListener('install', () => self.skipWaiting());" +
-    "self.addEventListener('activate', (e) => { e.waitUntil(self.registration.unregister().then(() => self.clients.matchAll()).then((cs) => cs.forEach((c) => c.navigate(c.url)))); });"
+    "self.addEventListener('install', function() { self.skipWaiting(); });" +
+    "self.addEventListener('activate', function(e) { e.waitUntil(self.registration.unregister().then(function() { return self.clients.matchAll(); }).then(function(cs) { cs.forEach(function(c) { c.navigate(c.url); }); })); });"
   );
-});
+}
+app.get('/sw.js', sendSwKillScript);
+app.get('/service-worker.js', sendSwKillScript);
 
 app.use(express.static(DIST_DIR, {
   maxAge: '7d',
-  setHeaders: (res, filePath) => {
-    if (filePath.endsWith('index.html') || filePath.endsWith('.webmanifest')) {
+  setHeaders: function (res, filePath) {
+    if (filePath.slice(-10) === 'index.html' || filePath.slice(-12) === '.webmanifest') {
       res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
       res.setHeader('Pragma', 'no-cache');
       res.setHeader('Expires', '0');
@@ -504,32 +568,34 @@ app.use(express.static(DIST_DIR, {
   }
 }));
 
-// پشتیبانی تکمیلی از پوشه public
 if (fs.existsSync(PUBLIC_DIR)) {
   app.use(express.static(PUBLIC_DIR, { maxAge: '7d' }));
 }
 
-// اگر مرورگر کاربر index.html قدیمی را کش کرده باشد و دنبال فایل هش‌شده قبلی (index-OLD.js / index-OLD.css) بگردد،
-// به جای برگرداندن اشتباهی index.html (که صفحه سفید می‌دهد)، باندل جدید فعلی را به او تحویل بده!
-app.get('/assets/:file', (req, res) => {
-  const reqFile = String(req.params.file || '');
+// جلوگیری از صفحه سفید در صورت کش بودن index.html قدیمی در مرورگر کاربر
+app.get('/assets/:file', function (req, res) {
+  const reqFile = String((req.params && req.params.file) || '');
   const assetsDir = path.join(DIST_DIR, 'assets');
   try {
     if (fs.existsSync(assetsDir)) {
       if (/^index-[A-Za-z0-9_-]+\.js$/.test(reqFile)) {
-        const currentJs = fs.readdirSync(assetsDir).find((f) => /^index-[A-Za-z0-9_-]+\.js$/.test(f));
-        if (currentJs) {
-          res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
-          res.type('application/javascript');
-          return res.sendFile(path.join(assetsDir, currentJs));
+        const filesJs = fs.readdirSync(assetsDir);
+        for (let i = 0; i < filesJs.length; i++) {
+          if (/^index-[A-Za-z0-9_-]+\.js$/.test(filesJs[i])) {
+            res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
+            res.type('application/javascript');
+            return res.sendFile(path.join(assetsDir, filesJs[i]));
+          }
         }
       }
       if (/^index-[A-Za-z0-9_-]+\.css$/.test(reqFile)) {
-        const currentCss = fs.readdirSync(assetsDir).find((f) => /^index-[A-Za-z0-9_-]+\.css$/.test(f));
-        if (currentCss) {
-          res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
-          res.type('text/css');
-          return res.sendFile(path.join(assetsDir, currentCss));
+        const filesCss = fs.readdirSync(assetsDir);
+        for (let j = 0; j < filesCss.length; j++) {
+          if (/^index-[A-Za-z0-9_-]+\.css$/.test(filesCss[j])) {
+            res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
+            res.type('text/css');
+            return res.sendFile(path.join(assetsDir, filesCss[j]));
+          }
         }
       }
     }
@@ -537,7 +603,7 @@ app.get('/assets/:file', (req, res) => {
   return res.status(404).end();
 });
 
-app.get('*', (req, res) => {
+app.get('*', function (req, res) {
   res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
   res.setHeader('Pragma', 'no-cache');
   res.setHeader('Expires', '0');
@@ -548,7 +614,7 @@ app.get('*', (req, res) => {
   res.status(503).send('در حال آماده‌سازی سامانه — لطفاً چند لحظه دیگر صفحه را رفرش کنید.');
 });
 
-const PORT = process.env.PORT || 3000;
-app.listen(PORT, '0.0.0.0', () => {
-  console.log('Server started successfully on port ' + PORT + ' | dist ready: ' + fs.existsSync(path.join(DIST_DIR, 'index.html')));
+const PORT = Number(process.env.PORT) || 3000;
+app.listen(PORT, '0.0.0.0', function () {
+  console.log('Server started successfully on 0.0.0.0:' + PORT + ' | dist ready: ' + fs.existsSync(path.join(DIST_DIR, 'index.html')));
 });
