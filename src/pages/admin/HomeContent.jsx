@@ -66,6 +66,33 @@ export default function HomeContent() {
           <Btn onClick={save} icon="check">ذخیره نهایی تغییرات</Btn>
         </div>
         
+        <h3 style={{ marginBottom: 16 }}>حالت نمایش بالای صفحه اول (Hero)</h3>
+        <div className="form-grid" style={{ marginBottom: 24 }}>
+          <Field label="نوع نمایش بخش آغازین" className="span2" hint="می‌توانید بین صحنه تعاملی اسکرولی پراید امداد، سکانس فریم ویدیویی اختصاصی یا تصویر ثابت دلخواه سوییچ کنید.">
+            <select
+              className="input"
+              value={hc.hero.heroMode || 'scroll'}
+              onChange={(e) => setHero('heroMode', e.target.value)}
+            >
+              <option value="scroll">۱. صحنه تعاملی اسکرولی (اتاق تیره + تابلوی لامپی + پراید امداد)</option>
+              <option value="image">۲. تصویر ثابت دلخواه (با تنظیم تاریکی و Blur)</option>
+              <option value="frames">۳. سکانس فریم ویدیویی اختصاصی (/assets/hero-frames/frame-001.webp...)</option>
+            </select>
+          </Field>
+          {hc.hero.heroMode === 'frames' && (
+            <Field label="تعداد کل فریم‌های WebP در پوشه hero-frames">
+              <input
+                type="number"
+                className="input"
+                min="10"
+                max="90"
+                value={hc.hero.frameCount || 36}
+                onChange={(e) => setHero('frameCount', Number(e.target.value) || 36)}
+              />
+            </Field>
+          )}
+        </div>
+
         <h3 style={{ marginBottom: 16 }}>متن‌ها و دکمه‌ها</h3>
         <div className="form-grid">
           <Field label="نشان بالای تیتر"><input className="input" value={hc.hero.badge} onChange={(e) => setHero('badge', e.target.value)} /></Field>

@@ -1,4 +1,3 @@
-import shopImg from '../assets/images/shop.jpg';
 import React, { useState } from 'react';
 import { useStore } from '../lib/store';
 import { Btn, Icon, Field, Reveal } from '../components/ui';

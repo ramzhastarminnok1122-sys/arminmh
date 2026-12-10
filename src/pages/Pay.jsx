@@ -398,6 +398,19 @@ try {
                 <span>بابت</span>
                 <b>{label}</b>
               </div>
+              {order?.items?.length > 1 && (
+                <div className="sum-row" style={{ flexDirection: 'column', alignItems: 'stretch', gap: 6 }}>
+                  <span>ریز اقلام صندوق باتری ({toFa(order.items.length)} ردیف)</span>
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 4, background: 'var(--surface-2)', padding: '8px 12px', borderRadius: 10 }}>
+                    {order.items.map((it) => (
+                      <div key={it.id} style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.84rem' }}>
+                        <span>• {it.brand} {it.model} ({toFa(it.capacity)}Ah) × {toFa(it.qty)} عدد</span>
+                        <b>{fmtToman(Number(it.price || 0) * Number(it.qty || 1))}</b>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
               {req?.report?.battery && kind === 'service' && (
                 <div className="sum-row">
                   <span>باتری / خدمت انجام‌شده</span>

@@ -26,7 +26,11 @@ export default function ReviewsAdmin() {
                 <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap', alignItems: 'center' }}>
                   <div style={{ display: 'flex', gap: 12, alignItems: 'center' }}>
                     <span className="avatar" style={{ background: 'var(--brand)' }}>{r.name[0]}</span>
-                    <div><b>{r.name}</b><Stars n={r.rating} /></div>
+                    <div>
+                      <b>{r.name}</b>
+                      {r.phone && <small style={{ display: 'block', color: 'var(--muted)', direction: 'ltr', textAlign: 'right' }}>موبایل ثبت‌کننده: {r.phone} {r.ipMasked ? `(${r.ipMasked})` : ''}</small>}
+                      <Stars n={r.rating} />
+                    </div>
                   </div>
                   <div style={{ display: 'flex', gap: 8 }}>
                     <Btn variant="green" size="sm" icon="check" onClick={() => { patch('reviews', r.id, { approved: true }); toast('نظر تأیید و منتشر شد.'); }}>تأیید</Btn>

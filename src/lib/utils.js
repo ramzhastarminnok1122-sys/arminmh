@@ -8,9 +8,32 @@ export const toEn = (s) =>
 export const fmtNum = (n) => toFa(Number(n || 0).toLocaleString('en-US'));
 export const fmtToman = (n) => `${fmtNum(n)} تومان`;
 
-export const normPhone = (p) => toEn(p).replace(/[\s\-()]/g, '');
-// پیش‌شماره‌های واقعی اپراتورهای ایران: 090-093 و 099
-export const isMobile = (p) => /^09[01239]\d{8}$/.test(normPhone(p));
+export const normPhone = (p) => {
+  const raw = toEn(p).replace(/\D/g, '');
+  if (raw.startsWith('989') && raw.length === 12) return '0' + raw.slice(2);
+  return raw;
+};
+
+const VALID_IR_PREFIXES = new Set([
+  '0910','0911','0912','0913','0914','0915','0916','0917','0918','0919',
+  '0990','0991','0992','0993','0994','0996',
+  '0930','0933','0935','0936','0937','0938','0939',
+  '0900','0901','0902','0903','0904','0905',
+  '0920','0921','0922','0923','0998','0999'
+]);
+
+// تشخیص دقیق شماره واقعی اپراتورهای ایران و مسدودسازی الگوهای فیک/تکراری
+export function isMobile(p) {
+  const t = normPhone(p);
+  if (!/^09\d{9}$/.test(t)) return false;
+  if (!VALID_IR_PREFIXES.has(t.slice(0, 4))) return false;
+  const sub = t.slice(4);
+  if (/(\d)\1{4,}/.test(t)) return false;
+  if (new Set(sub.split('')).size < 3) return false;
+  if (/012345|123456|234567|345678|456789|987654|876543|765432|654321|543210/.test(t)) return false;
+  if (/(\d\d)\1{2,}/.test(sub)) return false;
+  return true;
+}
 
 export const uid = () => Math.random().toString(36).slice(2, 10);
 export const reqCode = () => 'CHB-' + Math.floor(100000 + Math.random() * 900000);
@@ -46,7 +69,7 @@ export const countdown = (ms) => {
   return { d, h, m, s };
 };
 
-/* ================= اعتبارسنجی‌های ضد ورود بی‌معنا ================= */
+/* ================= اعتبارسنجی‌های ضد ورود بی‌معنا و ضد شماره فیک ================= */
 
 export function nameError(n) {
   const t = (n || '').trim().replace(/\s+/g, ' ');
@@ -64,8 +87,9 @@ export function nameError(n) {
 export function addrError(desc, pickedOnMap) {
   const t = (desc || '').trim();
   if (t && /(.+?)\1{4,}/.test(t)) return 'متن آدرس معتبر نیست';
-  if (pickedOnMap && t.length < 10) return null; // نقطه نقشه + شرح کوتاه قابل قبول
-  if (t.length < 10) return 'آدرس را دقیق‌تر بنویسید یا موقعیت را روی نقشه انتخاب کنید';
+  if (pickedOnMap && t.length >= 4) return null;
+  if (pickedOnMap && t.length < 4) return 'لطفاً یک توضیح کوتاه (نام خیابان یا نشانه) در کادر آدرس بنویسید';
+  if (t.length < 10) return 'آدرس را دقیق‌تر بنویسید یا موقعیت را روی نقشه مشخص کنید';
   const w = t.split(/\s+/).filter(Boolean);
   if (w.length < 2) return 'آدرس باید حداقل دو کلمه باشد';
   if (/([\u0600-\u06FF])\1{3,}/.test(t)) return 'متن آدرس معتبر نیست';
@@ -74,110 +98,143 @@ export function addrError(desc, pickedOnMap) {
 
 export function declError(t) {
   const s = (t || '').trim();
-  if (s.length < 15) return 'بیانیه باید حداقل ۱۵ کاراکتر باشد';
+  if (s.length < 10) return 'توضیح باید حداقل ۱۰ کاراکتر باشد';
   const w = s.split(/\s+/).filter(Boolean);
-  if (w.length < 3) return 'بیانیه باید حداقل ۳ کلمه باشد';
-  if (/(.+?)\1{4,}/.test(s)) return 'متن بیانیه معتبر نیست';
+  if (w.length < 2) return 'توضیح باید حداقل ۲ کلمه باشد';
+  if (/(.+?)\1{4,}/.test(s)) return 'متن واردشده معتبر نیست';
   return null;
 }
 
 export const hashPw = (p) => btoa(unescape(encodeURIComponent('chb#' + p))).split('').reverse().join('');
 
-/* ================= اعتبارسنجی سخت‌گیرانه شماره موبایل ================= */
-
 export function phoneError(p) {
   const t = normPhone(p);
   if (!t) return 'شماره موبایل الزامی است';
   if (!/^09/.test(t)) return 'شماره باید با ۰۹ شروع شود';
-  if (!/^09[01239]\d{8}$/.test(t)) return 'پیش‌شماره یا تعداد ارقام درست نیست (نمونه درست: 09121234567)';
-  if (/(\d)\1{6,}/.test(t)) return 'این شماره آزمایشی/تکراری به نظر می‌رسد';
-  if (/0123456789|12345678|98765432|09876543/.test(t)) return 'الگوی شماره معتبر نیست';
+  if (t.length !== 11) return 'شماره موبایل باید ۱۱ رقم باشد';
+  if (!VALID_IR_PREFIXES.has(t.slice(0, 4))) return 'پیش‌شماره اپراتور معتبر نیست (همراه‌اول، ایرانسل، رایتل یا شاتل)';
+  if (!isMobile(t)) return 'این شماره ساختگی یا تکراری تشخیص داده شد؛ شماره واقعی خود را وارد کنید';
   return null;
+}
+
+/* ================= فیلتر هوشمند ضد فحاشی و دور زدن کلمات (سمت کاربر) ================= */
+const PROFANITY_LIST_FA = [
+  'بیشعور','بی شعور','احمق','نفهم','کثافت','حرومزاده','حرامزاده','دیوث','پدرسگ',
+  'مادرسگ','توله سگ','لاشی','عوضی','آشغال','اشغال','کلاهبردار','دزد','جنده',
+  'کصکش','کسکش','کونی','کیر','کیری','کصشر','کسشر','گایید','بگا','پفیوز',
+  'مادرجنده','خارکصه','خواهرکصه','بی ناموس','بیناموس','گوه خور','گه خور',
+  'خفه شو','مرتیکه','زنیکه','بی شرف','بیشرف','عنتر','اسکل','پدرسوخته'
+];
+const PROFANITY_LIST_EN = [
+  'koskesh','kir','kooni','jende','madarjende','binamoos','bishoor',
+  'fuck','bitch','asshole','bastard','dick','pussy','lashi','avazi'
+];
+
+export function normalizeObfuscatedText(text) {
+  return String(text || '')
+    .toLowerCase()
+    .replace(/[\u200B-\u200D\uFEFF\u0640]/g, '')
+    .replace(/ك/g, 'ک')
+    .replace(/[يئ]/g, 'ی')
+    .replace(/ة/g, 'ه')
+    .replace(/[أإآ]/g, 'ا')
+    .replace(/[0۰]/g, 'o')
+    .replace(/[@4۴]/g, 'a')
+    .replace(/[1!|]/g, 'i')
+    .replace(/[$5۵]/g, 's')
+    .replace(/[._\-*/\\+,:;~`'"()[\]{}<>|؟?!@#$%^&*=0-9۰-۹\s]+/g, '')
+    .replace(/(.)\1{2,}/g, '$1');
+}
+
+export function checkReviewProfanity(text) {
+  const raw = String(text || '').trim();
+  const squashed = normalizeObfuscatedText(raw);
+  for (const w of PROFANITY_LIST_FA) {
+    const cw = normalizeObfuscatedText(w);
+    if (cw && squashed.includes(cw)) {
+      return { clean: false, error: 'متن حاوی الفاظ نامناسب یا توهین‌آمیز است (حتی با علائم فاصله‌گذار نیز قابل ثبت نیست).' };
+    }
+  }
+  for (const w of PROFANITY_LIST_EN) {
+    if (squashed.includes(w)) {
+      return { clean: false, error: 'استفاده از کلمات نامناسب مجاز نیست.' };
+    }
+  }
+  if (/https?:\/\/|www\.|\.com|\.ir|t\.me\//i.test(raw)) {
+    return { clean: false, error: 'درج لینک در متن نظر مجاز نیست.' };
+  }
+  return { clean: true };
 }
 
 /* ================= دستیار هوشمند خودرو ================= */
 
 export const VEHICLE_DB = {
-  /* --- سواری و سبک --- */
-  'پراید': ['131', '132', '111', 'SL', 'SE', 'صد'],
-  'تیبا': ['تیبا ۱', 'تیبا ۲', 'تیبا1', 'تیبا2', 'SD', 'هاچبک'],
-  'کوییک': ['R', 'S', 'اتوماتیک', 'کوییک'],
-  'پژو': ['206', '207 SD', '207i', 'پارس', '405', 'ROA', 'روآ', 'RD', 'ROD', 'SLX', 'آرد'],
-  'سمند': ['LX', 'EF7', 'سورن', 'سورن پلاس', 'پلاس', 'XU'],
-  'رانا': ['رانا', 'L90', 'T90', 'پلاس'],
-  'دنا': ['دنا', 'دنا پلاس', 'پلاس'],
-  'شاهین': ['شاهین', 'S16'],
-  'ری‌را': ['ری‌را', 'کوانتوم'],
-  'هیوندای': ['النترا', 'اکسنت', 'توسان', 'سوناتا', 'ورنا', 'i10', 'i20'],
-  'کیا': ['سراتو', 'ریو', 'اسپورتیج', 'سورنتو', 'اپتیما', 'پیکانتو'],
+  'پراید': ['131', '132', '111', '151 وانت', 'SL', 'SE'],
+  'تیبا': ['تیبا ۱', 'تیبا ۲', 'هاچبک'],
+  'کوییک': ['R', 'S', 'اتوماتیک', 'GX'],
+  'ساینا': ['S', 'EX', 'اتوماتیک'],
+  'پژو': ['206', '207i', 'پارس', '405', 'SLX', 'روآ'],
+  'سمند': ['LX', 'EF7', 'سورن', 'سورن پلاس'],
+  'رانا': ['رانا', 'رانا پلاس', 'L90'],
+  'دنا': ['دنا', 'دنا پلاس', 'توربو'],
+  'شاهین': ['G', 'GL', 'اتوماتیک'],
+  'تارا': ['دنده‌ای', 'اتوماتیک V2', 'V4'],
+  'هیوندای': ['النترا', 'اکسنت', 'توسان', 'سانتافه', 'سوناتا'],
+  'کیا': ['سراتو', 'ریو', 'اسپورتیج', 'سورنتو', 'اپتیما'],
   'تویوتا': ['کمری', 'کرولا', 'پرادو', 'لندکروزر', 'هایلوکس', 'یاریس'],
-  'نیسان': ['زامیاد', 'جوک', 'قشقایی', 'تیانا', 'یافت'],
-  'مزدا': ['323', '2000', 'GV'],
-  'ام‌وی‌ام': ['X22', 'X33', 'X55', '315', '530'],
-  'جک': ['J4', 'S3', 'S5', 'دسته‌دندە'],
-  'وانت': ['زامیاد', 'پیکان', 'آریسان', 'کارا', 'نیسان'],
-  'موتورسیکلت': ['هوندا', 'پالس', 'کارزم', '۱۱۰', '125', '150', '180'],
-  /* --- سنگین و تجاری --- */
-  'کامیون بنز': ['1924', '1921', '1928', '2624', '608', '407'],
-  'ولوو': ['FH12', 'F12', 'N12', 'FH16', 'FM'],
-  'اسکانیا': ['113', '141', '124', 'R450', 'G400'],
-  'خاور': ['608', 'باری', 'کمپرسی'],
-  'ایسوزو': ['نهر', 'NPR', 'کامیونت', 'ده‌ماکس'],
-  'فوتون': ['آومان', 'TX', 'کانتر'],
-  'دونگ‌فنگ': ['تریلا', 'کمپرسی', 'دابل'],
-  'تریلر': ['کشنده', 'یخچالی', 'باری', 'تانکر'],
-  'کمپرسی': ['تک‌محوره', 'دو‌محوره', 'جفت'],
-  'لودر': ['کوماتسو', 'کاترپیلار', 'ZL30', 'ZL50'],
-  'بیل مکانیکی': ['کوماتسو', 'هیتاچی', 'JCB', 'PC200'],
-  'جنرالات': ['GMC', 'یونیلودر'],
+  'نیسان': ['زامیاد وانت', 'پاترول', 'رونیز', 'جوک', 'قشقایی'],
+  'مزدا': ['3', '323', 'وانت 2000'],
+  'ام‌وی‌ام': ['X22', 'X33', 'X55', '315', '110'],
+  'جک': ['J4', 'S3', 'S5', 'T8'],
+  'وانت': ['زامیاد', 'پیکان وانت', 'آریسان', 'کارا', 'پراید وانت'],
+  'کامیون بنز': ['1924', '2624', 'آکسور', 'آکتروس', '608'],
+  'ولوو': ['FH500', 'FH460', 'FH12', 'FM', 'N12'],
+  'اسکانیا': ['R450', 'G400', 'مارال', '113'],
+  'خاور': ['608', '808', 'کمپرسی'],
+  'ایسوزو': ['6 تن', '8 تن', 'NPR', 'کامیونت'],
+  'فوتون': ['آومان کشنده', 'کامیونت'],
+  'داف / رنو': ['DAF XF', 'رنو پریمیوم', 'رنو T'],
+  'تریلی / کشنده': ['فاو', 'دیما', 'امپاور', 'دونگ‌فنگ', 'سایر کشنده‌ها'],
+  'لنج و شناور': ['لنج صیادی', 'لنج باری', 'قایق موتوری'],
+  'ماشین‌آلات راه‌سازی': ['لودر', 'بیل مکانیکی', 'گریدر', 'ژنراتور'],
   'سایر': []
 };
 
 export const BRAND_GROUPS = [
-  { label: 'سواری و سبک', items: ['پراید', 'تیبا', 'کوییک', 'پژو', 'سمند', 'دنا', 'رانا', 'شاهین', 'ری‌را', 'هیوندای', 'کیا', 'تویوتا', 'نیسان', 'مزدا', 'ام‌وی‌ام', 'جک', 'وانت', 'موتورسیکلت'] },
-  { label: 'سنگین و تجاری — تریلر و کامیون', items: ['کامیون بنز', 'ولوو', 'اسکانیا', 'خاور', 'ایسوزو', 'فوتون', 'دونگ‌فنگ', 'تریلر', 'کمپرسی', 'لودر', 'بیل مکانیکی', 'جنرالات', 'سایر'] }
+  { label: 'سواری، شاسی و وانت', items: ['پراید', 'تیبا', 'کوییک', 'ساینا', 'پژو', 'سمند', 'دنا', 'تارا', 'رانا', 'شاهین', 'تویوتا', 'هیوندای', 'کیا', 'نیسان', 'مزدا', 'ام‌وی‌ام', 'جک', 'وانت'] },
+  { label: 'سنگین، تریلی و شناور (تا شعاع ۱۵۰ کیلومتر و مرز ریمدان)', items: ['کامیون بنز', 'ولوو', 'اسکانیا', 'داف / رنو', 'تریلی / کشنده', 'خاور', 'ایسوزو', 'فوتون', 'لنج و شناور', 'ماشین‌آلات راه‌سازی', 'سایر'] }
 ];
 
 export function aiCheckVehicle({ brand, model, year }) {
   const tips = [];
   let ok = true, severity = 'ok', suggestion = null;
-
-  // --- سال ساخت ---
   const y = toEn(String(year || '')).trim().replace(/[^\d]/g, '');
   let yearMsg = null;
   if (y) {
     const ny = parseInt(y, 10);
-    const jalali = ny >= 1340 && ny <= 1405;
-    const greg = ny >= 1965 && ny <= 2026;
+    const jalali = ny >= 1340 && ny <= 1406;
+    const greg = ny >= 1965 && ny <= 2027;
     if (!jalali && !greg) {
       ok = false; severity = 'error';
-      yearMsg = ny > 1405 && ny <= 2200
-        ? `سال ساخت نمی‌تواند جلوتر از امسال باشد («${year}») به‌روزرسانی؟`
-        : `سال «${year}» منطقی نیست؛ سال را مثلاً ۱۳۹۹ یا ۲۰۱۸ وارد کنید.`;
+      yearMsg = `سال «${year}» منطقی نیست.`;
     }
   }
 
-  // --- مدل / تیپ ---
   const m = (model || '').trim();
   let modelState = 'ok';
   if (m) {
     const list = VEHICLE_DB[brand] || [];
     const inDb = list.some((k) => m === k || m.includes(k) || k.includes(m));
-    // مدل‌های عددی معتبر ایران (۱۳۲، ۲۰۶، ۴۰۵…) اگر در فهرست برند باشند مشکلی ندارند
-    if (!inDb && /(^|\s)تیپ\s*[0-9۰-۹]/.test(m)) {
+    if (!inDb && (/(.)\1{2,}/.test(m) || m.length < 1 || m.length > 30)) {
       modelState = 'bad'; ok = false;
       if (severity === 'ok') severity = 'warn';
-      tips.push(`«${m}» برای امدادگر گویا نیست؛ کد دقیق تیپ را بنویسید — مثلاً پراید ۱۳۱ یا ۱۳۲.`);
-    } else if (!inDb && (/(.)\1{2,}/.test(m) || /^[\d\s.]+$/.test(m) || m.length < 2 || m.length > 25)) {
-      modelState = 'bad'; ok = false;
-      if (severity === 'ok') severity = 'warn';
-      tips.push(`مدل «${m}» واقعی به نظر نمی‌رسد. نمونه‌های درست: ۲۰۶، پارس، LX، سراتو…`);
+      tips.push(`مدل «${m}» معتبر به نظر نمی‌رسد.`);
     } else if (!inDb && list.length) {
       modelState = 'unknown';
-        if (severity === 'ok') severity = 'warn';
-        const near = list.find((k) => k.slice(0, 2).toLowerCase() === m.slice(0, 2).toLowerCase()) || list.find((k) => k[0].toLowerCase() === m[0].toLowerCase());
-        suggestion = near ? `${near}` : null;
-        tips.push(`تیپ «${m}» با برند «${brand}» هم‌خوانی ندارد${near ? ` — منظورتان «${brand} ${near}» بود؟` : '؛ اگر مطمئنید، تیک «همین درست است» را بزنید.'}`);
+      if (severity === 'ok') severity = 'warn';
+      const near = list.find((k) => k[0]?.toLowerCase() === m[0]?.toLowerCase());
+      suggestion = near || null;
+      tips.push(`اگر مدل خودروی شما «${m}» است، تیک تایید پایین را بزنید.`);
     }
   }
   return { ok, yearMsg, modelState, suggestion, tips, severity };
@@ -206,30 +263,61 @@ export function loyaltyOf(state, phone) {
   };
 }
 
-const ADDR_KW = ['بلوار', 'خیابان', 'کوچه', 'میدان', 'جاده', 'شهرک', 'فلکه', 'پمپ', 'جنب', 'نبش', 'انتهای', 'ابتدای', 'پلاک', 'روبه', 'سه‌راه', 'سه راه', 'چهارراه', 'تقاطع', 'بازار', 'پارک', 'اسکله', 'کمپ', 'دروازه'];
+/* ================= بررسی هوشمند موقعیت جغرافیایی چابهار تا مرز ریمدان ================= */
+const SERVICE_HUBS = [
+  { name: 'شهر چابهار', lat: 25.2919, lng: 60.6430 },
+  { name: 'منطقه آزاد چابهار', lat: 25.3282, lng: 60.6214 },
+  { name: 'تیس و اسکله‌ها', lat: 25.3585, lng: 60.6231 },
+  { name: 'بندر کنارک', lat: 25.3604, lng: 60.3995 },
+  { name: 'نوبندیان و دشتیاری', lat: 25.4680, lng: 61.1250 },
+  { name: 'مرز ریمدان', lat: 25.3986, lng: 61.5392 }
+];
 
-export function aiCheckLocation({ desc = '', point = null, areas = [] }) {
+function haversineKm(lat1, lon1, lat2, lon2) {
+  const R = 6371;
+  const dLat = ((lat2 - lat1) * Math.PI) / 180;
+  const dLon = ((lon2 - lon1) * Math.PI) / 180;
+  const a =
+    Math.sin(dLat / 2) ** 2 +
+    Math.cos((lat1 * Math.PI) / 180) * Math.cos((lat2 * Math.PI) / 180) * Math.sin(dLon / 2) ** 2;
+  return 2 * R * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+}
+
+const ADDR_KW = ['بلوار', 'خیابان', 'کوچه', 'میدان', 'جاده', 'شهرک', 'فلکه', 'پمپ', 'جنب', 'نبش', 'چابهار', 'منطقه آزاد', 'کنارک', 'تیس', 'ریمدان', 'مرز', 'اسکله', 'کمربندی', 'بریدگی', 'دشتیاری', 'نگور'];
+
+export function aiCheckLocation({ desc = '', point = null }) {
   const flags = [];
   let score = 0;
   const text = (desc || '').trim();
-  if (point) score += 45; else flags.push('موقعیت روی نقشه انتخاب نشده است');
-  if (ADDR_KW.some((k) => text.includes(k))) score += 30;
-  else if (text) flags.push('کلمه شاخص آدرس (بلوار، میدان، کوچه…) در متن نیامده');
-  if (text.length >= 15) score += 15; else flags.push('شرح آدرس کوتاه است');
-  if (text.split(/\s+/).filter(Boolean).length >= 3) score += 10;
-  let area = null, dist = Infinity;
-  if (point) {
-    for (const a of areas) {
-      if (!a.map) continue;
-      const d = Math.hypot(a.map.x - point.x, a.map.y - point.y);
-      if (d < dist) { dist = d; area = a; }
-    }
-    if (dist > 260) flags.push('نقطه انتخابی خارج از محدوده‌های رسمی سرویس است — نیاز به هماهنگی تلفنی');
-  }
-  return { confidence: clamp(score, 5, 98), area: area?.name || null, ok: score >= 60 && !!point, flags };
-}
+  const hasRealCoords = Boolean(point && point.lat && point.lng);
+  if (hasRealCoords || point) score += 50;
+  else flags.push('نقطه دقیق روی نقشه علامت‌گذاری نشده است');
 
-/* ================= فشرده‌سازی تصویر آپلودی ================= */
+  if (ADDR_KW.some((k) => text.includes(k))) score += 30;
+  else if (text) flags.push('نام بلوار، خیابان یا منطقه را هم بنویسید تا امدادگر سریع‌تر برسد');
+
+  if (text.length >= 12) score += 20;
+  else flags.push('توضیح آدرس کوتاه است');
+
+  let nearest = null;
+  let minKm = Infinity;
+  if (hasRealCoords) {
+    for (const h of SERVICE_HUBS) {
+      const km = haversineKm(point.lat, point.lng, h.lat, h.lng);
+      if (km < minKm) { minKm = km; nearest = h; }
+    }
+    if (minKm > 160) {
+      flags.push('موقعیت خارج از شعاع ۱۵۰ کیلومتری چابهار و مرز ریمدان به نظر می‌رسد — هماهنگی تلفنی انجام می‌شود');
+    }
+  }
+
+  return {
+    confidence: clamp(score, 15, 99),
+    area: nearest ? `${nearest.name} (~${toFa(Math.max(1, Math.round(minKm)))} کیلومتر)` : null,
+    ok: score >= 60,
+    flags
+  };
+}
 
 export function compressImage(file, maxW = 1000, q = 0.72) {
   return new Promise((resolve, reject) => {
@@ -252,34 +340,27 @@ export function compressImage(file, maxW = 1000, q = 0.72) {
   });
 }
 
-
 export const getBestTech = (state) => {
   const techs = (state.technicians || []).filter((t) => t.online && t.phone);
   if (techs.length === 0) return (state.technicians || [])[0] || null;
   if (techs.length === 1) return techs[0];
 
   const counts = {};
-  techs.forEach(t => { counts[t.id] = 0; });
+  techs.forEach((t) => { counts[t.id] = 0; });
 
-  const activeReqs = (state.requests || []).filter(r => r.status && r.status !== 'done' && r.status !== 'canceled');
-  activeReqs.forEach(r => {
-    if (r.technicianId && counts[r.technicianId] !== undefined) {
-      counts[r.technicianId]++;
-    }
+  const activeReqs = (state.requests || []).filter((r) => r.status && r.status !== 'done' && r.status !== 'canceled');
+  activeReqs.forEach((r) => {
+    if (r.technicianId && counts[r.technicianId] !== undefined) counts[r.technicianId]++;
   });
-  
-  const activeOrders = (state.orders || []).filter(o => o.status === 'paid' || o.status === 'ارسال شد' || o.status === 'پرداخت شد — در حال آماده‌سازی');
-  activeOrders.forEach(o => {
-    if (o.technicianId && counts[o.technicianId] !== undefined) {
-      counts[o.technicianId]++;
-    }
+
+  const activeOrders = (state.orders || []).filter((o) => o.status === 'paid' || o.status === 'ارسال شد' || o.status === 'پرداخت شد — در حال آماده‌سازی');
+  activeOrders.forEach((o) => {
+    if (o.technicianId && counts[o.technicianId] !== undefined) counts[o.technicianId]++;
   });
 
   let best = techs[0];
   for (let i = 1; i < techs.length; i++) {
-    if (counts[techs[i].id] < counts[best.id]) {
-      best = techs[i];
-    }
+    if (counts[techs[i].id] < counts[best.id]) best = techs[i];
   }
   return best;
 };

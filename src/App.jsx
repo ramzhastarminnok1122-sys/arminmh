@@ -12,6 +12,7 @@ import About from './pages/About';
 import Faq from './pages/Faq';
 import Contact from './pages/Contact';
 import ReviewsPage from './pages/Reviews';
+import Terms from './pages/Terms';
 import Account from './pages/Account';
 import Auth from './pages/Auth';
 import Gallery from './pages/Gallery';
@@ -43,7 +44,7 @@ export default function App() {
     <>
       <ScrollTop />
       <Routes>
-        {/* سایت عمومی */}
+        {/* بخش‌های عمومی */}
         <Route element={<SiteLayout />}>
           <Route path="/" element={<Home />} />
           <Route path="/emergency" element={<Emergency />} />
@@ -57,6 +58,7 @@ export default function App() {
           <Route path="/faq" element={<Faq />} />
           <Route path="/contact" element={<Contact />} />
           <Route path="/reviews" element={<ReviewsPage />} />
+          <Route path="/terms" element={<Terms />} />
           <Route path="/account" element={<Account />} />
           <Route path="/auth" element={<Auth />} />
           <Route path="/gallery" element={<Gallery />} />
@@ -64,7 +66,7 @@ export default function App() {
           <Route path="*" element={<Home />} />
         </Route>
 
-        {/* پنل امدادگر */}
+        {/* پنل امدادگر و صاحب‌کار */}
         <Route path="/tech/login" element={<TechLogin />} />
         <Route path="/tech" element={<TechDashboard />} />
         <Route path="/owner" element={<OwnerPanel />} />

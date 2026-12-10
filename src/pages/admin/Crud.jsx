@@ -87,13 +87,13 @@ const MODULES = {
   },
   batteries: {
     coll: 'batteries', title: 'فروشگاه و قیمت‌گذاری', desc: 'باتری‌ها و قیمت‌های دوحالته (قیمت اصلی خط‌خورده + قیمت فروش) — تغییر قیمت در «تاریخچه» ثبت می‌شود',
-    defaults: { brand: '', model: '', capacity: 60, cca: 500, type: 'سیلد (MF)', warranty: 12, price: 0, oldPrice: null, stock: 'in', suitable: '', image: imgBatteryDefault, active: true },
+    defaults: { brand: '', model: '', capacity: 60, cca: 500, type: '', warranty: 12, price: 0, oldPrice: null, stock: 'in', suitable: '', image: imgBatteryDefault, active: true },
     schema: [
       { key: 'brand', label: 'برند', type: 'text', required: true },
       { key: 'model', label: 'مدل', type: 'text', required: true },
       { key: 'capacity', label: 'آمپراژ', type: 'number' },
       { key: 'cca', label: 'جریان استارت (CCA)', type: 'number' },
-      { key: 'type', label: 'نوع', type: 'select', options: ['اسیدی', 'سیلد (MF)', 'AGM', 'ژل'] },
+      { key: 'type', label: 'نوع باتری (اختیاری — در صورت خالی بودن نمایش داده نمی‌شود)', type: 'select', options: [['', 'بدون درج نوع (خالی)'], ['سیلد اتمی (MF)', 'سیلد اتمی (MF)'], ['اسیدی (آبی)', 'اسیدی (آبی)'], ['AGM', 'AGM'], ['ژل', 'ژل']] },
       { key: 'warranty', label: 'گارانتی (ماه)', type: 'number' },
       { key: 'price', label: 'قیمت فروش پس از تخفیف (تومان)', type: 'number', required: true },
       { key: 'oldPrice', label: 'قیمت اصلی قبل از تخفیف — خط‌خورده (تومان)', type: 'number' },
