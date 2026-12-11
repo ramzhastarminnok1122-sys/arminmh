@@ -1,7 +1,6 @@
 import React, { useState } from 'react';
 import { useStore } from '../lib/store';
 import { Btn, Icon, Field, Reveal } from '../components/ui';
-import ChabaharMap, { DEPOT } from '../components/ChabaharMap';
 import { cn, isMobile, normPhone, toFa, uid } from '../lib/utils';
 
 export default function Contact() {
@@ -75,7 +74,6 @@ export default function Contact() {
 
           <div style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
             <Reveal delay={80} className="admin-panel" style={{ padding: 18 }}>
-              <ChabaharMap theme="light" areas={state.areas.filter((a) => a.active)} userPoint={DEPOT} />
               <div className="map-legend"><span><i className="lg" /> دفتر و انبار ما — {s.address}</span></div>
             </Reveal>
             <Reveal delay={140} className="card" style={{ display: 'flex', gap: 16 }}>
