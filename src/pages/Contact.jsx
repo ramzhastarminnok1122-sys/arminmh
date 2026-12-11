@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { useStore } from '../lib/store';
-import { Btn, Icon, Field, Reveal } from '../components/ui';
+import { Btn, Icon, PhotoIcon, Field, Reveal } from '../components/ui';
 import { cn, isMobile, normPhone, toFa, uid } from '../lib/utils';
 
 export default function Contact() {
@@ -35,22 +35,22 @@ export default function Contact() {
           <p style={{ marginInline: 'auto' }}>برای امداد فوری حتماً تماس بگیرید؛ برای بقیه موارد، پیام بگذارید.</p>
         </div>
 
-        <div className="cards-grid" style={{ marginBottom: 40 }}>
+        <div className="cards-grid" style={{ marginBottom: 40 }} data-bg-zone="1">
           <Reveal><a className="card contact-card" href={`tel:${s.emergencyPhone.replace(/\s/g, '')}`} style={{ height: '100%' }}>
-            <span className="svc-ic" style={{ background: 'linear-gradient(140deg,#2a0d0a,#571a14)', color: '#ff8d84' }}><Icon name="phone" size={23} /></span>
+            <PhotoIcon name="phone" size={54} />
             <div><span>خط امداد شبانه‌روزی</span><b>{toFa(s.emergencyPhone)}</b></div>
           </a></Reveal>
           <Reveal delay={70}><a className="card contact-card" href={wa} target="_blank" rel="noreferrer" style={{ height: '100%' }}>
-            <span className="svc-ic" style={{ background: 'rgba(23,178,106,.12)', color: 'var(--green)' }}><Icon name="whatsapp" size={23} /></span>
+            <PhotoIcon name="whatsapp" size={54} />
             <div><span>واتساپ (ارسال عکس و موقعیت)</span><b>{toFa(s.whatsapp)}</b></div>
           </a></Reveal>
           <Reveal delay={140}><a className="card contact-card" href={`tel:${s.officePhone.replace(/\s/g, '')}`} style={{ height: '100%' }}>
-            <span className="svc-ic"><Icon name="headset" size={23} /></span>
-            <div><span>دفتر (ساعات اداری)</span><b>{toFa(s.officePhone)}</b></div>
+            <PhotoIcon name="headset" size={54} />
+            <div><span>تماس مستقیم مدیریت</span><b>{toFa(s.officePhone)}</b></div>
           </a></Reveal>
           <Reveal delay={210}><a className="card contact-card" href={`https://instagram.com/${s.instagram}`} target="_blank" rel="noreferrer" style={{ height: '100%' }}>
-            <span className="svc-ic" style={{ background: 'rgba(139,92,246,.12)', color: 'var(--violet)' }}><Icon name="instagram" size={23} /></span>
-            <div><span>اینستاگرام</span><b style={{ direction: 'ltr' }}>@{s.instagram}</b></div>
+            <PhotoIcon name="shield" size={54} />
+            <div><span>صفحه رسمی اینستاگرام</span><b style={{ direction: 'ltr' }}>@{s.instagram}</b></div>
           </a></Reveal>
         </div>
 

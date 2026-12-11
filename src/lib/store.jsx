@@ -161,7 +161,34 @@ function migrate(s) {
     }
   }
 
-  state.__v = 9;
+  if (ver < 10) {
+    if (!state.homeContent) state.homeContent = base.homeContent;
+    const prevDesk = state.homeContent.hero?.bgDesktop || '';
+    const prevMob = state.homeContent.hero?.bgMobile || '';
+    const isCustomDesk = prevDesk.startsWith('data:');
+    const isCustomMob = prevMob.startsWith('data:');
+
+    state.homeContent.hero = {
+      ...base.homeContent.hero,
+      ...(state.homeContent.hero || {}),
+      heroMode: 'image',
+      bgDesktop: isCustomDesk ? prevDesk : base.homeContent.hero.bgDesktop,
+      bgMobile: isCustomMob ? prevMob : base.homeContent.hero.bgMobile,
+      overlayColor: state.homeContent.hero?.overlayColor || '#040c24',
+      overlayOpacity: isCustomDesk ? (state.homeContent.hero?.overlayOpacity ?? 44) : 44,
+      overlayBlur: state.homeContent.hero?.overlayBlur ?? 0,
+      cta2: base.homeContent.hero.cta2
+    };
+    state.homeContent.offers = base.homeContent.offers;
+    state.slides = base.slides;
+    state.offers = base.offers;
+    state.media = base.media;
+    if (Array.isArray(state.banners)) {
+      state.banners = state.banners.map((b) => ({ ...b, discount: '' }));
+    }
+  }
+
+  state.__v = 10;
 
   if (Array.isArray(state.batteries)) {
     state.batteries = state.batteries.map((b) => ({ ...b, image: fixImgPath(b.image) }));

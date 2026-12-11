@@ -8,13 +8,14 @@ import Preloader from './Preloader';
 import VpnBanner from './VpnBanner';
 import CartDrawer from './CartDrawer';
 import ScrollToTopBtn from './ScrollToTopBtn';
-import NativeTour from "./NativeTour";
+import TourGuide from './TourGuide';
+import ScrollStage from './ScrollStage';
 
 const NAV = [
   { to: '/', label: 'خانه' },
   { to: '/batteries', label: 'فروشگاه باتری' },
   { to: '/services', label: 'خدمات' },
-  { to: '/offers', label: 'طرح‌های ویژه' },
+  { to: '/offers', label: 'مزایای خرید' },
   { to: '/areas', label: 'مناطق پوشش' },
   { to: '/reviews', label: 'نظرات' },
   { to: '/contact', label: 'تماس با ما' }
@@ -46,6 +47,13 @@ const MOBILE_NAV = [
 function SpeedDial({ phone, onMenu }) {
   const { state, setCartOpen, cartCount } = useStore();
   const [open, setOpen] = useState(false);
+  const loc = useLocation();
+  useEffect(() => { setOpen(false); }, [loc.pathname]);
+  useEffect(() => {
+    document.body.classList.toggle('speeddial-is-open', open);
+    return () => document.body.classList.remove('speeddial-is-open');
+  }, [open]);
+
   const iconSrc = state.settings?.speedDialIcon || '/assets/images/speed-dial-icon.png';
   const items = [
     { icon: 'sparkle', label: 'پشتیبان هوشمند آنلاین', action: () => window.dispatchEvent(new CustomEvent('open-chatbot')), cls: 'sd-amber' },
@@ -57,16 +65,18 @@ function SpeedDial({ phone, onMenu }) {
   return (
     <div className={cn('speed-dial', open && 'open')}>
       {open && <div className="sd-ov" onClick={() => setOpen(false)} />}
-      <div className="sd-items">
-        {items.map((it, i) => (
-          <span key={i} className="sd-item" style={{ transitionDelay: open ? `${i * 32}ms` : '0ms' }}>
-            <span className="sd-lbl">{it.label}</span>
-            {it.href
-              ? <a className={cn('sd-btn', it.cls)} href={it.href} onClick={() => setOpen(false)} aria-label={it.label}><Icon name={it.icon} size={20} /></a>
-              : <button type="button" className={cn('sd-btn', it.cls)} onClick={() => { setOpen(false); if (it.action) it.action(); }} aria-label={it.label}><Icon name={it.icon} size={20} /></button>}
-          </span>
-        ))}
-      </div>
+      {open && (
+        <div className="sd-items">
+          {items.map((it, i) => (
+            <span key={i} className="sd-item" style={{ transitionDelay: `${i * 28}ms` }}>
+              <span className="sd-lbl">{it.label}</span>
+              {it.href
+                ? <a className={cn('sd-btn', it.cls)} href={it.href} onClick={() => setOpen(false)} aria-label={it.label}><Icon name={it.icon} size={20} /></a>
+                : <button type="button" className={cn('sd-btn', it.cls)} onClick={() => { setOpen(false); if (it.action) it.action(); }} aria-label={it.label}><Icon name={it.icon} size={20} /></button>}
+            </span>
+          ))}
+        </div>
+      )}
       <button type="button" className={cn('sd-main', open && 'open')} onClick={() => setOpen(!open)} aria-label="دسترسی سریع" aria-expanded={open}>
         {open ? (
           <Icon name="x" size={24} />
@@ -102,6 +112,7 @@ export default function SiteLayout() {
 
   return (
     <div className="site-root">
+      <ScrollStage />
       <Preloader />
       <VpnBanner />
 
@@ -194,6 +205,30 @@ export default function SiteLayout() {
         </div>
       </main>
 
+      {/* پل انتقالی نرم و موج‌دار گرگ‌ومیش به فوتر — بدون هیچ برش تیز سیاه */}
+      <div className="footer-aurora-bridge" aria-hidden="true">
+        <div className="footer-mist-fade" />
+        <svg className="footer-waves-svg" viewBox="0 0 1440 150" preserveAspectRatio="none">
+          <path
+            className="fw-layer-1"
+            d="M0,48 C280,128 560,4 880,68 C1140,120 1320,42 1440,64 L1440,150 L0,150 Z"
+          />
+          <path
+            className="fw-layer-2"
+            d="M0,84 C260,24 620,136 960,74 C1180,34 1340,86 1440,72 L1440,150 L0,150 Z"
+          />
+          <path
+            className="fw-gold-crest"
+            d="M0,84 C260,24 620,136 960,74 C1180,34 1340,86 1440,72"
+            fill="none"
+          />
+          <path
+            className="fw-layer-3"
+            d="M0,112 C340,72 680,142 1060,98 C1250,76 1370,104 1440,96 L1440,150 L0,150 Z"
+          />
+        </svg>
+      </div>
+
       <Footer />
 
       <nav className="bottom-nav" aria-label="ناوبری موبایل">
@@ -218,7 +253,7 @@ export default function SiteLayout() {
       {/* صندوق باتری، پشتیبان هوشمند، راهنمای ۱۲ مرحله‌ای و دکمه بازگشت به بالا */}
       <CartDrawer />
       <Chatbot />
-      <NativeTour />
+      <TourGuide />
       <ScrollToTopBtn />
     </div>
   );

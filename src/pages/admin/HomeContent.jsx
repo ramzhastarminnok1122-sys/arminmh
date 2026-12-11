@@ -49,12 +49,32 @@ export default function HomeContent() {
     return { ...s, trust: { ...s.trust, items: arr } };
   });
 
-  const uploadImage = (key) => (e) => {
+  const uploadImage = (key, maxW = 1920) => (e) => {
     const f = e.target.files?.[0];
-    if(!f) return;
-    if(f.size > 800 * 1024) { alert('حجم تصویر باید کمتر از 800 کیلوبایت باشد'); return; }
+    if (!f) return;
+    if (f.size > 6 * 1024 * 1024) {
+      toast('حجم تصویر بیش از ۶ مگابایت است؛ لطفاً تصویر سبک‌تری انتخاب کنید.', 'error');
+      return;
+    }
     const r = new FileReader();
-    r.onload = () => setHero(key, r.result);
+    r.onload = () => {
+      const img = new Image();
+      img.onload = () => {
+        const scale = Math.min(1, maxW / Math.max(1, img.width));
+        const w = Math.round(img.width * scale);
+        const h = Math.round(img.height * scale);
+        const canvas = document.createElement('canvas');
+        canvas.width = w;
+        canvas.height = h;
+        const ctx = canvas.getContext('2d');
+        ctx.drawImage(img, 0, 0, w, h);
+        const compressed = canvas.toDataURL('image/webp', 0.84);
+        setHero(key, compressed);
+        toast('تصویر با کیفیت بهینه آماده شد؛ روی «ذخیره نهایی تغییرات» کلیک کنید.');
+      };
+      img.onerror = () => setHero(key, r.result);
+      img.src = r.result;
+    };
     r.readAsDataURL(f);
   };
 
@@ -90,25 +110,27 @@ export default function HomeContent() {
 
         <h3 style={{ marginTop: 32, marginBottom: 16 }}>تصویر پس‌زمینه و فیلتر تاریکی</h3>
         <div className="form-grid">
-          <Field label="تصویر پس‌زمینه کامپیوتر (Landscape)" hint="ابعاد پیشنهادی: 1920x1080">
-            <div style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
-              {hc.hero.bgDesktop && <img src={hc.hero.bgDesktop} style={{ width: 60, height: 40, objectFit: 'cover', borderRadius: 4 }} alt="" />}
+          <Field label="تصویر پس‌زمینه کامپیوتر (Landscape)" hint="نسخه افقی تابلوی رسمی (1920x1080) — تمام‌صفحه پشت متون Hero">
+            <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
+              {hc.hero.bgDesktop && <img src={hc.hero.bgDesktop} style={{ width: 76, height: 46, objectFit: 'cover', borderRadius: 6, border: '1px solid var(--line)' }} alt="" />}
               <label className="btn btn-outline-brand btn-sm" style={{ cursor: 'pointer' }}>
-                <Icon name="image" /> انتخاب عکس
-                <input type="file" accept="image/*" style={{ display: 'none' }} onChange={uploadImage('bgDesktop')} />
+                <Icon name="image" /> انتخاب عکس دسکتاپ
+                <input type="file" accept="image/*" style={{ display: 'none' }} onChange={uploadImage('bgDesktop', 1920)} />
               </label>
-              {hc.hero.bgDesktop && <button className="btn btn-outline-red btn-sm" onClick={() => setHero('bgDesktop', '')}>حذف</button>}
+              <button type="button" className="btn btn-ghost btn-sm" onClick={() => setHero('bgDesktop', '/assets/images/hero-sign-desktop.webp')}>پیش‌فرض تابلو</button>
+              {hc.hero.bgDesktop && <button type="button" className="btn btn-outline-red btn-sm" onClick={() => setHero('bgDesktop', '')}>حذف</button>}
             </div>
           </Field>
           
-          <Field label="تصویر پس‌زمینه موبایل (Portrait)" hint="ابعاد پیشنهادی: 1080x1920 (اگر خالی باشد از همان عکس کامپیوتر استفاده می‌شود)">
-            <div style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
-              {hc.hero.bgMobile && <img src={hc.hero.bgMobile} style={{ width: 40, height: 60, objectFit: 'cover', borderRadius: 4 }} alt="" />}
+          <Field label="تصویر پس‌زمینه موبایل (Portrait)" hint="نسخه عمودی اختصاصی موبایل (1080x1920) — نمایش کامل تابلو و متون در گوشی">
+            <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
+              {hc.hero.bgMobile && <img src={hc.hero.bgMobile} style={{ width: 42, height: 68, objectFit: 'cover', borderRadius: 6, border: '1px solid var(--line)' }} alt="" />}
               <label className="btn btn-outline-brand btn-sm" style={{ cursor: 'pointer' }}>
-                <Icon name="image" /> انتخاب عکس
-                <input type="file" accept="image/*" style={{ display: 'none' }} onChange={uploadImage('bgMobile')} />
+                <Icon name="image" /> انتخاب عکس موبایل
+                <input type="file" accept="image/*" style={{ display: 'none' }} onChange={uploadImage('bgMobile', 1080)} />
               </label>
-              {hc.hero.bgMobile && <button className="btn btn-outline-red btn-sm" onClick={() => setHero('bgMobile', '')}>حذف</button>}
+              <button type="button" className="btn btn-ghost btn-sm" onClick={() => setHero('bgMobile', '/assets/images/hero-sign-mobile.webp')}>پیش‌فرض موبایل</button>
+              {hc.hero.bgMobile && <button type="button" className="btn btn-outline-red btn-sm" onClick={() => setHero('bgMobile', '')}>حذف</button>}
             </div>
           </Field>
 

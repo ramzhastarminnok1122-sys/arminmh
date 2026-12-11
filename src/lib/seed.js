@@ -2,8 +2,11 @@
 const H = 3600 * 1000, D = 24 * H;
 const now = Date.now();
 
-const IMG_HERO_ROYAL_BG = '/assets/images/hero-royal-bg.webp';
+const IMG_HERO_SIGN_DESKTOP = '/assets/images/hero-sign-desktop.webp';
+const IMG_HERO_SIGN_MOBILE = '/assets/images/hero-sign-mobile.webp';
 const IMG_HERO_MAIN_SIGN = '/assets/images/hero-main-sign.webp';
+const IMG_SLIDE_NIGHT_RESCUE = '/assets/images/slide-real-night-rescue.webp';
+const IMG_SLIDE_MARINE_DOCK = '/assets/images/slide-real-marine-dock.webp';
 const IMG_SLIDE_AZAR_CARPILE = '/assets/images/slide-azar-carpile.webp';
 const IMG_SLIDE_GERAN = '/assets/images/slide-geran-nakharid.webp';
 const IMG_OFFER_BANNER_WIDE = '/assets/images/offer-banner-wide.webp';
@@ -23,7 +26,7 @@ export const ICON_CHOICES = [
 
 export function seed() {
   return {
-    __v: 9,
+    __v: 10,
     // ---------- تنظیمات کسب‌وکار ----------
     settings: {
       brandName: 'امداد باطری شبانه‌روزی چابهار',
@@ -68,11 +71,11 @@ export function seed() {
         title: 'باتری خوابیده؟ ما راه می‌افتیم. ⚡',
         subtitle: 'امداد باتری شبانه‌روزی ایرانیان؛ اعزام فوری تکنسین، ارسال، نصب و تست دیجیتال دینام رایگان و عرضه مستقیم باتری‌های کارپیل (اشجع)، آذر، کومهو و ای‌پلاس با گارانتی معتبر.',
         cta1: 'درخواست امداد فوری',
-        cta2: 'فروشگاه باتری با تخفیف',
-        bgDesktop: IMG_HERO_ROYAL_BG,
-        bgMobile: IMG_HERO_ROYAL_BG,
-        overlayColor: '#060e24',
-        overlayOpacity: 32,
+        cta2: 'مشاهده لیست قیمت باتری‌ها',
+        bgDesktop: IMG_HERO_SIGN_DESKTOP,
+        bgMobile: IMG_HERO_SIGN_MOBILE,
+        overlayColor: '#040c24',
+        overlayOpacity: 44,
         overlayBlur: 0
       },
       stats: {
@@ -94,7 +97,7 @@ export function seed() {
         ]
       },
       services: { enabled: true, title: 'خدمات تخصصی ما', desc: 'هر مشکلی که پای باتری و برق خودرو در میان باشد، ما راه‌حلش را داریم — سرپایی، در محل شما.' },
-      offers: { enabled: true, title: 'طرح‌های ویژه و مزایای خرید مستقیم', desc: 'ارسال، نصب و تست دیجیتال دینام رایگان برای انواع خودروهای سواری و سنگین در چابهار و مرز ریمدان.' },
+      offers: { enabled: true, title: 'مزایا و ضمانت‌های خرید مستقیم', desc: 'خدمات واقعی و بدون هزینه پنهان؛ ارسال، نصب تخصصی و تست دیجیتال دینام رایگان با گارانتی معتبر شرکتی.' },
       reviews: { enabled: true, title: 'مشتریان چه می‌گویند', desc: 'نظرهای واقعی رانندگانی که نیمه‌شب در جاده یا شهر همراهشان بودیم.' },
       cta: {
         enabled: true,
@@ -115,48 +118,57 @@ export function seed() {
       { id: 'sv7', icon: 'pin', title: 'ارسال فوری درب منزل یا محل کار', desc: 'تک یا چند باتری را از طریق «صندوق باتری» بدون نیاز به ثبت مدل خودرو سفارش دهید تا فوری برایتان ارسال و نصب کنیم.', priceFrom: 0, duration: 'طبق هماهنگی', order: 7, active: true }
     ],
 
-    // ---------- طرح‌های خدماتی ویژه (با ۳ عکس کاملاً متفاوت و بدون تکرار) ----------
+    // ---------- مزایای واقعی و تعهدات خدماتی (بدون هیچ‌گونه تخفیف یا آفر ساختگی) ----------
     offers: [
       {
         id: 'of1',
-        title: 'ارسال، نصب و تست دینام رایگان در چابهار و مرز ریمدان',
-        desc: 'با خرید هر باتری نو از فروشگاه (سبک یا سنگین)، هزینه ارسال، نصب تخصصی و تست دیجیتال دینام در چابهار و مرز ریمدان رایگان است.',
+        title: 'ارسال، نصب تخصصی و تست دیجیتال دینام رایگان در محل',
+        desc: 'با تهیه هر باتری سبک یا سنگین از فروشگاه، اعزام تکنسین، نصب استاندارد و تست کامل سلامت دینام و برق خودرو در چابهار و مسیر ریمدان کاملاً رایگان انجام می‌شود.',
+        highlight: 'خدمات رایگان در محل',
+        icon: 'clock',
+        perks: ['تست دیجیتال شارژ دینام قبل از تعویض', 'نصب اصولی بدون ریست شدن حافظه ECU', 'اعزام سریع در تمام ساعات شبانه‌روز'],
         code: '',
         discountPercent: 0,
         image: IMG_OFFER_INSTALL,
         oldPrice: null,
-        newPrice: 0,
+        newPrice: null,
         start: now - 2 * D,
-        end: now + 30 * D,
-        expiresAt: new Date(now + 30 * D).toISOString(),
+        end: now + 365 * D,
+        expiresAt: new Date(now + 365 * D).toISOString(),
         active: true
       },
       {
         id: 'of2',
-        title: 'عرضه مستقیم کارپیل، آذر، کومهو و ای‌پلاس به قیمت روز',
-        desc: 'موجودی کامل باکس‌های پلمپ ۵۰ تا ۲۲۵ آمپر تاریخ روز کارخانه با گارانتی معتبر شرکتی.',
+        title: 'تحویل باکس پلمپ تاریخ روز با گارانتی معتبر شرکتی',
+        desc: 'عرضه مستقیم باتری‌های ۵۰ تا ۲۲۵ آمپر کارپیل (اشجع)، آذر، کومهو و ای‌پلاس به قیمت مصوب روز، پلمپ کارخانه و همراه با برگه ضمانت رسمی.',
+        highlight: 'اصالت و گارانتی رسمی',
+        icon: 'shield',
+        perks: ['بازگشایی کارتن پلمپ در حضور مشتری', 'برگه گارانتی معتبر شرکتی و فاکتور رسمی', 'مناسب شرایط اقلیمی گرم و مرطوب چابهار'],
         code: '',
         discountPercent: 0,
         image: IMG_OFFER_BOXES,
         oldPrice: null,
-        newPrice: 5350000,
+        newPrice: null,
         start: now - 1 * D,
-        end: now + 30 * D,
-        expiresAt: new Date(now + 30 * D).toISOString(),
+        end: now + 365 * D,
+        expiresAt: new Date(now + 365 * D).toISOString(),
         active: true
       },
       {
         id: 'of3',
-        title: 'پشتیبانی ناوگان سنگین و تریلی تا مرز ریمدان',
-        desc: 'تأمین فوری باتری‌های ۱۵۰، ۲۰۰ و ۲۲۵ آمپر کومهو و کارپیل برای کامیون و تریلی در محور چابهار و مرز ریمدان.',
+        title: 'پشتیبانی ناوگان سنگین، تریلی و شناور تا شعاع ۱۵۰ کیلومتر',
+        desc: 'تأمین فوری باتری‌های جفتی و سنگین ۹۰، ۱۰۰، ۱۵۰، ۲۰۰ و ۲۲۵ آمپر برای کامیون، کشنده و لنج در محور چابهار، کنارک و مرز ریمدان.',
+        highlight: 'پوشش ۱۵۰ کیلومتری',
+        icon: 'truck',
+        perks: ['موجودی کامل آمپراژ سنگین ۲۴ ولت و ۱۲ ولت', 'اعزام واحد سیار به پایانه مرزی ریمدان', 'خدمات ویژه اسکله‌های صیادی و تجاری'],
         code: '',
         discountPercent: 0,
         image: IMG_OFFER_HEAVY,
         oldPrice: null,
         newPrice: null,
         start: now - 6 * H,
-        end: now + 30 * D,
-        expiresAt: new Date(now + 30 * D).toISOString(),
+        end: now + 365 * D,
+        expiresAt: new Date(now + 365 * D).toISOString(),
         active: true
       }
     ],
@@ -233,10 +245,10 @@ export function seed() {
 
     // ---------- رسانه ----------
     media: [
-      { id: 'md1', type: 'image', url: IMG_HERO_MAIN_SIGN, title: 'تابلوی مرکزی امداد باتری شبانه‌روزی چابهار', at: now - 2 * D },
-      { id: 'md2', type: 'image', url: IMG_SLIDE_AZAR_CARPILE, title: 'لیست قیمت باتری‌های کارپیل (اشجع) و آذر', at: now - 4 * D },
-      { id: 'md3', type: 'image', url: IMG_SLIDE_GERAN, title: 'باتری را گران نخرید — امداد باتری شبانه‌روزی ایرانیان', at: now - 6 * D },
-      { id: 'md4', type: 'image', url: IMG_GAL_STOREFRONT, title: 'نمای واقعی فروشگاه در کمربندی منطقه آزاد', at: now - 10 * D }
+      { id: 'md1', type: 'image', url: IMG_GAL_STOREFRONT, title: 'نمای واقعی شعبه مرکزی در کمربندی منطقه آزاد چابهار', at: now - 2 * D },
+      { id: 'md2', type: 'image', url: IMG_SLIDE_NIGHT_RESCUE, title: 'تست دیجیتال سلامت باتری و دینام در محل مشتری', at: now - 4 * D },
+      { id: 'md3', type: 'image', url: IMG_SLIDE_MARINE_DOCK, title: 'تأمین باتری شناورها و لنج‌های اسکله چابهار و کنارک', at: now - 6 * D },
+      { id: 'md4', type: 'image', url: IMG_GAL_STACKS, title: 'موجودی باکس‌های پلمپ کارپیل، آذر، کومهو و ای‌پلاس', at: now - 10 * D }
     ],
 
     // ---------- سوالات متداول ----------
@@ -275,38 +287,54 @@ export function seed() {
     messages: [],
 
     // ---------- ۲ اسلاید اصلی صفحه اول (۱۰۰ درصد فیت کامل کادر با متون و اعداد اصلاح‌شده) ----------
+    // ---------- اسلایدهای مستند و واقع‌بینانه عملیات واقعی امداد باتری چابهار ----------
     slides: [
       {
         id: 'sl1',
-        image: IMG_SLIDE_AZAR_CARPILE,
-        title: 'نمایندگی باتری‌های کارپیل (اشجع) و آذر',
-        subtitle: 'عرضه مستقیم به قیمت روز با ارسال، نصب و تست دینام رایگان',
-        badge: 'لیست قیمت روز',
-        link: '/batteries',
-        fullGraphic: true,
+        image: IMG_SLIDE_NIGHT_RESCUE,
+        title: 'عیب‌یابی دقیق، تست دیجیتال دینام و نصب باتری در محل شما',
+        subtitle: 'پیش از هرگونه تعویض، سلامت باتری و سیستم شارژ دینام با دستگاه دیجیتال در حضور شما بررسی می‌شود؛ شبانه‌روزی حتی در ایام تعطیل.',
+        badge: 'امداد شبانه‌روزی ۲۴/۷',
+        ctaText: 'ثبت درخواست امداد فوری',
+        link: '/emergency',
+        fullGraphic: false,
         order: 1,
         active: true
       },
       {
         id: 'sl2',
-        image: IMG_SLIDE_GERAN,
-        title: 'باتری را گران نخرید — قبل از خرید قیمت بگیرید',
-        subtitle: 'فروش ویژه باتری سواری و تریلی با ارسال سنگین تا شعاع ۱۵۰ کیلومتری',
-        badge: 'شبانه‌روزی ۲۴/۷',
+        image: IMG_OFFER_HEAVY,
+        title: 'پشتیبانی تخصصی ناوگان سنگین و تریلی تا مرز ریمدان',
+        subtitle: 'تأمین و ارسال فوری باتری‌های سنگین ۹۰ تا ۲۲۵ آمپر کارپیل و کومهو در محور ترانزیتی چابهار، نوبندیان و پایانه مرزی ریمدان تا شعاع ۱۵۰ کیلومتر.',
+        badge: 'ناوگان سنگین و ترانزیت',
+        ctaText: 'مشاهده باتری‌های سنگین',
         link: '/batteries',
-        fullGraphic: true,
+        fullGraphic: false,
         order: 2,
         active: true
       },
       {
         id: 'sl3',
-        image: IMG_HERO_MAIN_SIGN,
-        title: 'امداد باتری شبانه‌روزی چابهار — خدمات ۲۴ ساعته',
-        subtitle: 'ارسال و نصب رایگان انواع باتری سبک و سنگین با گارانتی معتبر',
-        badge: 'شعبه مرکزی',
-        link: '/contact',
-        fullGraphic: true,
+        image: IMG_SLIDE_MARINE_DOCK,
+        title: 'تأمین باتری شناورها و لنج‌های صیادی اسکله چابهار و کنارک',
+        subtitle: 'موجودی کامل باتری‌های قدرتمند تاریخ روز با مقاومت بالا در برابر رطوبت و گرمای جنوب، همراه با گارانتی معتبر شرکتی.',
+        badge: 'خدمات اسکله و دریانوردی',
+        ctaText: 'مشاهده خدمات تخصصی',
+        link: '/services',
+        fullGraphic: false,
         order: 3,
+        active: true
+      },
+      {
+        id: 'sl4',
+        image: IMG_GAL_STOREFRONT,
+        title: 'شعبه مرکزی عرضه مستقیم کارپیل (اشجع)، آذر، کومهو و ای‌پلاس',
+        subtitle: 'چابهار، کمربندی به سمت منطقه آزاد، بریدگی دوم — تحویل حضوری باکس پلمپ یا ارسال و نصب رایگان درب منزل شما.',
+        badge: 'شعبه مرکزی چابهار',
+        ctaText: 'آدرس و تماس مستقیم',
+        link: '/contact',
+        fullGraphic: false,
+        order: 4,
         active: true
       }
     ],
