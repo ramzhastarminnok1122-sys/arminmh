@@ -3,7 +3,7 @@ import { useNavigate, Link, Navigate } from 'react-router-dom';
 import { useStore } from '../../lib/store';
 import { Btn, Icon, Field } from '../../components/ui';
 import { cn, toFa, hashPw } from '../../lib/utils';
-import heroVan from '../../assets/images/hero-van.jpg';
+import heroVan from '../../assets/images/hero-van.webp';
 
 const TECH_KEY = 'chb_tech';
 

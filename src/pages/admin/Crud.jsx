@@ -1,4 +1,4 @@
-import imgBatteryDefault from '../../assets/images/battery-product.jpg';
+import imgBatteryDefault from '../../assets/images/battery-product.webp';
 import React, { useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useStore } from '../../lib/store';

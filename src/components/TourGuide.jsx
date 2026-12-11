@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import * as JoyrideModule from 'react-joyride';
-const Joyride = JoyrideModule.default || JoyrideModule;
-const { STATUS } = JoyrideModule;
+const Joyride = JoyrideModule.default ? JoyrideModule.default : (JoyrideModule.Joyride || JoyrideModule);
+const STATUS = JoyrideModule.STATUS;
 import { useLocation, useNavigate } from 'react-router-dom';
 
 export default function TourGuide() {

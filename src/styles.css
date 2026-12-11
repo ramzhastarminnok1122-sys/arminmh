@@ -3496,3 +3496,57 @@ html, body, #root, .site-root {
   from { opacity: 0; transform: translateY(-20px); }
   to { opacity: 1; transform: translateY(0); }
 }
+
+/* Force mobile-friendly touch targets */
+button, a {
+  touch-action: manipulation;
+}
+input, textarea, select {
+  font-size: 16px !important; /* prevents iOS zoom */
+}
+
+.pwa-toast {
+  position: fixed;
+  right: 0;
+  bottom: 0;
+  margin: 16px;
+  padding: 12px;
+  border: 1px solid #475569;
+  border-radius: 12px;
+  z-index: 100000;
+  text-align: right;
+  background-color: #0f172a;
+  box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+  color: white;
+}
+.pwa-toast .pwa-message {
+  margin-bottom: 8px;
+  font-size: 0.9rem;
+}
+.pwa-toast button {
+  border: 1px solid #334155;
+  outline: none;
+  margin-left: 8px;
+  border-radius: 6px;
+  padding: 6px 12px;
+  background: #1e293b;
+  color: white;
+  cursor: pointer;
+}
+.pwa-toast button:hover {
+  background: #334155;
+}
+
+/* Force stable iOS rendering */
+html, body {
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior-y: none;
+}
+.site-root {
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+}
+main {
+  flex-grow: 1;
+}

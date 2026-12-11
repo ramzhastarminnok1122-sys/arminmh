@@ -45,7 +45,7 @@ const MOBILE_NAV = [
 function SpeedDial({ phone, onMenu }) {
   const { state, setCartOpen, cartCount } = useStore();
   const [open, setOpen] = useState(false);
-  const iconSrc = state.settings?.speedDialIcon || '/assets/speed-dial-icon.png';
+  const iconSrc = state.settings?.speedDialIcon || '/assets/speed-dial-icon.webp';
   const items = [
     { icon: 'sparkle', label: 'پشتیبان هوشمند آنلاین', action: () => window.dispatchEvent(new CustomEvent('open-chatbot')), cls: 'sd-amber' },
     { icon: 'box', label: `صندوق باتری${cartCount > 0 ? ` (${toFa(cartCount)})` : ''}`, action: () => setCartOpen(true), cls: 'sd-blue' },
