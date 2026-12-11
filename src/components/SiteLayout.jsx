@@ -9,7 +9,6 @@ import VpnBanner from './VpnBanner';
 import CartDrawer from './CartDrawer';
 import ScrollToTopBtn from './ScrollToTopBtn';
 import TourGuide from './TourGuide';
-import ScrollStage from './ScrollStage';
 
 const NAV = [
   { to: '/', label: 'خانه' },
@@ -112,7 +111,6 @@ export default function SiteLayout() {
 
   return (
     <div className="site-root">
-      <ScrollStage />
       <Preloader />
       <VpnBanner />
 

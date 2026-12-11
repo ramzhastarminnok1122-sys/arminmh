@@ -179,9 +179,98 @@ function checkProfanity(text) {
   return { clean: true };
 }
 
-/* ---------- API سلامت و تشخیص شبکه/VPN ---------- */
+/* ---------- API سلامت، پروکسی نقشه بدون وی‌پی‌ان و تشخیص شبکه ---------- */
 app.get('/api/health', function (req, res) {
-  res.json({ ok: true, app: 'emdad-battery', version: '15.0.0', ts: Date.now() });
+  res.json({ ok: true, app: 'emdad-battery', version: '16.0.0', ts: Date.now() });
+});
+
+const TILE_CACHE_DIR = path.join(DATA_DIR, 'tile-cache');
+if (!fs.existsSync(TILE_CACHE_DIR)) {
+  try { fs.mkdirSync(TILE_CACHE_DIR, { recursive: true }); } catch (e) {}
+}
+
+function fetchBufferHttps(targetUrl, timeoutMs) {
+  return new Promise(function (resolve, reject) {
+    const reqUp = https.get(targetUrl, {
+      headers: {
+        'User-Agent': 'EmdadBatteryChabahar/16.0 (https://emdadbatteryiranian.ir)',
+        'Accept': 'image/png,image/*;q=0.9,*/*;q=0.8'
+      },
+      timeout: timeoutMs || 6500
+    }, function (upRes) {
+      if (upRes.statusCode !== 200) {
+        upRes.resume();
+        return reject(new Error('HTTP ' + upRes.statusCode));
+      }
+      const chunks = [];
+      upRes.on('data', function (c) { chunks.push(c); });
+      upRes.on('end', function () { resolve(Buffer.concat(chunks)); });
+    });
+    reqUp.on('timeout', function () { reqUp.destroy(); reject(new Error('timeout')); });
+    reqUp.on('error', function (e) { reject(e); });
+  });
+}
+
+// پروکسی سریع کاشی‌های نقشه چابهار برای لود آنی با اینترنت عادی ایران بدون نیاز به VPN
+app.get('/api/map-tile/:z/:x/:y', function (req, res) {
+  const z = parseInt(req.params.z, 10);
+  const x = parseInt(req.params.x, 10);
+  const y = parseInt(String(req.params.y || '').replace(/\.png$/i, ''), 10);
+  if (isNaN(z) || isNaN(x) || isNaN(y) || z < 0 || z > 19 || x < 0 || y < 0) {
+    return res.status(400).end();
+  }
+  const cacheFile = path.join(TILE_CACHE_DIR, z + '_' + x + '_' + y + '.png');
+  if (fs.existsSync(cacheFile)) {
+    res.setHeader('Content-Type', 'image/png');
+    res.setHeader('Cache-Control', 'public, max-age=2592000');
+    return res.sendFile(cacheFile);
+  }
+  const sub = ['a', 'b', 'c'][(x + y) % 3];
+  const urls = [
+    'https://' + sub + '.tile.openstreetmap.org/' + z + '/' + x + '/' + y + '.png',
+    'https://' + sub + '.basemaps.cartocdn.com/rastertiles/voyager/' + z + '/' + x + '/' + y + '.png'
+  ];
+  fetchBufferHttps(urls[0], 5500)
+    .catch(function () { return fetchBufferHttps(urls[1], 5500); })
+    .then(function (buf) {
+      if (buf && buf.length > 64) {
+        fs.writeFile(cacheFile, buf, function () {});
+        res.setHeader('Content-Type', 'image/png');
+        res.setHeader('Cache-Control', 'public, max-age=2592000');
+        return res.end(buf);
+      }
+      res.status(502).end();
+    })
+    .catch(function () {
+      res.status(502).end();
+    });
+});
+
+app.get('/api/reverse-geocode', function (req, res) {
+  const lat = Number(req.query.lat);
+  const lng = Number(req.query.lng);
+  if (!isFinite(lat) || !isFinite(lng)) return res.status(400).json({ ok: false });
+  const nomUrl = 'https://nominatim.openstreetmap.org/reverse?format=json&lat=' +
+    encodeURIComponent(lat.toFixed(5)) + '&lon=' + encodeURIComponent(lng.toFixed(5)) +
+    '&zoom=18&addressdetails=1&accept-language=fa';
+  const reqUp = https.get(nomUrl, {
+    headers: { 'User-Agent': 'EmdadBatteryChabahar/16.0 (https://emdadbatteryiranian.ir)' },
+    timeout: 5000
+  }, function (upRes) {
+    let raw = '';
+    upRes.on('data', function (c) { raw += c; });
+    upRes.on('end', function () {
+      try {
+        const parsed = JSON.parse(raw);
+        res.setHeader('Cache-Control', 'public, max-age=86400');
+        return res.json({ ok: true, display_name: parsed.display_name || '' });
+      } catch (e) {
+        return res.json({ ok: false });
+      }
+    });
+  });
+  reqUp.on('timeout', function () { reqUp.destroy(); res.json({ ok: false }); });
+  reqUp.on('error', function () { res.json({ ok: false }); });
 });
 
 const NON_IRAN_FIRST_OCTETS = new Set([
@@ -320,16 +409,16 @@ const V14_CLEAN_OFFERS = [
 function upgradeServerDbIfNeeded(db) {
   if (!db || typeof db !== 'object') return { db: db, upgraded: false };
   const ver = Number(db.__v) || 0;
-  if (ver >= 15) return { db: db, upgraded: false };
+  if (ver >= 16) return { db: db, upgraded: false };
 
   const out = Object.assign({}, db);
-  out.__v = 15;
+  out.__v = 16;
   if (!out.homeContent || typeof out.homeContent !== 'object') out.homeContent = {};
   const prevHero = (out.homeContent && out.homeContent.hero) ? out.homeContent.hero : {};
   out.homeContent.hero = Object.assign({}, prevHero, {
     heroMode: 'image',
-    bgDesktop: '/assets/images/hero-sign-desktop.webp?v=15',
-    bgMobile: '/assets/images/hero-sign-mobile.webp?v=15',
+    bgDesktop: '/assets/images/hero-sign-desktop.webp?v=16',
+    bgMobile: '/assets/images/hero-sign-mobile.webp?v=16',
     overlayColor: '#011542',
     overlayOpacity: 24,
     overlayBlur: 0,
@@ -361,7 +450,7 @@ app.post('/api/db', function (req, res) {
     return res.status(400).json({ ok: false, error: 'Invalid database payload' });
   }
   const incomingVer = Number(req.body.__v) || 0;
-  if (incomingVer < 15) {
+  if (incomingVer < 16) {
     // جلوگیری از بازنویسی دیتابیس جدید توسط تب‌های کش‌شده قدیمی مرورگر
     return res.json({ ok: true, skippedStaleVersion: incomingVer });
   }

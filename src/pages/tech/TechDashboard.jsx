@@ -2,7 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { Link, Navigate, useNavigate } from 'react-router-dom';
 import { useStore, RANK, ORDER, LABEL } from '../../lib/store';
 import { Btn, Icon, Field, StatusBadge, Stars, Badge } from '../../components/ui';
-import ChabaharMap from '../../components/ChabaharMap';
+import RealChabaharMap from '../../components/RealChabaharMap';
 import { cn, toFa, dt, fmtToman, uid, isToday } from '../../lib/utils';
 
 const TECH_KEY = 'chb_tech';
@@ -234,7 +234,7 @@ export default function TechDashboard() {
 
           {RANK[r.status] < 5 && (
             <div style={{ marginTop: 12 }}>
-              <ChabaharMap theme="light" areas={state.areas.filter((a) => a.active)} userPoint={{ x: r.location?.x || 445, y: r.location?.y || 300 }} />
+              <RealChabaharMap readOnly value={r.location} height={240} />
             </div>
           )}
 

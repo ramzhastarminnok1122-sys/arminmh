@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { useStore, LABEL, ORDER, RANK } from '../lib/store';
 import { Btn, Icon, StatusBadge, Stars, Badge } from '../components/ui';
-import ChabaharMap, { MapLegend } from '../components/ChabaharMap';
+import RealChabaharMap from '../components/RealChabaharMap';
 import { cn, clamp, toFa, dt, uid } from '../lib/utils';
 
 /* ---------- دستیار هوشمند پاسخگو ---------- */
@@ -37,6 +37,11 @@ export default function Track() {
   const [msg, setMsg] = useState('');
   const [typing, setTyping] = useState(false);
   const chatEnd = useRef(null);
+
+  useEffect(() => {
+    document.body.classList.toggle('support-chat-open', chatOpen);
+    return () => document.body.classList.remove('support-chat-open');
+  }, [chatOpen]);
 
   useEffect(() => {
     const iv = setInterval(() => setTick((x) => x + 1), 1000);
@@ -206,12 +211,9 @@ export default function Track() {
               </div>
             )}
 
-            {/* Map */}
-            <div className="admin-panel" style={{ padding: 18 }}>
-              <ChabaharMap theme="dark" areas={state.areas.filter((a) => a.active)}
-                userPoint={{ x: req.location.x, y: req.location.y }}
-                route={rank >= 2} progress={rank >= 2 ? progress : null} />
-              <MapLegend eta={rank === 3 ? `~ ${toFa(etaMin)} دقیقه` : null} />
+            {/* نقشه زنده واقعی چابهار */}
+            <div className="admin-panel" style={{ padding: 14 }}>
+              <RealChabaharMap readOnly value={req.location} height={290} />
             </div>
 
             {/* Technician */}
