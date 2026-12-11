@@ -8,7 +8,7 @@ import Preloader from './Preloader';
 import VpnBanner from './VpnBanner';
 import CartDrawer from './CartDrawer';
 import ScrollToTopBtn from './ScrollToTopBtn';
-import TourGuide from './TourGuide';
+import NativeTour from "./NativeTour";
 
 const NAV = [
   { to: '/', label: 'خانه' },
@@ -218,7 +218,7 @@ export default function SiteLayout() {
       {/* صندوق باتری، پشتیبان هوشمند، راهنمای ۱۲ مرحله‌ای و دکمه بازگشت به بالا */}
       <CartDrawer />
       <Chatbot />
-      <TourGuide />
+      <NativeTour />
       <ScrollToTopBtn />
     </div>
   );
