@@ -181,7 +181,7 @@ function checkProfanity(text) {
 
 /* ---------- API سلامت و تشخیص شبکه/VPN ---------- */
 app.get('/api/health', function (req, res) {
-  res.json({ ok: true, app: 'emdad-battery', ts: Date.now() });
+  res.json({ ok: true, app: 'emdad-battery', version: '14.0.0', ts: Date.now() });
 });
 
 const NON_IRAN_FIRST_OCTETS = new Set([
@@ -227,19 +227,143 @@ app.get('/api/client-info', function (req, res) {
   res.json({ ok: true, ipMasked: ip.replace(/(\d+)\.(\d+)\.(\d+)\.(\d+)/, '$1.$2.***.*'), country: country || null, vpnLikely: isForeignIp });
 });
 
-/* ---------- API دیتابیس ---------- */
+/* ---------- API دیتابیس + ارتقای خودکار دیتابیس قدیمی لیارا به v14 ---------- */
+const V14_CLEAN_SLIDES = [
+  {
+    id: 'sl1',
+    order: 1,
+    active: true,
+    badge: 'امداد شبانه‌روزی در محل',
+    title: 'اعزام فوری واحد سیار با تست دیجیتال رایگان دینام و برق',
+    subtitle: 'حضور سریع در تمام محله‌های چابهار، منطقه آزاد، کنارک و تیس؛ عیب‌یابی دقیق پیش از تعویض باتری.',
+    ctaText: 'ثبت درخواست امداد فوری',
+    link: '/emergency',
+    image: '/assets/images/slide-real-night-rescue.webp'
+  },
+  {
+    id: 'sl2',
+    order: 2,
+    active: true,
+    badge: 'باتری‌های اصلی با گارانتی شرکتی',
+    title: 'عرضه مستقیم باتری آکبند کارپیل، آذر، کومهو و ای‌پلاس',
+    subtitle: 'مناسب شرایط آب‌وهوایی گرم و شرجی چابهار از ۵۰ تا ۲۲۵ آمپر همراه با نصب استاندارد در محل شما.',
+    ctaText: 'مشاهده کاتالوگ و قیمت‌ها',
+    link: '/batteries',
+    image: '/assets/images/offer-free-install.webp'
+  },
+  {
+    id: 'sl3',
+    order: 3,
+    active: true,
+    badge: 'ویژه اسکله، لنج و ناوگان سنگین',
+    title: 'تأمین باتری‌های آمپر بالا برای کامیون، تریلی و شناورها',
+    subtitle: 'پشتیبانی تخصصی اسکله شهید بهشتی، شیلات و محور ترانزیتی چابهار تا پایانه مرزی ریمدان.',
+    ctaText: 'مشاهده باتری‌های سنگین',
+    link: '/batteries',
+    image: '/assets/images/slide-real-marine-dock.webp'
+  },
+  {
+    id: 'sl4',
+    order: 4,
+    active: true,
+    badge: 'انبار مرکزی چابهار',
+    title: 'موجودی کامل باتری‌های تاریخ روز با برگه ضمانت معتبر',
+    subtitle: 'تحویل باتری پلمپ با تاریخ تولید جدید و تست سلامت شارژ پس از نصب در حضور مشتری.',
+    ctaText: 'مشاهده خدمات و تضمین‌ها',
+    link: '/offers',
+    image: '/assets/images/gallery-warehouse-stacks.webp'
+  }
+];
+
+const V14_CLEAN_OFFERS = [
+  {
+    id: 'of1',
+    active: true,
+    badge: 'تعهد خدمات در محل',
+    title: 'ارسال، نصب تخصصی و تست دیجیتال دینام در محل',
+    subtitle: 'عیب‌یابی کامل سیستم شارژ و استارت پیش از تعویض باتری در سراسر چابهار و کنارک',
+    desc: 'تکنسین‌های ما پیش از تعویض باتری، سلامت دینام، استارت و برق‌دزدی خودرو را با دستگاه دیجیتال بررسی می‌کنند تا در صورت سالم بودن باتری، هزینه اضافی به شما تحمیل نشود.',
+    ctaText: 'درخواست اعزام تکنسین',
+    link: '/emergency',
+    code: '',
+    discountPercent: 0,
+    image: '/assets/images/offer-free-install.webp'
+  },
+  {
+    id: 'of2',
+    active: true,
+    badge: 'اصالت و تاریخ تولید روز',
+    title: 'باتری‌های آکبند با ضمانت‌نامه رسمی شرکتی',
+    subtitle: 'موجودی کامل برندهای کارپیل (اشجع)، آذر، کومهو و ای‌پلاس از ۵۰ تا ۲۲۵ آمپر',
+    desc: 'تمامی باتری‌ها با کارتن پلمپ، تاریخ تولید جدید و گارانتی معتبر کارخانه عرضه شده و متناسب با گرما و رطوبت جنوب انتخاب شده‌اند.',
+    ctaText: 'مشاهده لیست باتری‌ها',
+    link: '/batteries',
+    code: '',
+    discountPercent: 0,
+    image: '/assets/images/offer-boxes-lineup.webp'
+  },
+  {
+    id: 'of3',
+    active: true,
+    badge: 'پوشش جاده‌ای و بندری',
+    title: 'پشتیبانی تخصصی خودروهای سنگین، تریلی و شناورها',
+    subtitle: 'امدادرسانی در اسکله‌ها، منطقه آزاد و محور ترانزیتی چابهار به مرز ریمدان',
+    desc: 'تأمین و نصب باتری‌های ۹۰ تا ۲۲۵ آمپر جفت و تک برای کشنده‌ها، کامیون‌ها، اتوبوس‌ها و لنج‌های صیادی و تجاری به صورت شبانه‌روزی.',
+    ctaText: 'ثبت درخواست امداد جاده‌ای',
+    link: '/emergency',
+    code: '',
+    discountPercent: 0,
+    image: '/assets/images/offer-heavy-rimdan.webp'
+  }
+];
+
+function upgradeServerDbIfNeeded(db) {
+  if (!db || typeof db !== 'object') return { db: db, upgraded: false };
+  const ver = Number(db.__v) || 0;
+  if (ver >= 14) return { db: db, upgraded: false };
+
+  const out = Object.assign({}, db);
+  out.__v = 14;
+  if (!out.homeContent || typeof out.homeContent !== 'object') out.homeContent = {};
+  const prevHero = (out.homeContent && out.homeContent.hero) ? out.homeContent.hero : {};
+  out.homeContent.hero = Object.assign({}, prevHero, {
+    heroMode: 'image',
+    bgDesktop: '/assets/images/hero-sign-desktop.webp?v=14',
+    bgMobile: '/assets/images/hero-sign-mobile.webp?v=14',
+    overlayColor: '#040c24',
+    overlayOpacity: 42,
+    overlayBlur: 0,
+    cta1: prevHero.cta1 || 'درخواست امداد فوری',
+    cta2: 'مشاهده لیست قیمت باتری‌ها'
+  });
+  out.slides = V14_CLEAN_SLIDES;
+  out.offers = V14_CLEAN_OFFERS;
+  return { db: out, upgraded: true };
+}
+
 app.get('/api/db', function (req, res) {
   res.set('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
   if (fs.existsSync(DB_FILE)) {
-    res.sendFile(DB_FILE);
-  } else {
-    res.json(null);
+    const rawDb = readDbSync();
+    if (rawDb) {
+      const resUp = upgradeServerDbIfNeeded(rawDb);
+      if (resUp.upgraded) {
+        writeDbAtomic(JSON.stringify(resUp.db)).catch(function () {});
+      }
+      return res.json(resUp.db);
+    }
   }
+  res.json(null);
 });
 
 app.post('/api/db', function (req, res) {
   if (!req.body || typeof req.body !== 'object') {
     return res.status(400).json({ ok: false, error: 'Invalid database payload' });
+  }
+  const incomingVer = Number(req.body.__v) || 0;
+  if (incomingVer < 14) {
+    // جلوگیری از بازنویسی دیتابیس جدید توسط تب‌های کش‌شده قدیمی مرورگر
+    return res.json({ ok: true, skippedStaleVersion: incomingVer });
   }
   let payload = '';
   try {
@@ -576,11 +700,13 @@ const PUBLIC_DIR = path.join(__dirname, 'public');
 app.use(express.static(DIST_DIR, {
   maxAge: '7d',
   setHeaders: function (res, filePath) {
+    const baseName = path.basename(filePath);
     if (
-      filePath.slice(-10) === 'index.html' ||
+      baseName === 'index.html' ||
+      baseName === 'sw.js' ||
+      baseName === 'registerSW.js' ||
       filePath.slice(-12) === '.webmanifest' ||
-      filePath.slice(-5) === 'sw.js' ||
-      path.basename(filePath).indexOf('workbox-') === 0
+      baseName.indexOf('workbox-') === 0
     ) {
       res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
       res.setHeader('Pragma', 'no-cache');

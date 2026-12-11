@@ -3459,6 +3459,36 @@ main + .footer-aurora-bridge + .site-footer,
   border-radius: 99px;
   background: #ffac00;
 }
+.slide-corner-cta {
+  display: none !important;
+}
+.sdeck-stage-arrows {
+  position: absolute;
+  bottom: 16px;
+  inset-inline-end: 16px;
+  z-index: 4;
+  display: inline-flex;
+  gap: 8px;
+}
+.sdeck-stage-btn {
+  width: 42px;
+  height: 42px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  background: rgba(11, 16, 27, 0.72);
+  backdrop-filter: blur(10px);
+  color: #ffffff;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  transition: background 0.18s ease, transform 0.18s ease;
+}
+@media (hover: hover) and (pointer: fine) {
+  .sdeck-stage-btn:hover {
+    background: #ffac00;
+    color: #0b101b;
+  }
+}
 
 .sdeck-editorial {
   padding: 32px 30px 26px;

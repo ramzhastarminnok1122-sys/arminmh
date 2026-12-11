@@ -5,8 +5,8 @@ import { Btn, Icon, PhotoIcon, Reveal, Stars } from '../components/ui';
 import RealChabaharMap from '../components/RealChabaharMap';
 import { toFa, fmtToman, cn } from '../lib/utils';
 
-const DEFAULT_HERO_DESKTOP = '/assets/images/hero-sign-desktop.webp';
-const DEFAULT_HERO_MOBILE = '/assets/images/hero-sign-mobile.webp';
+const DEFAULT_HERO_DESKTOP = '/assets/images/hero-sign-desktop.webp?v=14';
+const DEFAULT_HERO_MOBILE = '/assets/images/hero-sign-mobile.webp?v=14';
 
 const REVIEW_ROUTES = ['چابهار — مسیر تیس', 'منطقه آزاد چابهار', 'محور ترانزیتی مرز ریمدان'];
 
@@ -142,6 +142,16 @@ function SplitDeckSlider({ slides }) {
               <span className="sdeck-dot" />
               <span>{current.badge || 'واحد عملیاتی چابهار'}</span>
             </div>
+            {n > 1 && (
+              <div className="sdeck-stage-arrows">
+                <button type="button" className="sdeck-stage-btn" onClick={() => go(idx - 1)} aria-label="اسلاید قبلی">
+                  <Icon name="chevron" size={20} />
+                </button>
+                <button type="button" className="sdeck-stage-btn" onClick={() => go(idx + 1)} aria-label="اسلاید بعدی">
+                  <Icon name="chevron" size={20} style={{ transform: 'scaleX(-1)' }} />
+                </button>
+              </div>
+            )}
           </div>
 
           {/* ستون متن و فصل‌های تعاملی */}
