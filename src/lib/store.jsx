@@ -2,7 +2,7 @@ import React, { createContext, useContext, useEffect, useMemo, useState } from '
 import { seed } from './seed';
 import { uid } from './utils';
 
-const KEY = 'chb_store_v15';
+const KEY = 'chb_store_v16';
 const CART_KEY = 'chb_battery_box_v1';
 const Ctx = createContext(null);
 
@@ -188,7 +188,7 @@ function migrate(s) {
     }
   }
 
-  if (ver < 15) {
+  if (ver < 16) {
     state.homeContent = {
       ...base.homeContent,
       ...(state.homeContent || {}),
@@ -214,7 +214,7 @@ function migrate(s) {
     }
   }
 
-  state.__v = 15;
+  state.__v = 16;
 
   if (Array.isArray(state.batteries)) {
     state.batteries = state.batteries.map((b) => ({ ...b, image: fixImgPath(b.image) }));

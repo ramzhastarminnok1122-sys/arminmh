@@ -1,5 +1,5 @@
-/* Emdad Battery Chabahar — Self-Cleaning Network-First Service Worker (v15.0) */
-const CACHE_NAME = 'emdad-netfirst-v15.0';
+/* Emdad Battery Chabahar — Self-Cleaning Network-First Service Worker (v16.0) */
+const CACHE_NAME = 'emdad-netfirst-v16.0';
 
 self.addEventListener('install', (event) => {
   self.skipWaiting();

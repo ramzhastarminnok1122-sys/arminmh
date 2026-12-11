@@ -330,29 +330,9 @@ export function Skeleton({ w = '100%', h = 16, r = 10, className, style }) {
   return <span className={cn('sk', className)} style={{ width: w, height: h, borderRadius: r, ...style }} />;
 }
 
-/* ---------------- Reveal on scroll (Fast & GPU-friendly) ---------------- */
-export function Reveal({ children, delay = 0, className, style, as: Tag = 'div' }) {
-  const ref = useRef(null);
-  useEffect(() => {
-    const el = ref.current;
-    if (!el) return;
-    if (typeof IntersectionObserver === 'undefined') {
-      el.classList.add('in');
-      return;
-    }
-    const fallback = setTimeout(() => el.classList.add('in'), 380);
-    const io = new IntersectionObserver(([e]) => {
-      if (e.isIntersecting) {
-        el.classList.add('in');
-        clearTimeout(fallback);
-        io.disconnect();
-      }
-    }, { threshold: 0.04 });
-    io.observe(el);
-    return () => { clearTimeout(fallback); io.disconnect(); };
-  }, []);
-  const fastDelay = Math.min(Number(delay || 0), 90);
-  return <Tag ref={ref} className={cn('reveal', className)} style={{ transitionDelay: `${fastDelay}ms`, ...style }}>{children}</Tag>;
+/* ---------------- Reveal (Instant zero-lag render) ---------------- */
+export function Reveal({ children, className, style, as: Tag = 'div' }) {
+  return <Tag className={className} style={style}>{children}</Tag>;
 }
 
 /* ---------------- فیلد شماره موبایل با بررسی زنده ---------------- */
