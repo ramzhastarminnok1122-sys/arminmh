@@ -1,7 +1,6 @@
 import React, { useEffect, useState } from 'react';
-import { Icon } from './ui';
 
-const SESSION_PRELOAD_KEY = 'chb_preloaded_v1';
+const SESSION_PRELOAD_KEY = 'chb_preloaded_v2';
 
 export default function Preloader() {
   const [phase, setPhase] = useState(() => {
@@ -21,15 +20,14 @@ export default function Preloader() {
       finished = true;
       setPhase('fading');
       try { sessionStorage.setItem(SESSION_PRELOAD_KEY, '1'); } catch {}
-      setTimeout(() => setPhase('done'), 380);
+      setTimeout(() => setPhase('done'), 600);
     };
 
-    // صبر کوتاه برای فونت و تصویر اولیه — حداکثر ۸۵۰ میلی‌ثانیه تا سرعت ورود فوق‌العاده بالا بماند
-    const maxTimer = setTimeout(complete, 850);
+    const maxTimer = setTimeout(complete, 1200);
     const minTimer = setTimeout(() => {
       if (document.readyState === 'complete') complete();
       else window.addEventListener('load', complete, { once: true });
-    }, 520);
+    }, 600);
 
     return () => {
       clearTimeout(maxTimer);
@@ -42,16 +40,18 @@ export default function Preloader() {
 
   return (
     <div className={`preloader-screen ${phase === 'fading' ? 'fade-out' : ''}`} aria-hidden="true">
-      <div className="preloader-core">
-        <div className="preloader-bolt-ring">
-          <span className="preloader-bolt">
-            <Icon name="bolt" size={30} />
-          </span>
+      <div className="preloader-modern">
+        <div className="preloader-logo-wrap">
+          <svg viewBox="0 0 24 24" className="preloader-bolt-svg">
+            <circle cx="12" cy="12" r="12" fill="#ffb800" />
+            <path d="M13.2 3 5.5 14h4.8l-1 7 7.7-11h-4.8l1-7Z" fill="#0a1226" />
+          </svg>
         </div>
-        <strong className="preloader-title">امداد باتری ایرانیان</strong>
-        <span className="preloader-sub">چابهار • کنارک • مرز ریمدان</span>
-        <div className="preloader-battery-bar">
-          <i />
+        <div className="preloader-text-wrap">
+          <h2>امداد باتری چابهار</h2>
+          <div className="preloader-bar">
+            <div className="preloader-progress"></div>
+          </div>
         </div>
       </div>
     </div>
