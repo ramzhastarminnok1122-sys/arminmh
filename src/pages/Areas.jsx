@@ -1,6 +1,8 @@
-import React from 'react';
+import React, { useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { useStore } from '../lib/store';
 import { Btn, Icon, PhotoIcon, Badge, Reveal } from '../components/ui';
+import RealChabaharMap from '../components/RealChabaharMap';
 import { toFa } from '../lib/utils';
 
 const AREA_PHOTOS = [
@@ -10,19 +12,37 @@ const AREA_PHOTOS = [
 ];
 
 export default function Areas() {
-  const { state } = useStore();
+  const { state, toast } = useStore();
+  const nav = useNavigate();
+  const [mapLoc, setMapLoc] = useState({ lat: 25.2919, lng: 60.643, desc: '' });
   const areas = (state.areas || []).filter((a) => a.active);
   const s = state.settings;
 
   return (
     <div className="page">
       <div className="container">
-        <div className="page-head" style={{ textAlign: 'center' }}>
+        <div className="page-head" style={{ textAlign: 'center' }} data-bg-zone="0">
           <span className="kicker">شبانه‌روزی از مرکز شهر چابهار تا پایانه مرزی ریمدان</span>
-          <h1>مناطق تحت پوشش امداد و ارسال رایگان</h1>
+          <h1>نقشه آنلاین و مناطق تحت پوشش</h1>
           <p style={{ marginInline: 'auto' }}>
             واحدهای سیار امداد باتری ایرانیان به صورت ۲۴ ساعته در سراسر چابهار، منطقه آزاد، کنارک، تیس و محور ترانزیتی مرز ریمدان آماده خدمت‌رسانی هستند.
           </p>
+        </div>
+
+        <div className="bento-map-panel" style={{ marginBottom: 38 }} data-bg-zone="1">
+          <RealChabaharMap
+            value={mapLoc}
+            height={390}
+            approveButtonLabel="تأیید همین آدرس و ثبت درخواست امداد فوری"
+            onChange={(nx) => setMapLoc((p) => ({ ...p, ...nx }))}
+            onAddressApproved={(approved) => {
+              try {
+                sessionStorage.setItem('chb_prefill_loc', JSON.stringify({ ...approved, confirmed: true }));
+              } catch {}
+              toast('موقعیت شما ذخیره شد — خودرو و مشکل را انتخاب کنید');
+              nav('/emergency');
+            }}
+          />
         </div>
 
         <div className="cards-grid g3">

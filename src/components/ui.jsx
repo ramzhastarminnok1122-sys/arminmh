@@ -60,36 +60,118 @@ const P = {
   upload: <><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" /><path d="m17 8-5-5-5 5" /><path d="M12 3v12" /></>,
 };
 
-const PHOTO_ICON_MAP = {
-  bolt: '/assets/images/ic3d-bolt-battery.webp',
-  battery: '/assets/images/ic3d-bolt-battery.webp',
-  box: '/assets/images/ic3d-bolt-battery.webp',
-  clock: '/assets/images/ic3d-rescue-van.webp',
-  car: '/assets/images/ic3d-rescue-van.webp',
-  shield: '/assets/images/ic3d-warranty-shield.webp',
-  check: '/assets/images/ic3d-warranty-shield.webp',
-  star: '/assets/images/ic3d-warranty-shield.webp',
-  tag: '/assets/images/ic3d-warranty-shield.webp',
-  sparkle: '/assets/images/ic3d-warranty-shield.webp',
-  truck: '/assets/images/ic3d-heavy-truck.webp',
-  gauge: '/assets/images/ic3d-tester-gauge.svg',
-  wrench: '/assets/images/ic3d-tester-gauge.svg',
-  search: '/assets/images/ic3d-tester-gauge.svg',
-  phone: '/assets/images/ic3d-support-phone.svg',
-  headset: '/assets/images/ic3d-support-phone.svg',
-  whatsapp: '/assets/images/ic3d-support-phone.svg',
-  instagram: '/assets/images/ic3d-support-phone.svg',
-  pin: '/assets/images/ic3d-pin-map.svg',
-  map: '/assets/images/ic3d-pin-map.svg',
-  globe: '/assets/images/ic3d-pin-map.svg',
-  anchor: '/assets/images/ic3d-anchor-marine.svg'
+/* ---------------- Minimal Architectural Duotone Icons (Stripe / Linear / Rivian Craft) ---------------- */
+const DUO = {
+  bolt: (
+    <>
+      <rect x="4" y="6" width="16" height="13" rx="3.2" fill="currentColor" opacity="0.12" stroke="none" />
+      <path d="M13.2 3.2 6.8 12.6h4.6l-.9 8.2 6.7-9.4h-4.6l.6-8.2Z" />
+    </>
+  ),
+  battery: (
+    <>
+      <rect x="2.6" y="7.2" width="16.4" height="9.6" rx="2.4" fill="currentColor" opacity="0.13" stroke="none" />
+      <rect x="2.6" y="7.2" width="16.4" height="9.6" rx="2.4" />
+      <path d="M21.2 10.2v3.6M6.8 12h2.8M8.2 10.6v2.8M13.6 12h2.6" />
+    </>
+  ),
+  clock: (
+    <>
+      <circle cx="12" cy="12" r="8.6" fill="currentColor" opacity="0.12" stroke="none" />
+      <circle cx="12" cy="12" r="8.6" />
+      <path d="M12 7.4V12l3.4 2.1" />
+    </>
+  ),
+  car: (
+    <>
+      <rect x="3" y="12.5" width="18" height="5.5" rx="2" fill="currentColor" opacity="0.14" stroke="none" />
+      <path d="m4.4 13.5 1.7-4.4A2 2 0 0 1 8 7.8h8a2 2 0 0 1 1.9 1.3l1.7 4.4" />
+      <rect x="2.8" y="13.2" width="18.4" height="4.8" rx="1.8" />
+      <circle cx="7" cy="18.2" r="1.5" />
+      <circle cx="17" cy="18.2" r="1.5" />
+    </>
+  ),
+  truck: (
+    <>
+      <rect x="2" y="6.2" width="11.4" height="9.6" rx="1.8" fill="currentColor" opacity="0.13" stroke="none" />
+      <rect x="2" y="6.2" width="11.4" height="9.6" rx="1.8" />
+      <path d="M13.4 9.4h4.2l3.2 3.4v3h-7.4" />
+      <circle cx="6.5" cy="18" r="1.9" />
+      <circle cx="17" cy="18" r="1.9" />
+    </>
+  ),
+  shield: (
+    <>
+      <path d="m12 3 7.2 2.7v5.5c0 4.7-3.1 8.4-7.2 10-4.1-1.6-7.2-5.3-7.2-10V5.7L12 3Z" fill="currentColor" opacity="0.13" stroke="none" />
+      <path d="m12 3 7.2 2.7v5.5c0 4.7-3.1 8.4-7.2 10-4.1-1.6-7.2-5.3-7.2-10V5.7L12 3Z" />
+      <path d="m9 12.2 2.1 2.1 4.1-4.2" />
+    </>
+  ),
+  gauge: (
+    <>
+      <path d="M4.2 15.2a8 8 0 1 1 15.6 0Z" fill="currentColor" opacity="0.12" stroke="none" />
+      <path d="M4.2 15.2a8 8 0 1 1 15.6 0" />
+      <path d="m12 14.5 3.8-3.8" />
+      <circle cx="12" cy="14.6" r="1.4" />
+    </>
+  ),
+  wrench: (
+    <>
+      <circle cx="15.2" cy="8.8" r="4.4" fill="currentColor" opacity="0.13" stroke="none" />
+      <path d="M14.7 6.3a4.2 4.2 0 0 0-5.8 5L3.4 16.8a2.05 2.05 0 1 0 2.9 2.9l5.5-5.5a4.2 4.2 0 0 0 5-5.8l-2.9 1.7-2-2 2.8-1.8Z" />
+    </>
+  ),
+  phone: (
+    <>
+      <circle cx="15.5" cy="8.5" r="5" fill="currentColor" opacity="0.12" stroke="none" />
+      <path d="M5.4 3.6h3.2l1.7 4.1-2.1 1.6a12.8 12.8 0 0 0 6.5 6.5l1.6-2.1 4.1 1.7v3.2a2 2 0 0 1-2.2 2A16.8 16.8 0 0 1 3.4 5.8a2 2 0 0 1 2-2.2Z" />
+    </>
+  ),
+  pin: (
+    <>
+      <path d="M12 21s-6.4-5.1-6.4-9.8a6.4 6.4 0 1 1 12.8 0C18.4 15.9 12 21 12 21Z" fill="currentColor" opacity="0.13" stroke="none" />
+      <path d="M12 21s-6.4-5.1-6.4-9.8a6.4 6.4 0 1 1 12.8 0C18.4 15.9 12 21 12 21Z" />
+      <circle cx="12" cy="11" r="2.3" />
+    </>
+  ),
+  anchor: (
+    <>
+      <circle cx="12" cy="13.5" r="6.5" fill="currentColor" opacity="0.11" stroke="none" />
+      <circle cx="12" cy="5.4" r="2" />
+      <path d="M12 7.4V20M5 12.6H3.6a8.4 8.4 0 0 0 16.8 0H19M8.8 10.2h6.4" />
+    </>
+  )
 };
 
-export function PhotoIcon({ name = 'bolt', size = 52, className }) {
-  const src = PHOTO_ICON_MAP[name] || PHOTO_ICON_MAP.bolt;
+export function PhotoIcon({ name = 'bolt', size = 46, tone = 'default', className }) {
+  const glyph =
+    DUO[name] ||
+    (name === 'check' || name === 'star' || name === 'tag' || name === 'sparkle' ? DUO.shield : null) ||
+    (name === 'headset' || name === 'whatsapp' || name === 'instagram' ? DUO.phone : null) ||
+    (name === 'map' || name === 'globe' ? DUO.pin : null) ||
+    (name === 'box' ? DUO.battery : null) ||
+    P[name] ||
+    DUO.bolt;
+  const svgSize = Math.round(size * 0.5);
   return (
-    <span className={cn('photo-ic-jewel', className)} style={{ width: size, height: size }} aria-hidden="true">
-      <img src={src} alt="" loading="lazy" decoding="async" />
+    <span
+      className={cn('craft-ic-box', `craft-ic-${tone}`, className)}
+      style={{ width: size, height: size }}
+      aria-hidden="true"
+    >
+      <svg
+        viewBox="0 0 24 24"
+        width={svgSize}
+        height={svgSize}
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.75"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      >
+        {glyph}
+      </svg>
+      <span className="craft-ic-dot" />
     </span>
   );
 }

@@ -13,7 +13,7 @@ const PROBLEMS = [
   { key: 'تست باتری و دینام', icon: 'gauge', hint: 'بررسی دیجیتال' },
   { key: 'سایر موارد برق', icon: 'info', hint: 'مورد دیگر' }
 ];
-const STEPS = ['مشکل و خودرو', 'نقشه و موقعیت', 'تایید و اعزام'];
+const STEPS = ['مشکل و خودرو', 'نقشه آنلاین و تأیید آدرس', 'بیعانه و اعزام فوری'];
 const CUST_KEY = 'chb_customer';
 
 export default function Emergency() {
@@ -29,14 +29,30 @@ export default function Emergency() {
   const [ai, setAi] = useState(null);
   const [modelOverride, setModelOverride] = useState(false);
   const [customModel, setCustomModel] = useState(false);
-  const [f, setF] = useState(() => ({
-    problem: sp.get('problem') || (isTourMode ? 'باتری خوابیده' : ''),
-    brand: isTourMode ? 'پژو' : '',
-    model: isTourMode ? 'پارس' : '',
-    garageId: null,
-    loc: { lat: null, lng: null, x: null, y: null, desc: '' },
-    decl: ''
-  }));
+  const [f, setF] = useState(() => {
+    let preLoc = { lat: null, lng: null, x: null, y: null, desc: '', confirmed: false };
+    try {
+      const saved = JSON.parse(sessionStorage.getItem('chb_prefill_loc') || 'null');
+      if (saved && saved.lat && saved.lng) {
+        preLoc = {
+          lat: saved.lat,
+          lng: saved.lng,
+          x: saved.x || 445,
+          y: saved.y || 300,
+          desc: saved.desc || saved.addr || '',
+          confirmed: Boolean(saved.confirmed)
+        };
+      }
+    } catch {}
+    return {
+      problem: sp.get('problem') || (isTourMode ? 'باتری خوابیده' : ''),
+      brand: isTourMode ? 'پژو' : '',
+      model: isTourMode ? 'پارس' : '',
+      garageId: null,
+      loc: preLoc,
+      decl: ''
+    };
+  });
   const set = (part) => setF((p) => ({ ...p, ...part }));
 
   useEffect(() => {
@@ -119,7 +135,7 @@ export default function Emergency() {
       nav('/auth?next=/emergency');
       return;
     }
-    if (!navigator.onLine) { toast('شما آفلاین هستید. لطفاً اینترنت خود را بررسی کنید.', 'error'); return; }
+    if (navigator.onLine === false) { toast('شما آفلاین هستید. لطفاً اینترنت خود را بررسی کنید.', 'error'); return; }
     if (offline) { toast('در حال حاضر امکان ثبت آنلاین نیست؛ با شماره امداد تماس بگیرید.', 'error'); return; }
     if (limitBlocked) { toast('سقف درخواست‌های شما پر است؛ برای موارد فوری تماس بگیرید.', 'error'); return; }
     if (!valid[0] || !valid[1] || !valid[2]) { setTouched(true); return; }
@@ -178,8 +194,14 @@ export default function Emergency() {
       title: '🚨 درخواست امداد جدید — ' + code,
       body: `${acct.name} — ${acct.phone}\n${f.problem} — ${vehicle.brand} ${vehicle.model}\nموقعیت: ${req.location.desc}`
     });
-    toast(`درخواست ${toFa(code)} ثبت شد!`);
-    nav(`/track/${code}`, { replace: true });
+    try { sessionStorage.removeItem('chb_prefill_loc'); } catch {}
+    if (isDepositPending) {
+      toast(`درخواست ${toFa(code)} ثبت شد — لطفاً بیعانه اعزام را تکمیل کنید`);
+      nav(`/pay?req=${code}&kind=deposit`, { replace: true });
+    } else {
+      toast(`درخواست ${toFa(code)} ثبت شد!`);
+      nav(`/track/${code}`, { replace: true });
+    }
   };
 
   const err = (ok) => touched && !ok;
@@ -312,14 +334,30 @@ export default function Emergency() {
 
                 <RealChabaharMap
                   value={f.loc}
+                  approveButtonLabel="بله، همین آدرس مورد تأیید است — ادامه به مرحله بیعانه"
                   onChange={(nextLoc) => {
                     const merged = { ...f.loc, ...nextLoc };
                     set({ loc: merged });
                     runAi(merged);
                   }}
                   onConfirmed={(confirmed) => {
-                    toast('موقعیت و آدرس شما روی نقشه تایید شد ✔');
                     runAi({ ...f.loc, lat: confirmed.lat, lng: confirmed.lng, desc: f.loc.desc || confirmed.addr });
+                  }}
+                  onAddressApproved={(approved) => {
+                    const merged = {
+                      ...f.loc,
+                      lat: approved.lat,
+                      lng: approved.lng,
+                      x: approved.x,
+                      y: approved.y,
+                      desc: approved.desc,
+                      confirmed: true
+                    };
+                    set({ loc: merged });
+                    runAi(merged);
+                    toast('آدرس دقیق شما تأیید شد — انتقال به مرحله بیعانه و اعزام ✔');
+                    setTouched(false);
+                    setStep(2);
                   }}
                 />
 
@@ -397,7 +435,7 @@ export default function Emergency() {
               {step > 0 ? <Btn variant="ghost" icon="chevron" onClick={back}>مرحله قبل</Btn> : <span />}
               {step < 2
                 ? <Btn onClick={next} iconEnd="chevron">مرحله بعد</Btn>
-                : <Btn variant="red" size="lg" icon="bolt" onClick={submit} disabled={offline || limitBlocked}>تایید و اعزام امداد</Btn>}
+                : <Btn variant="red" size="lg" icon="bolt" onClick={submit} disabled={offline || limitBlocked}>{dep.enabled && dep.amount > 0 ? 'تأیید و پرداخت بیعانه اعزام' : 'تایید و اعزام امداد'}</Btn>}
             </div>
           </div>
 

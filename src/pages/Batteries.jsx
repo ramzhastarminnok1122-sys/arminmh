@@ -215,15 +215,16 @@ export default function Batteries() {
           <Empty icon="battery" title="باتری با این فیلترها پیدا نشد" desc="فیلترها را تغییر دهید یا برای مشاوره رایگان تماس بگیرید." />
         ) : (
           <div className="cards-grid g3">
-            {list.map((b) => {
+            {list.map((b, idx) => {
               const hasRealOldPrice = Boolean(b.oldPrice && b.oldPrice > b.price);
               const finalDisplayPrice = calcFinalBatteryPrice(b.price);
               const strikePrice = hasRealOldPrice ? b.oldPrice : (totalDiscPercent > 0 ? b.price : null);
               const off = strikePrice ? Math.max(1, Math.round((1 - finalDisplayPrice / strikePrice) * 100)) : 0;
               const qtyInCart = cartQtyMap.get(b.id) || 0;
+              const zoneAttr = idx % 5 === 0 ? Math.min(3, Math.floor((idx / Math.max(1, list.length)) * 4)) : undefined;
 
               return (
-                <div key={b.id} className="card battery-card" style={{ height: '100%' }}>
+                <div key={b.id} className="card battery-card" style={{ height: '100%' }} {...(zoneAttr !== undefined ? { 'data-bg-zone': zoneAttr } : {})}>
                   <div className="battery-img">
                     <img src={b.image} alt={`${b.brand} ${b.model}`} loading="lazy" decoding="async" />
                     {off > 0 ? (

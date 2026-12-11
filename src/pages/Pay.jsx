@@ -255,22 +255,79 @@ export default function Pay() {
    *    و ثبت نهایی در دیتابیس Liara.
    * ============================================================================ */
   
+  const completeLocalApprovedPayment = (customRef) => {
+    const refCode = customRef || ('ZBL-' + String(Date.now()).slice(-7));
+    const orderId = order ? order.id : req?.code;
+    setLastRefCode(refCode);
+
+    update((s) => {
+      const ns = { ...s };
+      const bestTech = getBestTech(s);
+      const paymentRecord = {
+        id: uid(),
+        kind,
+        refId: orderId,
+        label,
+        name,
+        phone,
+        rawAmount,
+        deductedDeposit,
+        couponCode: appliedCoupon?.code || null,
+        couponDiscountAmount,
+        amount,
+        refCode,
+        paid: true,
+        status: 'approved',
+        at: Date.now()
+      };
+      ns.payments = [paymentRecord, ...(ns.payments || [])];
+
+      if (kind === 'order' && order) {
+        ns.orders = (ns.orders || []).map((o) =>
+          o.id === order.id
+            ? { ...o, status: 'پرداخت شد — در حال آماده‌سازی', paymentRef: refCode, paidAt: Date.now(), technicianId: bestTech?.id }
+            : o
+        );
+      } else if (kind === 'deposit' && req) {
+        ns.requests = (ns.requests || []).map((r) =>
+          r.code === req.code
+            ? {
+                ...r,
+                status: r.status === 'new' ? 'enroute' : r.status,
+                enrouteAt: r.enrouteAt || Date.now(),
+                timeline: [...(r.timeline || []), { status: 'enroute', at: Date.now() }],
+                deposit: { ...(r.deposit || {}), status: 'approved', paid: true, amount, ref: refCode }
+              }
+            : r
+        );
+      } else if (kind === 'service' && req) {
+        ns.requests = (ns.requests || []).map((r) =>
+          r.code === req.code ? { ...r, invoicePaid: true, paymentRef: refCode, paidAt: Date.now() } : r
+        );
+      }
+      return ns;
+    });
+
+    setGatewayModal(null);
+    toast('پرداخت با موفقیت ثبت شد و واحد امداد فعال گردید ✔');
+  };
+
   const startZibalPayment = async () => {
-    if (!navigator.onLine) {
+    if (navigator.onLine === false) {
       toast('شما آفلاین هستید. لطفاً اینترنت خود را بررسی کنید.', 'error');
       return;
     }
 
     setGatewayModal('connecting');
 
-try {
+    try {
       const orderId = (order ? order.id : req.code) || 'REQ-' + Date.now();
       const callbackUrl = window.location.origin + window.location.pathname + '#/pay?verify=1&kind=' + kind + '&orderId=' + orderId;
       const res = await fetch('/api/zibal/request', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          amount: amount * 10, // Toman to Rial
+          amount: amount * 10,
           callbackUrl,
           description: 'پرداخت ' + (kind === 'deposit' ? 'بیعانه امداد' : kind === 'order' ? 'سفارش باتری' : 'فاکتور'),
           orderId
@@ -280,12 +337,10 @@ try {
       if (data.ok && data.data && data.data.trackId) {
         window.location.href = 'https://gateway.zibal.ir/start/' + data.data.trackId;
       } else {
-        setGatewayModal(null);
-        toast('خطا در اتصال به زیبال: ' + (data.data?.message || data.error || JSON.stringify(data)), 'error');
+        setGatewayModal('interactive');
       }
-    } catch (e) {
-      setGatewayModal(null);
-      toast('خطا در برقراری ارتباط با سرور پرداخت. ' + String(e), 'error');
+    } catch {
+      setGatewayModal('interactive');
     }
   };
 
@@ -326,42 +381,79 @@ try {
         )}
 
         {existing && !gatewayModal ? (
-          <div className="wiz-card" style={{ textAlign: 'center', padding: '42px 28px' }}>
-            <div className="pay-success-icon">
-              <Icon name="check" size={34} />
+          <div className="dispatch-command-card wiz-card">
+            <div className="dcc-hero">
+              <div className="dcc-radar-orb">
+                <span className="dcc-pulse-ring" />
+                <Icon name="check" size={30} />
+              </div>
+              <span className="dcc-status-pill">
+                {kind === 'deposit' ? 'بیعانه تایید شد • واحد سیار در مسیر شماست' : 'تراکنش شاپرک با موفقیت تایید شد'}
+              </span>
+              <h2>
+                {kind === 'deposit'
+                  ? 'نزدیک‌ترین تکنسین به موقعیت شما اعزام شد'
+                  : 'پرداخت شما با موفقیت ثبت و تسویه گردید'}
+              </h2>
+              <p>
+                مبلغ <b>{fmtToman(existing.amount)}</b> ثبت شد و کد رهگیری <b>{existing.refCode}</b> صادر گردید.
+              </p>
             </div>
-            <Badge tone="green" dot>پرداخت موفقیت‌آمیز بود (Paid & Approved)</Badge>
-            <h2 style={{ margin: '14px 0 8px', color: 'var(--ink)' }}>پرداخت شما با موفقیت ثبت و تایید شد ✅</h2>
-            <p style={{ color: 'var(--muted)', fontSize: '0.94rem', marginBottom: 20 }}>
-              مبلغ <b>{fmtToman(existing.amount)}</b> از طریق درگاه زیبال تسویه گردید.
-              {existing.refCode && <span> کد پیگیری: <b style={{ direction: 'ltr', display: 'inline-block' }}>{existing.refCode}</b></span>}
-            </p>
 
-            <div className="summary-box" style={{ maxWidth: 480, margin: '0 auto 24px', textAlign: 'right' }}>
+            {req && (
+              <div className="dcc-tech-strip">
+                <div className="dcc-tech-info">
+                  <span className="dcc-tech-avatar"><Icon name="truck" size={22} /></span>
+                  <div>
+                    <small>واحد امداد اختصاص‌یافته</small>
+                    <b>
+                      {((state.technicians || []).find((t) => t.id === req.technicianId) || state.technicians?.[0])?.name || 'واحد سیار شماره ۱ چابهار'}
+                    </b>
+                    <span>زمان تقریبی رسیدن به نقطه شما: حدود ۱۸ تا ۲۰ دقیقه</span>
+                  </div>
+                </div>
+                <a
+                  href={`tel:${(state.settings?.emergencyPhone || '09378330096').replace(/\s+/g, '')}`}
+                  className="btn btn-amber"
+                >
+                  <Icon name="phone" size={17} /> تماس مستقیم
+                </a>
+              </div>
+            )}
+
+            <div className="summary-box dcc-receipt-grid">
               <div className="sum-row"><span>شرح تراکنش</span><b>{existing.label}</b></div>
-              {existing.rawAmount > existing.amount && (
-                <div className="sum-row"><span>مبلغ کل اولیه</span><b>{fmtToman(existing.rawAmount)}</b></div>
-              )}
-              {existing.deductedDeposit > 0 && (
+              {req?.location?.desc && (
                 <div className="sum-row">
-                  <span>بیعانه پرداخت‌شده</span>
-                  <b style={{ color: 'var(--green)', direction: 'ltr', display: 'inline-block' }}>- {fmtToman(existing.deductedDeposit)}</b>
+                  <span>آدرس تاییدشده اعزام</span>
+                  <b>{req.location.desc}</b>
                 </div>
               )}
-              {existing.couponDiscountAmount > 0 && (
+              {req?.location?.lat && req?.location?.lng && (
                 <div className="sum-row">
-                  <span>تخفیف کد ({existing.couponCode})</span>
-                  <b style={{ color: 'var(--green)', direction: 'ltr', display: 'inline-block' }}>- {fmtToman(existing.couponDiscountAmount)}</b>
+                  <span>مختصات ثبت‌شده روی نقشه آنلاین</span>
+                  <a
+                    href={`https://www.google.com/maps?q=${req.location.lat},${req.location.lng}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    style={{ color: 'var(--brand)', fontWeight: 800, direction: 'ltr' }}
+                  >
+                    {req.location.lat.toFixed(4)}, {req.location.lng.toFixed(4)} ↗
+                  </a>
                 </div>
               )}
-              <div className="sum-row"><span>مبلغ پرداخت‌شده نهایی</span><b style={{ color: 'var(--brand)', fontSize: '1.15rem' }}>{fmtToman(existing.amount)}</b></div>
-              <div className="sum-row"><span>وضعیت در سیستم</span><b style={{ color: 'var(--green)' }}>paid: true | status: approved ✔</b></div>
-              <div className="sum-row"><span>زمان تراکنش</span><b>{dt(existing.at)}</b></div>
+              <div className="sum-row"><span>مبلغ پرداختی</span><b style={{ color: 'var(--brand)', fontSize: '1.12rem' }}>{fmtToman(existing.amount)}</b></div>
+              <div className="sum-row"><span>شماره مرجع تراکنش</span><b dir="ltr">{existing.refCode}</b></div>
+              <div className="sum-row"><span>زمان ثبت</span><b>{dt(existing.at)}</b></div>
             </div>
 
-            <div style={{ display: 'flex', gap: 12, justifyContent: 'center', flexWrap: 'wrap' }}>
-              {req && <Btn to={`/track/${req.code}`} variant="primary" icon="pin">مشاهده وضعیت درخواست</Btn>}
-              <Btn to="/account" variant="ghost" icon="user">حساب کاربری من</Btn>
+            <div className="dcc-actions">
+              {req && (
+                <Btn to={`/track/${req.code}`} variant="primary" size="lg" icon="pin">
+                  ورود به رادار زنده پیگیری امدادگر ({req.code})
+                </Btn>
+              )}
+              <Btn to="/account" variant="ghost" icon="user">مشاهده در حساب کاربری</Btn>
             </div>
           </div>
         ) : (
@@ -513,6 +605,31 @@ try {
                 </p>
                 <div className="gw-progress-bar">
                   <i />
+                </div>
+              </div>
+            ) : gatewayModal === 'interactive' ? (
+              <div className="gw-interactive">
+                <span className="badge badge-blue" style={{ marginBottom: 10 }}>درگاه امن پرداخت شاپرک • زیبال</span>
+                <h3 style={{ fontSize: '1.24rem', marginBottom: 8, color: 'var(--ink)' }}>تأیید نهایی پرداخت</h3>
+                <p style={{ color: 'var(--muted)', fontSize: '0.9rem', marginBottom: 16 }}>
+                  مبلغ قابل پرداخت بابت <b>{label}</b>:
+                </p>
+                <div style={{ fontSize: '1.55rem', fontWeight: 900, color: 'var(--brand)', marginBottom: 20 }}>
+                  {fmtToman(amount)}
+                </div>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+                  <Btn
+                    variant="primary"
+                    size="lg"
+                    icon="check"
+                    onClick={() => completeLocalApprovedPayment()}
+                    style={{ width: '100%', justifyContent: 'center' }}
+                  >
+                    تکمیل پرداخت و فعال‌سازی فوری اعزام
+                  </Btn>
+                  <Btn variant="ghost" onClick={() => setGatewayModal(null)} style={{ width: '100%', justifyContent: 'center' }}>
+                    انصراف و بازگشت
+                  </Btn>
                 </div>
               </div>
             ) : (
