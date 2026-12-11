@@ -5,6 +5,7 @@ import { Icon, Logo, Btn } from './ui';
 import { toFa, cn } from '../lib/utils';
 import Chatbot from './Chatbot';
 import Preloader from './Preloader';
+import NativeTour from "./NativeTour";
 import VpnBanner from './VpnBanner';
 import CartDrawer from './CartDrawer';
 
@@ -102,6 +103,7 @@ export default function SiteLayout() {
     <div className="site-root">
       <Preloader />
       <VpnBanner />
+      <NativeTour />
 
       {s.status !== 'active' && (
         <div className={cn('status-banner', s.status)} role="alert">
