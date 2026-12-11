@@ -1,6 +1,6 @@
 import React from 'react';
 import { useStore } from '../lib/store';
-import { Btn, Icon, Badge, Reveal } from '../components/ui';
+import { Btn, Icon, PhotoIcon, Badge, Reveal } from '../components/ui';
 import { toFa } from '../lib/utils';
 
 const AREA_PHOTOS = [
@@ -31,9 +31,7 @@ export default function Areas() {
               <div className="card card-sculpted" style={{ height: '100%', display: 'flex', flexDirection: 'column' }}>
                 <div className="svc-visual-head">
                   <img src={a.image || AREA_PHOTOS[i % AREA_PHOTOS.length]} alt={a.name} loading="lazy" />
-                  <span className="svc-ic svc-ic-crest">
-                    <Icon name={i === 2 ? 'truck' : 'pin'} size={21} />
-                  </span>
+                  <PhotoIcon name={i === 2 ? 'truck' : 'pin'} size={54} className="svc-jewel-float" />
                 </div>
                 <div className="svc-card-body" style={{ flex: 1, display: 'flex', flexDirection: 'column' }}>
                   <div style={{ marginBottom: 8 }}>

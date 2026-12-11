@@ -1,10 +1,12 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useStore, RANK } from '../lib/store';
-import { Btn, Icon, Reveal, SectionHead, Stars, Badge, LiveCountdown } from '../components/ui';
-import { toFa, fmtToman, cn } from '../lib/utils';
+import { Btn, Icon, PhotoIcon, Reveal, SectionHead, Stars, Badge } from '../components/ui';
+import { toFa, cn } from '../lib/utils';
 
-const HERO_ROYAL_DEFAULT = '/assets/images/hero-royal-bg.webp';
+const DEFAULT_HERO_DESKTOP = '/assets/images/hero-sign-desktop.webp';
+const DEFAULT_HERO_MOBILE = '/assets/images/hero-sign-mobile.webp';
+
 const SVC_PHOTOS = [
   '/assets/images/offer-free-install.webp',
   '/assets/images/hero-van.webp',
@@ -15,131 +17,215 @@ const SVC_PHOTOS = [
   '/assets/images/battery-product.webp'
 ];
 
-/* نبض زنده امداد — آمار واقعی همین لحظه، خودکار به‌روز می‌شود */
+const DEFAULT_PERKS = [
+  ['تست دیجیتال شارژ دینام قبل از تعویض', 'نصب استاندارد بدون ریست شدن ECU', 'پوشش ۲۴ ساعته شهری و جاده‌ای'],
+  ['بازگشایی کارتن پلمپ در حضور مشتری', 'برگه گارانتی معتبر شرکتی و فاکتور رسمی', 'مقاوم در برابر گرما و رطوبت چابهار'],
+  ['موجودی کامل ۹۰ تا ۲۲۵ آمپر سنگین', 'اعزام سریع به محور ترانزیتی ریمدان', 'پشتیبانی کامیون، تریلی و لنج']
+];
+
+const REVIEW_ROUTES = ['چابهار — مسیر تیس', 'منطقه آزاد چابهار', 'محور ترانزیتی مرز ریمدان'];
+
+/* نبض زنده امداد — آمار واقعی لحظه‌ای */
 function LivePulse() {
   const { state } = useStore();
   const online = (state.technicians || []).filter((t) => t.online);
   const active = (state.requests || []).filter((r) => RANK[r.status] >= 2 && RANK[r.status] < 5);
-  const todayDone = (state.requests || []).filter((r) => r.doneAt && new Date(r.doneAt).toDateString() === new Date().toDateString());
-  const avg = online.length ? Math.max(12, Math.round(online.reduce((t, x) => t + (x.travel || 25), 0) / online.length / 6)) : 25;
+  const todayDone = (state.requests || []).filter(
+    (r) => r.doneAt && new Date(r.doneAt).toDateString() === new Date().toDateString()
+  );
+  const avg = online.length
+    ? Math.max(12, Math.round(online.reduce((t, x) => t + (x.travel || 25), 0) / online.length / 6))
+    : 25;
+
   return (
-    <div className="container" style={{ position: 'relative', zIndex: 5 }}>
+    <div className="container live-pulse-wrap">
       <div className="live-pulse">
         <span className="lp-dot" />
-        <span><b>همین حالا:</b> {toFa(online.length)} امدادگر آنلاین</span>
+        <span><b>وضعیت لحظه‌ای:</b> {toFa(online.length)} واحد سیار آماده اعزام</span>
         <span className="lp-sep" />
-        <span>{toFa(active.length)} ماموریت در مسیر</span>
+        <span>{toFa(active.length)} مأموریت در جریان</span>
         <span className="lp-sep" />
-        <span>امروز {toFa(todayDone.length)} خودرو راه افتاد</span>
+        <span>امروز {toFa(todayDone.length)} خودرو سرویس شد</span>
         <span className="lp-sep" />
-        <span>میانگین رسیدن ~{toFa(avg)} دقیقه</span>
+        <span>میانگین حضور ~{toFa(avg)} دقیقه</span>
       </div>
     </div>
   );
 }
 
-/* اسلایدشو اتوماتیک با نوار پیشرفت — با تصاویر واقعی فروشگاه و نصب */
-function SlidesCarousel({ slides }) {
+/* اسلایدر سینمایی مستند و تعاملی — بدون هیچ باگ تاچ، بدون کادر زرد اضافی، با سوایپ نرم موبایل */
+function EditorialSlider({ slides }) {
   const [idx, setIdx] = useState(0);
-  const [key, setKey] = useState(0);
+  const [animKey, setAnimKey] = useState(0);
   const [paused, setPaused] = useState(false);
+  const touchX = useRef(null);
   const n = slides.length;
 
-  React.useEffect(() => {
+  useEffect(() => {
     if (paused || n <= 1) return;
-    const t = setTimeout(() => { setIdx((i) => (i + 1) % n); setKey((k) => k + 1); }, 6000);
+    const t = setTimeout(() => {
+      setIdx((i) => (i + 1) % n);
+      setAnimKey((k) => k + 1);
+    }, 6500);
     return () => clearTimeout(t);
-  }, [idx, paused, n, key]);
+  }, [idx, paused, n, animKey]);
 
-  const go = (i) => { setIdx(((i % n) + n) % n); setKey((k) => k + 1); };
+  const go = (nextIdx) => {
+    setIdx(((nextIdx % n) + n) % n);
+    setAnimKey((k) => k + 1);
+  };
+
+  const onTouchStart = (e) => {
+    touchX.current = e.touches?.[0]?.clientX ?? null;
+  };
+  const onTouchEnd = (e) => {
+    if (touchX.current === null) return;
+    const endX = e.changedTouches?.[0]?.clientX ?? touchX.current;
+    const diff = endX - touchX.current;
+    touchX.current = null;
+    if (Math.abs(diff) > 48) {
+      // در چیدمان راست‌به‌چپ کشیدن به راست/چپ طبیعی
+      go(diff > 0 ? idx + 1 : idx - 1);
+    }
+  };
 
   return (
-    <section className="section tight">
+    <section className="section tight" data-bg-zone="1">
       <div className="container">
         <div
-          className="carousel graphic-fit"
+          className="cinema-slider"
           onMouseEnter={() => setPaused(true)}
           onMouseLeave={() => setPaused(false)}
-          onTouchStart={() => setPaused(true)}
-          onTouchEnd={() => setPaused(false)}
+          onTouchStart={onTouchStart}
+          onTouchEnd={onTouchEnd}
         >
-          {slides.map((s, i) => (
-            <div key={s.id} className={cn('slide', i === idx && 'on', s.fullGraphic && 'is-graphic')} aria-hidden={i !== idx}>
-              {s.fullGraphic ? (
-                <Link to={s.link || '/batteries'} className="slide-graphic-link" aria-label={s.title}>
-                  <img src={s.image} alt={s.title} loading={i === 0 ? 'eager' : 'lazy'} />
-                  <span className="slide-corner-cta">مشاهده و سفارش ‹</span>
-                </Link>
-              ) : (
-                <>
-                  <img src={s.image} alt={s.title} loading={i === 0 ? 'eager' : 'lazy'} />
-                  <div className="slide-ov">
-                    {s.badge && <span className="slide-badge">{s.badge}</span>}
-                    <h3>{s.title}</h3>
-                    <p>{s.subtitle}</p>
-                    {s.link && <Link to={s.link} className="btn btn-yellow btn-sm">مشاهده</Link>}
+          {slides.map((sl, i) => {
+            const active = i === idx;
+            return (
+              <article
+                key={sl.id}
+                className={cn('cinema-slide', active && 'is-active')}
+                aria-hidden={!active}
+              >
+                <div className="cinema-slide-media">
+                  <img src={sl.image} alt={sl.title} loading={i === 0 ? 'eager' : 'lazy'} />
+                  <div className="cinema-slide-gradient" />
+                </div>
+
+                <div className="cinema-story-dock">
+                  <div className="cinema-story-top">
+                    {sl.badge && <span className="cinema-badge"><i className="cb-dot" /> {sl.badge}</span>}
+                    <span className="cinema-counter">
+                      {toFa(String(i + 1).padStart(2, '0'))} / {toFa(String(n).padStart(2, '0'))}
+                    </span>
                   </div>
-                </>
-              )}
-            </div>
-          ))}
+                  <h3>{sl.title}</h3>
+                  {sl.subtitle && <p>{sl.subtitle}</p>}
+                  <div className="cinema-story-actions">
+                    <Btn to={sl.link || '/batteries'} variant="yellow" size="sm" iconEnd="chevron">
+                      {sl.ctaText || 'مشاهده جزئیات'}
+                    </Btn>
+                  </div>
+                </div>
+              </article>
+            );
+          })}
+
           {n > 1 && (
-            <>
-              <button className="car-btn car-next" onClick={() => go(idx - 1)} aria-label="قبلی">
+            <div className="cinema-nav-arrows">
+              <button type="button" className="cinema-arrow" onClick={() => go(idx - 1)} aria-label="اسلاید قبلی">
                 <Icon name="chevron" size={20} />
               </button>
-              <button className="car-btn car-prev" onClick={() => go(idx + 1)} aria-label="بعدی">
+              <button type="button" className="cinema-arrow" onClick={() => go(idx + 1)} aria-label="اسلاید بعدی">
                 <Icon name="chevron" size={20} style={{ transform: 'scaleX(-1)' }} />
               </button>
-            </>
+            </div>
           )}
         </div>
-        <div className="album-strip" role="tablist" aria-label="اسلایدها">
-          {slides.map((s, i) => (
-            <button key={s.id} className={cn('album-cell', i === idx && 'on')} onClick={() => go(i)} aria-label={s.title}>
-              <i
-                className="album-fill"
-                key={i === idx ? key : 'idle'}
-                style={i === idx && !paused ? { animation: 'albumFill 6s linear forwards' } : { width: i < idx ? '100%' : 0 }}
-              />
-              <img src={s.image} alt="" loading="lazy" />
-            </button>
-          ))}
-        </div>
+
+        {/* نوار فصل‌بندی تصویری زیر اسلایدر */}
+        {n > 1 && (
+          <div className="cinema-chapters" role="tablist" aria-label="فصل‌های تصویری">
+            {slides.map((sl, i) => {
+              const active = i === idx;
+              return (
+                <button
+                  key={sl.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={active}
+                  className={cn('cinema-chapter-btn', active && 'is-active')}
+                  onClick={() => go(i)}
+                >
+                  <span className="cc-thumb">
+                    <img src={sl.image} alt="" loading="lazy" />
+                  </span>
+                  <span className="cc-meta">
+                    <small>{sl.badge || `بخش ${toFa(i + 1)}`}</small>
+                    <b>{sl.title}</b>
+                  </span>
+                  <i
+                    key={active ? animKey : 'idle'}
+                    className="cc-progress"
+                    style={
+                      active && !paused
+                        ? { animation: 'albumFill 6.5s linear forwards' }
+                        : { width: i < idx ? '100%' : '0%' }
+                    }
+                  />
+                </button>
+              );
+            })}
+          </div>
+        )}
       </div>
     </section>
   );
 }
 
 export default function Home() {
-  const { state, toast } = useStore();
+  const { state } = useStore();
   const hc = state.homeContent;
   const s = state.settings;
   const slides = (state.slides || []).filter((x) => x.active).sort((a, b) => a.order - b.order);
   const services = (state.services || []).filter((x) => x.active).sort((a, b) => a.order - b.order).slice(0, 4);
-  const offers = (state.offers || []).filter((o) => o.active && o.end > Date.now()).slice(0, 3);
+  const offers = (state.offers || []).filter((o) => o.active).slice(0, 3);
   const banner = (state.banners || []).filter((b) => b.active).sort((a, b) => a.order - b.order)[0];
   const reviews = (state.reviews || []).filter((r) => r.approved && r.featured).slice(0, 3);
   const galleryTop = (state.galleryItems || []).slice(0, 5);
-  const AV = ['#1e6bff', '#17b26a', '#ffb800', '#8b5cf6', '#ee3a2c', '#0a94c8'];
+  const AV = ['#1e6bff', '#0d9488', '#d97706', '#7c3aed', '#dc2626', '#0284c7'];
 
-  const heroImg = (!hc.hero.bgDesktop || hc.hero.bgDesktop.includes('hero-main-sign'))
-    ? HERO_ROYAL_DEFAULT
-    : hc.hero.bgDesktop;
+  const desktopBg = hc.hero.bgDesktop || DEFAULT_HERO_DESKTOP;
+  const mobileBg = hc.hero.bgMobile || desktopBg || DEFAULT_HERO_MOBILE;
+  const overlayColor = hc.hero.overlayColor || '#040c24';
+  const overlayAlpha = Math.min(0.92, Math.max(0.08, (hc.hero.overlayOpacity ?? 44) / 100));
+  const blurStyle = hc.hero.overlayBlur ? { filter: `blur(${hc.hero.overlayBlur}px)` } : undefined;
 
   return (
     <>
-      {/* ---------- Hero (بدون باکس اضافه دور متن — پس‌زمینه مستقیم تصویری با ترکیب‌بندی کلاسیک و حرفه‌ای) ---------- */}
-      <section className="hero hero-royal">
+      {/* ---------- Hero تمام‌صفحه دوحالته (دسکتاپ + موبایل مجزا از پنل ادمین) بدون هیچ باکس سیاه دور متن ---------- */}
+      <section className="hero hero-fullbleed-sign" data-bg-zone="0">
         <div className="hero-bg">
           <img
-            src={heroImg}
+            src={desktopBg}
             alt="امداد باتری شبانه‌روزی چابهار"
-            className="desktop"
-            style={hc.hero.overlayBlur ? { filter: `blur(${hc.hero.overlayBlur}px)` } : undefined}
+            className="hero-media-desktop"
+            style={blurStyle}
+          />
+          <img
+            src={mobileBg}
+            alt="امداد باتری شبانه‌روزی چابهار"
+            className="hero-media-mobile"
+            style={blurStyle}
           />
         </div>
-        <div className="hero-royal-veil" />
+        <div
+          className="hero-sign-veil"
+          style={{
+            '--hero-ov-color': overlayColor,
+            '--hero-ov-alpha': overlayAlpha
+          }}
+        />
         <div className="container hero-in hero-in-royal">
           <div className="hero-floating-copy">
             <span className="hero-badge"><i className="dot" /> {hc.hero.badge}</span>
@@ -163,42 +249,48 @@ export default function Home() {
       {/* ---------- نبض زنده امداد ---------- */}
       <LivePulse />
 
-      {/* ---------- Trust strip ---------- */}
+      {/* ---------- نوار اعتماد با مدالیون‌های سه‌بعدی عکسی ---------- */}
       {hc.trust.enabled !== false && (
-        <div className="container trust-strip">
+        <div className="container trust-strip" data-bg-zone="0">
           <div className="trust-grid">
             {hc.trust.items.map((t, i) => (
               <Reveal key={i} delay={i * 40} className="trust-item">
-                <span className="trust-ic"><Icon name={t.icon} size={22} /></span>
-                <span><b>{t.title}</b><span>{t.desc}</span></span>
+                <PhotoIcon name={t.icon} size={56} />
+                <span className="trust-copy">
+                  <b>{t.title}</b>
+                  <span>{t.desc}</span>
+                </span>
               </Reveal>
             ))}
           </div>
         </div>
       )}
 
-      {/* ---------- Stats ---------- */}
+      {/* ---------- آمار شاخص ---------- */}
       {hc.stats?.enabled !== false && (
-        <section className="section tight">
+        <section className="section tight" data-bg-zone="0">
           <div className="container">
             <div className="stats-row">
               {hc.stats.items.map((it, i) => (
-                <Reveal key={i} delay={i * 40} className="stat-cell"><b>{it.n}</b><span>{it.l}</span></Reveal>
+                <Reveal key={i} delay={i * 40} className="stat-cell">
+                  <b>{it.n}</b>
+                  <span>{it.l}</span>
+                </Reveal>
               ))}
             </div>
           </div>
         </section>
       )}
 
-      {/* ---------- اسلایدشو ---------- */}
-      {slides.length > 0 && <SlidesCarousel slides={slides} />}
+      {/* ---------- اسلایدر سینمایی مستند ---------- */}
+      {slides.length > 0 && <EditorialSlider slides={slides} />}
 
-      {/* ---------- Services ---------- */}
+      {/* ---------- خدمات تخصصی با کارت‌های برش‌خورده عکسی و مدالیون سه‌بعدی ---------- */}
       {hc.services.enabled !== false && (
-        <section className="section">
+        <section className="section" data-bg-zone="1">
           <div className="container">
             <SectionHead
-              kicker="سرپایی و در محل"
+              kicker="سرپایی و در محل شما"
               title={hc.services.title}
               desc={hc.services.desc}
               action={<Btn to="/services" variant="ghost" iconEnd="chevron">مشاهده همه خدمات</Btn>}
@@ -209,7 +301,7 @@ export default function Home() {
                   <div className="card card-sculpted" style={{ height: '100%' }}>
                     <div className="svc-visual-head">
                       <img src={sv.image || SVC_PHOTOS[i % SVC_PHOTOS.length]} alt={sv.title} loading="lazy" />
-                      <span className="svc-ic svc-ic-crest"><Icon name={sv.icon} size={23} /></span>
+                      <PhotoIcon name={sv.icon} size={54} className="svc-jewel-float" />
                     </div>
                     <div className="svc-card-body">
                       <h3>{sv.title}</h3>
@@ -229,88 +321,68 @@ export default function Home() {
         </section>
       )}
 
-      {/* ---------- Offers ---------- */}
+      {/* ---------- مزایا و ضمانت‌های واقعی خرید مستقیم (بدون هیچ تخفیف یا تایمر دروغین) ---------- */}
       {hc.offers.enabled !== false && (
-        <section className="section section-alt">
+        <section className="section section-alt" data-bg-zone="2">
           <div className="container">
             <SectionHead
-              kicker="مزایای خرید مستقیم"
+              kicker="ضمانت اصالت و خدمات رایگان"
               title={hc.offers.title}
               desc={hc.offers.desc}
-              action={<Btn to="/offers" variant="ghost" iconEnd="chevron">مشاهده همه طرح‌ها</Btn>}
+              action={<Btn to="/offers" variant="ghost" iconEnd="chevron">مشاهده جزئیات خدمات</Btn>}
             />
             {banner && (
-              <Reveal className="banner-hero" style={{ marginBottom: 26 }}>
+              <Reveal className="banner-hero" style={{ marginBottom: 28 }}>
                 <img src={banner.imageDesktop} alt={banner.title} loading="lazy" />
                 <div className="banner-ov">
-                  <div><h3>{banner.title}</h3><p>{banner.subtitle}</p></div>
-                  <Btn to={banner.link} variant="yellow" iconEnd="chevron">مشاهده فروشگاه</Btn>
+                  <div>
+                    <h3>{banner.title}</h3>
+                    <p>{banner.subtitle}</p>
+                  </div>
+                  <Btn to={banner.link || '/batteries'} variant="yellow" iconEnd="chevron">مشاهده فروشگاه</Btn>
                 </div>
               </Reveal>
             )}
             <div className="cards-grid g3">
-              {offers.map((o, i) => (
-                <Reveal key={o.id} delay={i * 45}>
-                  <div className="card offer-card" style={{ height: '100%' }}>
-                    <span className="offer-thumb" style={{ position: 'relative' }}>
-                      {o.image ? <img src={o.image} alt={o.title} loading="lazy" /> : <Icon name="tag" size={40} />}
-                      {o.discountPercent > 0 && (
-                        <span className="off-tag" style={{ top: 10, insetInlineStart: 10 }}>{toFa(o.discountPercent)}٪ تخفیف</span>
-                      )}
-                    </span>
-                    <h3>{o.title}</h3>
-                    <p style={{ marginBottom: 6 }}>{o.desc}</p>
-                    {o.code && (
-                      <div className="offer-coupon-row">
-                        <span>کد تخفیف:</span>
-                        <button
-                          type="button"
-                          className="copy-coupon-btn"
-                          onClick={() => {
-                            navigator.clipboard?.writeText(o.code);
-                            toast(`کد تخفیف ${o.code} کپی شد!`);
-                          }}
-                        >
-                          <b>{o.code}</b>
-                          <Icon name="copy" size={13} />
-                        </button>
+              {offers.map((o, i) => {
+                const perks = Array.isArray(o.perks) && o.perks.length ? o.perks : DEFAULT_PERKS[i % DEFAULT_PERKS.length];
+                return (
+                  <Reveal key={o.id} delay={i * 45}>
+                    <div className="card advantage-card" style={{ height: '100%' }}>
+                      <div className="adv-media">
+                        {o.image ? <img src={o.image} alt={o.title} loading="lazy" /> : null}
+                        <span className="adv-ribbon">{o.highlight || 'تعهد رسمی خدمات'}</span>
+                        <PhotoIcon name={o.icon || (i === 0 ? 'clock' : i === 1 ? 'shield' : 'truck')} size={52} className="adv-jewel" />
                       </div>
-                    )}
-                    {(o.oldPrice != null || o.newPrice != null) && (
-                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, padding: '6px 0' }}>
-                        {o.oldPrice != null && (
-                          <s style={{ textDecoration: 'line-through', color: '#94a3b8', fontSize: '0.88rem' }}>{fmtToman(o.oldPrice)}</s>
-                        )}
-                        {o.newPrice != null && (
-                          <b style={{ color: 'var(--brand)', fontSize: '1.18rem', fontWeight: 900 }}>
-                            {o.newPrice === 0 ? 'رایگان!' : fmtToman(o.newPrice)}
-                          </b>
-                        )}
+                      <div className="adv-body">
+                        <h3>{o.title}</h3>
+                        <p>{o.desc}</p>
+                        <ul className="adv-perks">
+                          {perks.map((pk, idx2) => (
+                            <li key={idx2}><Icon name="check" size={15} /> <span>{pk}</span></li>
+                          ))}
+                        </ul>
+                        <div className="adv-foot">
+                          <Btn to={i === 1 ? '/batteries' : '/emergency'} variant="primary" size="sm" iconEnd="chevron">
+                            {i === 1 ? 'استعلام قیمت روز باتری' : 'ثبت درخواست در محل'}
+                          </Btn>
+                        </div>
                       </div>
-                    )}
-                    <div style={{ marginTop: 'auto', paddingTop: 8 }}>
-                      <LiveCountdown end={o.end} />
                     </div>
-                    <div className="offer-dates" style={{ marginTop: 8 }}>
-                      <span>تا {toFa(new Intl.DateTimeFormat('fa-IR', { day: 'numeric', month: 'long' }).format(o.end))}</span>
-                      <Link to="/offers" className="card-link">
-                        جزئیات <Icon name="chevron" size={14} style={{ transform: 'rotate(180deg)' }} />
-                      </Link>
-                    </div>
-                  </div>
-                </Reveal>
-              ))}
+                  </Reveal>
+                );
+              })}
             </div>
           </div>
         </section>
       )}
 
-      {/* ---------- Reviews ---------- */}
+      {/* ---------- مشتریان چه می‌گویند (طراحی لوکس کارت‌های گواهی رضایت رانندگان) ---------- */}
       {hc.reviews.enabled !== false && (
-        <section className="section">
+        <section className="section" data-bg-zone="3">
           <div className="container">
             <SectionHead
-              kicker="اعتماد شما، سرمایه ما"
+              kicker="تجربه واقعی رانندگان چابهار و ریمدان"
               title={hc.reviews.title}
               desc={hc.reviews.desc}
               action={<Btn to="/reviews" variant="ghost" iconEnd="chevron">ثبت نظر و مشاهده همه دیدگاه‌ها</Btn>}
@@ -318,16 +390,31 @@ export default function Home() {
             <div className="cards-grid g3">
               {reviews.map((r, i) => (
                 <Reveal key={r.id} delay={i * 45}>
-                  <div className="card review-card" style={{ height: '100%' }}>
-                    <span className="quote-ic">”</span>
-                    <Badge tone="amber" className="featured-flag"><Icon name="star" size={12} /> نظر برگزیده</Badge>
-                    <div className="review-head" style={{ marginTop: 18 }}>
-                      <span className="avatar" style={{ background: AV[i % AV.length] }}>{r.name[0]}</span>
-                      <div><b>{r.name}</b><span>{toFa(new Intl.DateTimeFormat('fa-IR', { dateStyle: 'medium' }).format(r.at))}</span></div>
+                  <article className="card review-card-royal" style={{ height: '100%' }}>
+                    <div className="rcr-top">
+                      <div className="rcr-author">
+                        <span className="rcr-avatar" style={{ '--av-c': AV[i % AV.length] }}>
+                          {r.name[0]}
+                          <i className="rcr-verified" title="مشتری تاییدشده">✓</i>
+                        </span>
+                        <div>
+                          <b>{r.name}</b>
+                          <small>{REVIEW_ROUTES[i % REVIEW_ROUTES.length]}</small>
+                        </div>
+                      </div>
+                      <span className="rcr-quote-mark" aria-hidden="true">«»</span>
                     </div>
-                    <Stars n={r.rating} />
-                    <p className="review-text">{r.text}</p>
-                  </div>
+                    <div className="rcr-rating-bar">
+                      <Stars n={r.rating} size={15} />
+                      <span className="rcr-date">
+                        {toFa(new Intl.DateTimeFormat('fa-IR', { dateStyle: 'medium' }).format(r.at))}
+                      </span>
+                    </div>
+                    <p className="rcr-text">{r.text}</p>
+                    <div className="rcr-foot">
+                      <Badge tone="green" dot>سرویس تاییدشده امداد باتری</Badge>
+                    </div>
+                  </article>
                 </Reveal>
               ))}
             </div>
@@ -335,14 +422,14 @@ export default function Home() {
         </section>
       )}
 
-      {/* ---------- گالری (تیزر) ---------- */}
+      {/* ---------- گالری تصاویر واقعی ---------- */}
       {galleryTop.length > 0 && (
-        <section className="section tight">
+        <section className="section tight" data-bg-zone="3">
           <div className="container">
             <SectionHead
               kicker="به روایت تصویر واقعی"
-              title="گالری فروشگاه و عملیات"
-              desc="تصاویر واقعی موجودی باتری‌ها و خدمات نصب در چابهار و حومه."
+              title="گالری فروشگاه و انبار مرکزی"
+              desc="تصاویر واقعی شعبه کمربندی منطقه آزاد، چیدمان باکس‌های پلمپ و واحد اعزام سیار."
               action={<Btn to="/gallery" variant="ghost" iconEnd="chevron">مشاهده گالری کامل</Btn>}
             />
             <div className="gallery-strip">
@@ -357,9 +444,9 @@ export default function Home() {
         </section>
       )}
 
-      {/* ---------- CTA ---------- */}
+      {/* ---------- فراخوان پایانی ---------- */}
       {hc.cta.enabled !== false && (
-        <section className="section tight">
+        <section className="section tight" data-bg-zone="3">
           <div className="container">
             <Reveal className="cta-band">
               <div>

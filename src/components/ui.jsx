@@ -60,6 +60,40 @@ const P = {
   upload: <><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" /><path d="m17 8-5-5-5 5" /><path d="M12 3v12" /></>,
 };
 
+const PHOTO_ICON_MAP = {
+  bolt: '/assets/images/ic3d-bolt-battery.webp',
+  battery: '/assets/images/ic3d-bolt-battery.webp',
+  box: '/assets/images/ic3d-bolt-battery.webp',
+  clock: '/assets/images/ic3d-rescue-van.webp',
+  car: '/assets/images/ic3d-rescue-van.webp',
+  shield: '/assets/images/ic3d-warranty-shield.webp',
+  check: '/assets/images/ic3d-warranty-shield.webp',
+  star: '/assets/images/ic3d-warranty-shield.webp',
+  tag: '/assets/images/ic3d-warranty-shield.webp',
+  sparkle: '/assets/images/ic3d-warranty-shield.webp',
+  truck: '/assets/images/ic3d-heavy-truck.webp',
+  gauge: '/assets/images/ic3d-tester-gauge.svg',
+  wrench: '/assets/images/ic3d-tester-gauge.svg',
+  search: '/assets/images/ic3d-tester-gauge.svg',
+  phone: '/assets/images/ic3d-support-phone.svg',
+  headset: '/assets/images/ic3d-support-phone.svg',
+  whatsapp: '/assets/images/ic3d-support-phone.svg',
+  instagram: '/assets/images/ic3d-support-phone.svg',
+  pin: '/assets/images/ic3d-pin-map.svg',
+  map: '/assets/images/ic3d-pin-map.svg',
+  globe: '/assets/images/ic3d-pin-map.svg',
+  anchor: '/assets/images/ic3d-anchor-marine.svg'
+};
+
+export function PhotoIcon({ name = 'bolt', size = 52, className }) {
+  const src = PHOTO_ICON_MAP[name] || PHOTO_ICON_MAP.bolt;
+  return (
+    <span className={cn('photo-ic-jewel', className)} style={{ width: size, height: size }} aria-hidden="true">
+      <img src={src} alt="" loading="lazy" decoding="async" />
+    </span>
+  );
+}
+
 export function Icon({ name, size = 20, className, strokeWidth = 1.8, style }) {
   return (
     <svg viewBox="0 0 24 24" width={size} height={size} className={cn('icon', className)} style={style}

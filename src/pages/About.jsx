@@ -1,6 +1,6 @@
 import React from 'react';
 import { useStore } from '../lib/store';
-import { Btn, Icon, Reveal, SectionHead } from '../components/ui';
+import { Btn, Icon, PhotoIcon, Reveal, SectionHead } from '../components/ui';
 import { toFa } from '../lib/utils';
 
 const aboutTeam = '/assets/images/about-team.webp';
@@ -45,7 +45,9 @@ export default function About() {
           {VALUES.map((v, i) => (
             <Reveal key={v.title} delay={i * 80}>
               <div className="card" style={{ height: '100%' }}>
-                <span className="svc-ic"><Icon name={v.icon} size={24} /></span>
+                <div style={{ marginBottom: 14 }}>
+                  <PhotoIcon name={v.icon === 'users' ? 'shield' : v.icon} size={54} />
+                </div>
                 <h3>{v.title}</h3>
                 <p>{v.desc}</p>
               </div>

@@ -1,7 +1,7 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
 import { useStore } from '../lib/store';
-import { Btn, Icon, Reveal, SectionHead, useFakeLoad, Skeleton } from '../components/ui';
+import { Btn, Icon, PhotoIcon, Reveal, SectionHead, useFakeLoad, Skeleton } from '../components/ui';
 import { toFa } from '../lib/utils';
 
 const SVC_PHOTOS = [
@@ -40,7 +40,7 @@ export default function Services() {
                 <div className="card card-sculpted" style={{ height: '100%', display: 'flex', flexDirection: 'column' }}>
                   <div className="svc-visual-head">
                     <img src={sv.image || SVC_PHOTOS[i % SVC_PHOTOS.length]} alt={sv.title} loading="lazy" />
-                    <span className="svc-ic svc-ic-crest"><Icon name={sv.icon} size={23} /></span>
+                    <PhotoIcon name={sv.icon} size={54} className="svc-jewel-float" />
                   </div>
                   <div className="svc-card-body" style={{ flex: 1, display: 'flex', flexDirection: 'column' }}>
                     <h3>{sv.title}</h3>

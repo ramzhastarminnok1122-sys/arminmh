@@ -270,19 +270,36 @@ export default function ReviewsPage() {
         {approved.length === 0 ? (
           <Empty icon="star" title="هنوز نظری ثبت نشده است" />
         ) : (
-          <div className="cards-grid g3">
+          <div className="cards-grid g3" data-bg-zone="2">
             {approved.map((r, i) => (
               <Reveal key={r.id} delay={(i % 3) * 40}>
-                <div className="card review-card" style={{ height: '100%' }}>
-                  <span className="quote-ic">”</span>
-                  {r.featured && <Badge tone="amber" className="featured-flag"><Icon name="star" size={12} /> برگزیده</Badge>}
-                  <div className="review-head" style={{ marginTop: r.featured ? 18 : 0 }}>
-                    <span className="avatar" style={{ background: AV[i % AV.length] }}>{r.name[0]}</span>
-                    <div><b>{r.name}</b><span>{dOnly(r.at)}</span></div>
+                <article className="card review-card-royal" style={{ height: '100%' }}>
+                  <div className="rcr-top">
+                    <div className="rcr-author">
+                      <span className="rcr-avatar" style={{ '--av-c': AV[i % AV.length] }}>
+                        {r.name[0]}
+                        <i className="rcr-verified" title="مشتری تاییدشده">✓</i>
+                      </span>
+                      <div>
+                        <b>{r.name}</b>
+                        <small>{r.featured ? 'مشتری برگزیده مجموعه' : 'سرویس تاییدشده'}</small>
+                      </div>
+                    </div>
+                    <span className="rcr-quote-mark" aria-hidden="true">«»</span>
                   </div>
-                  <Stars n={r.rating} />
-                  <p className="review-text">{r.text}</p>
-                </div>
+                  <div className="rcr-rating-bar">
+                    <Stars n={r.rating} size={15} />
+                    <span className="rcr-date">{dOnly(r.at)}</span>
+                  </div>
+                  <p className="rcr-text">{r.text}</p>
+                  <div className="rcr-foot">
+                    {r.featured ? (
+                      <Badge tone="amber"><Icon name="star" size={12} /> دیدگاه برگزیده</Badge>
+                    ) : (
+                      <Badge tone="green" dot>مشتری واقعی امداد باتری</Badge>
+                    )}
+                  </div>
+                </article>
               </Reveal>
             ))}
           </div>
