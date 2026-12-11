@@ -3621,3 +3621,10 @@ body {
   top: 0; left: 0; right: 0; height: 4px;
   background: linear-gradient(90deg, transparent, var(--yellow), transparent);
 }
+
+/* ZERO DELAY FOR MOBILE */
+a, button, input, select, textarea, .btn, .icon-btn, .sd-btn {
+  touch-action: manipulation !important;
+  -webkit-tap-highlight-color: transparent;
+}
+
