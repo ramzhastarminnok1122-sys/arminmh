@@ -3,8 +3,8 @@ import { useStore } from '../../lib/store';
 import { Btn, Icon, Field, Switch } from '../../components/ui';
 import { ICON_CHOICES } from '../../lib/seed';
 
-const DEFAULT_DESK = '/assets/images/hero-sign-desktop.webp?v=14';
-const DEFAULT_MOB = '/assets/images/hero-sign-mobile.webp?v=14';
+const DEFAULT_DESK = '/assets/images/hero-sign-desktop.webp?v=15';
+const DEFAULT_MOB = '/assets/images/hero-sign-mobile.webp?v=15';
 
 export default function HomeContent() {
   const { state, update, toast } = useStore();

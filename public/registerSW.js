@@ -8,7 +8,7 @@
   });
   window.addEventListener('load', function () {
     navigator.serviceWorker
-      .register('/sw.js?v=14.0', { scope: '/', updateViaCache: 'none' })
+      .register('/sw.js?v=15.0', { scope: '/', updateViaCache: 'none' })
       .then(function (reg) {
         try { reg.update(); } catch (e) {}
       })

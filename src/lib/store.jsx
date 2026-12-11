@@ -2,7 +2,7 @@ import React, { createContext, useContext, useEffect, useMemo, useState } from '
 import { seed } from './seed';
 import { uid } from './utils';
 
-const KEY = 'chb_store_v14';
+const KEY = 'chb_store_v15';
 const CART_KEY = 'chb_battery_box_v1';
 const Ctx = createContext(null);
 
@@ -188,7 +188,7 @@ function migrate(s) {
     }
   }
 
-  if (ver < 14) {
+  if (ver < 15) {
     state.homeContent = {
       ...base.homeContent,
       ...(state.homeContent || {}),
@@ -198,8 +198,8 @@ function migrate(s) {
         heroMode: 'image',
         bgDesktop: base.homeContent.hero.bgDesktop,
         bgMobile: base.homeContent.hero.bgMobile,
-        overlayColor: '#040c24',
-        overlayOpacity: 42,
+        overlayColor: '#011542',
+        overlayOpacity: 24,
         overlayBlur: 0,
         cta1: base.homeContent.hero.cta1,
         cta2: base.homeContent.hero.cta2
@@ -214,7 +214,7 @@ function migrate(s) {
     }
   }
 
-  state.__v = 14;
+  state.__v = 15;
 
   if (Array.isArray(state.batteries)) {
     state.batteries = state.batteries.map((b) => ({ ...b, image: fixImgPath(b.image) }));

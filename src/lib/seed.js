@@ -2,8 +2,8 @@
 const H = 3600 * 1000, D = 24 * H;
 const now = Date.now();
 
-const IMG_HERO_SIGN_DESKTOP = '/assets/images/hero-sign-desktop.webp?v=14';
-const IMG_HERO_SIGN_MOBILE = '/assets/images/hero-sign-mobile.webp?v=14';
+const IMG_HERO_SIGN_DESKTOP = '/assets/images/hero-sign-desktop.webp?v=15';
+const IMG_HERO_SIGN_MOBILE = '/assets/images/hero-sign-mobile.webp?v=15';
 const IMG_HERO_MAIN_SIGN = '/assets/images/hero-main-sign.webp';
 const IMG_SLIDE_NIGHT_RESCUE = '/assets/images/slide-real-night-rescue.webp';
 const IMG_SLIDE_MARINE_DOCK = '/assets/images/slide-real-marine-dock.webp';
@@ -26,7 +26,7 @@ export const ICON_CHOICES = [
 
 export function seed() {
   return {
-    __v: 14,
+    __v: 15,
     // ---------- تنظیمات کسب‌وکار ----------
     settings: {
       brandName: 'امداد باطری شبانه‌روزی چابهار',
@@ -74,8 +74,8 @@ export function seed() {
         cta2: 'مشاهده لیست قیمت باتری‌ها',
         bgDesktop: IMG_HERO_SIGN_DESKTOP,
         bgMobile: IMG_HERO_SIGN_MOBILE,
-        overlayColor: '#040c24',
-        overlayOpacity: 44,
+        overlayColor: '#011542',
+        overlayOpacity: 24,
         overlayBlur: 0
       },
       stats: {
