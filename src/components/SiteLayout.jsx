@@ -4,7 +4,6 @@ import { useStore } from '../lib/store';
 import { Icon, Logo, Btn } from './ui';
 import { toFa, cn } from '../lib/utils';
 import Chatbot from './Chatbot';
-import TourGuide from './TourGuide';
 import Preloader from './Preloader';
 import VpnBanner from './VpnBanner';
 import CartDrawer from './CartDrawer';
@@ -217,7 +216,6 @@ export default function SiteLayout() {
       {/* صندوق باتری، پشتیبان هوشمند و راهنمای صوتی */}
       <CartDrawer />
       <Chatbot />
-      <TourGuide />
     </div>
   );
 }

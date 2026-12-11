@@ -7,7 +7,6 @@ import App from './App';
 import { StoreProvider } from './lib/store';
 import { ToastHost } from "./components/ui";
 import ScrollToTopBtn from "./components/ScrollToTopBtn";
-import ReloadPrompt from "./components/ReloadPrompt";
 
 ReactDOM.createRoot(document.getElementById('root')).render(
   <React.StrictMode>
@@ -16,7 +15,6 @@ ReactDOM.createRoot(document.getElementById('root')).render(
         <App />
         <ToastHost />
         <ScrollToTopBtn />
-        <ReloadPrompt />
       </StoreProvider>
     </HashRouter>
   </React.StrictMode>
