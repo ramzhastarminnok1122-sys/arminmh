@@ -270,7 +270,7 @@ export function StoreProvider({ children }) {
     ...s, [coll]: (s[coll] || []).map((x) => (x.id === id ? { ...x, ...part } : x))
   }));
 
-  /* ---------- عملیات «صندوق باتری» (سبد خرید چندتایی) ---------- */
+  /* ---------- عملیات «صندوق باتری» (صندوق باتری چندتایی) ---------- */
   const addToCart = (battery, qty = 1) => {
     if (!battery || !battery.id) return;
     setCart((prev) => {

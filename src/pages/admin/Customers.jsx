@@ -28,7 +28,7 @@ export default function Customers() {
       <div className="panel-head">
         <div><h2>مشتریان ثبت‌نام‌شده</h2><p>{toFa(users.length)} حساب احراز‌شده — مسدودسازی برای کنترل سوءاستفاده</p></div>
       </div>
-      {users.length === 0 ? <Empty icon="users" title="هنوز مشتری ثبت‌نام نکرده" desc="با اولین ثبت‌نام در سایت، اینجا لیست می‌شود." /> : (
+      {users.length === 0 ? <Empty icon="users" title="هنوز مشتری ثبت‌نام نکرده" desc="با اولین ثبت‌نام در سامانه، اینجا لیست می‌شود." /> : (
         <div className="tbl-wrap">
           <table className="tbl">
             <thead><tr><th>مشتری</th><th>موبایل</th><th>عضویت</th><th>فعالیت</th><th>باشگاه مشتریان</th><th>وضعیت</th><th></th></tr></thead>

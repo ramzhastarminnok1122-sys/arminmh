@@ -1,0 +1,26 @@
+{
+  "name": "emdad-battery",
+  "private": true,
+  "version": "2.0.0",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "vite",
+    "build:client": "vite build",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "express": "4.18.2",
+    "leaflet": "^1.9.4",
+    "react-joyride": "^3.2.0",
+    "sharp": "^0.35.6"
+  },
+  "devDependencies": {
+    "@vitejs/plugin-react": "^4.3.1",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1",
+    "react-router-dom": "^6.26.0",
+    "vazirmatn": "^33.0.3",
+    "vite": "^5.4.11"
+  }
+}

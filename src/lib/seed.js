@@ -2,17 +2,17 @@
 const H = 3600 * 1000, D = 24 * H;
 const now = Date.now();
 
-const IMG_HERO_MAIN_SIGN = '/assets/hero-main-sign.jpg?v=7';
-const IMG_SLIDE_AZAR_CARPILE = '/assets/slide-azar-carpile.jpg';
-const IMG_SLIDE_GERAN = '/assets/slide-geran-nakharid.jpg';
-const IMG_OFFER_BANNER_WIDE = '/assets/offer-banner-wide.jpg';
-const IMG_OFFER_INSTALL = '/assets/offer-free-install.jpg';
-const IMG_OFFER_BOXES = '/assets/offer-boxes-lineup.jpg';
-const IMG_OFFER_HEAVY = '/assets/offer-heavy-rimdan.jpg';
-const IMG_GAL_STOREFRONT = '/assets/gallery-storefront.jpg?v=7';
-const IMG_GAL_STACKS = '/assets/gallery-warehouse-stacks.jpg';
-const IMG_GAL_COUNTER = '/assets/gallery-counter-shelves.jpg';
-const IMG_GAL_HEAVY_BOXES = '/assets/gallery-heavy-boxes.jpg';
+const IMG_HERO_MAIN_SIGN = '/assets/images/hero-van.jpg';
+const IMG_SLIDE_AZAR_CARPILE = '/assets/images/banner-sale.jpg';
+const IMG_SLIDE_GERAN = '/assets/images/banner-install.jpg';
+const IMG_OFFER_BANNER_WIDE = '/assets/images/banner-sale.jpg';
+const IMG_OFFER_INSTALL = '/assets/images/offer-1.jpg';
+const IMG_OFFER_BOXES = '/assets/images/box-60.jpg';
+const IMG_OFFER_HEAVY = '/assets/images/box-200.jpg';
+const IMG_GAL_STOREFRONT = '/assets/images/gallery-storefront.jpg';
+const IMG_GAL_STACKS = '/assets/images/gallery-inventory.jpg';
+const IMG_GAL_COUNTER = '/assets/images/gallery-service.jpg';
+const IMG_GAL_HEAVY_BOXES = '/assets/images/box-100.jpg';
 const IMG_SPEED_DIAL = '/assets/speed-dial-icon.png';
 
 export const ICON_CHOICES = [
@@ -166,7 +166,7 @@ export function seed() {
         id: 'bn1',
         title: 'فروش مستقیم انواع باتری سبک و سنگین — ارسال و نصب رایگان',
         subtitle: 'پوشش کامل چابهار، منطقه آزاد، کنارک و مرز ریمدان به همراه تست دیجیتال دینام در محل',
-        discount: 'ارسال و نصب رایگان',
+        discount: "",
         imageDesktop: IMG_OFFER_BANNER_WIDE,
         imageMobile: IMG_OFFER_BANNER_WIDE,
         link: '/batteries',

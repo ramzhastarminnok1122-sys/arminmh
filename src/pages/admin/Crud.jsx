@@ -9,7 +9,7 @@ import { cn, toFa, dt, uid, fmtToman } from '../../lib/utils';
 /* ---------- تعریف ماژول‌ها ---------- */
 const MODULES = {
   services: {
-    coll: 'services', title: 'خدمات', desc: 'خدمات نمایش‌داده‌شده در سایت و صفحه اصلی',
+    coll: 'services', title: 'خدمات', desc: 'خدمات نمایش‌داده‌شده در سامانه و صفحه اصلی',
     defaults: { icon: 'bolt', title: '', desc: '', priceFrom: 0, duration: '', order: 99, active: true },
     schema: [
       { key: 'title', label: 'عنوان خدمت', type: 'text', required: true },

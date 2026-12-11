@@ -82,6 +82,19 @@ export default function Chatbot() {
   const endRef = useRef(null);
 
   useEffect(() => {
+    if (open && !sessionStorage.getItem('chb_vpn_warn')) {
+      setTimeout(() => {
+        setMsgs(prev => [
+          ...prev,
+          { role: 'assistant', content: '⚠️ کاربر گرامی، برای تجربه بهتر، روان‌تر، بارگذاری کامل تصاویر و عملکرد صحیح نقشه هوشمند، لطفا VPN (فیلترشکن) خود را خاموش کنید.', actions: [] }
+        ]);
+        sessionStorage.setItem('chb_vpn_warn', '1');
+      }, 1000);
+    }
+  }, [open]);
+
+
+  useEffect(() => {
     const handleOpen = () => setOpen(true);
     window.addEventListener('open-chatbot', handleOpen);
     return () => window.removeEventListener('open-chatbot', handleOpen);
@@ -121,7 +134,7 @@ export default function Chatbot() {
       if (!acts.some((x) => x.label === a.label)) acts.push(a);
     };
 
-    if (q.includes('صندوق') || q.includes('چند تا') || q.includes('چندتا') || q.includes('سبد')) {
+    if (q.includes('صندوق') || q.includes('چند تا') || q.includes('چندتا') || q.includes('صندوق')) {
       add({ label: `🧰 باز کردن صندوق باتری${cartCount ? ` (${toFa(cartCount)})` : ''}`, event: 'open-cart' });
     }
     if (q.includes('باتری') || q.includes('قیمت') || q.includes('آمپر') || q.includes('کومهو') || q.includes('ای‌پلاس') || q.includes('آذر') || q.includes('کارپیل')) {
@@ -202,7 +215,7 @@ export default function Chatbot() {
     }
 
     // ۴. صندوق باتری و خرید چندتایی
-    if (q.includes('صندوق') || q.includes('سبد') || q.includes('چند تا') || q.includes('چندتا') || q.includes('یکجا')) {
+    if (q.includes('صندوق') || q.includes('صندوق') || q.includes('چند تا') || q.includes('چندتا') || q.includes('یکجا')) {
       return {
         content:
           'برای سفارش همزمان چند باتری، قابلیت «صندوق باتری» را برایتان قرار داده‌ایم! 🧰\n' +
