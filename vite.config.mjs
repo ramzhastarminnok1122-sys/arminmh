@@ -7,57 +7,69 @@ export default defineConfig({
     react(),
     VitePWA({
       registerType: 'autoUpdate',
-      includeAssets: ['favicon.svg', 'assets/**/*.woff2', 'assets/images/*.webp', 'assets/images/*.jpg'],
-      manifest: {
-        name: 'امداد باتری شبانه‌روزی چابهار',
-        short_name: 'امداد باتری',
-        description: 'اعزام تکنسین و نصب باتری در محل (چابهار و ریمدان)',
-        theme_color: '#0a1226',
-        background_color: '#0a1226',
-        display: 'standalone',
-        dir: 'rtl',
-        lang: 'fa',
-        icons: [
+      injectRegister: 'auto',
+      manifest: false,
+      workbox: {
+        skipWaiting: true,
+        clientsClaim: true,
+        cleanupOutdatedCaches: true,
+        globPatterns: ['**/*.{js,css,html,ico,png,svg,webp,woff2,webmanifest}'],
+        navigateFallback: '/index.html',
+        navigateFallbackDenylist: [/^\/api\//],
+        runtimeCaching: [
           {
-            src: '/assets/images/speed-dial-icon.png',
-            sizes: '192x192',
-            type: 'image/png'
+            urlPattern: /^\/api\/db$/,
+            handler: 'NetworkFirst',
+            options: {
+              cacheName: 'emdad-db-cache',
+              networkTimeoutSeconds: 4,
+              expiration: { maxEntries: 5, maxAgeSeconds: 60 * 60 * 24 * 7 }
+            }
           },
           {
-            src: '/assets/images/speed-dial-icon.png',
-            sizes: '512x512',
-            type: 'image/png'
+            urlPattern: /^\/assets\/images\/.*/i,
+            handler: 'StaleWhileRevalidate',
+            options: {
+              cacheName: 'emdad-images-cache',
+              expiration: { maxEntries: 80, maxAgeSeconds: 60 * 60 * 24 * 30 }
+            }
+          },
+          {
+            urlPattern: /^https:\/\/fonts\.(?:googleapis|gstatic)\.com\/.*/i,
+            handler: 'CacheFirst',
+            options: {
+              cacheName: 'emdad-fonts-cache',
+              expiration: { maxEntries: 10, maxAgeSeconds: 60 * 60 * 24 * 365 }
+            }
           }
         ]
       }
     })
   ],
-  build: {
-    target: 'es2018',
-    rollupOptions: {
-      output: {
-        manualChunks: {
-          vendor: ['react', 'react-dom', 'react-router-dom'],
-          map: ['leaflet'],
-          tour: ['react-joyride']
-        }
-      }
-    }
-  },
   server: {
     host: '0.0.0.0',
     port: 5173,
     allowedHosts: true,
     proxy: {
-      '/api': {
-        target: 'http://127.0.0.1:3000',
-        changeOrigin: true
-      }
+      '/api': 'http://127.0.0.1:3000'
     }
   },
   preview: {
     host: '0.0.0.0',
-    port: 4173,
     allowedHosts: true
+  },
+  build: {
+    target: 'es2019',
+    cssCodeSplit: true,
+    sourcemap: false,
+    chunkSizeWarningLimit: 600,
+    rollupOptions: {
+      output: {
+        manualChunks: {
+          vendor: ['react', 'react-dom', 'react-router-dom'],
+          map: ['leaflet']
+        }
+      }
+    }
   }
 });

@@ -1,9 +1,10 @@
-import heroVan from '../../assets/images/hero-van.webp';
 import React, { useState } from 'react';
 import { useNavigate, Link, Navigate } from 'react-router-dom';
 import { useStore } from '../../lib/store';
 import { Btn, Icon, Field } from '../../components/ui';
 import { cn } from '../../lib/utils';
+
+const heroVan = '/assets/images/hero-van.webp';
 
 export default function AdminLogin() {
   const { state, toast } = useStore();
@@ -37,13 +38,13 @@ export default function AdminLogin() {
           <span className="hero-badge"><i className="dot" /> سامانه مدیریت عملیات</span>
           <h1 style={{ fontSize: '2rem', marginBottom: 10 }}>مرکز فرماندهی امداد</h1>
           <p style={{ color: 'rgba(255,255,255,.75)', maxWidth: 420 }}>
-            از اینجا، نبض کسب‌وکار در دست شماست: درخواست‌ها، امدادگران، آفرها، قیمت‌ها و محتوای سایت.
+            از اینجا، نبض کسب‌وکار در دست شماست: درخواست‌ها، امدادگران، آفرها، قیمت‌ها و محتوای سامانه.
           </p>
         </div>
       </div>
       <div className="login-panel">
         <form className="login-card" onSubmit={submit}>
-          <Link to="/" className="logo" style={{ color: 'var(--navy)' }}>
+          <Link to="/" className="logo">
             <span className="logo-mark"><Icon name="bolt" size={20} /></span>
             <span className="logo-text"><b>{state.settings.brandShort}</b><small>پنل مدیریت</small></span>
           </Link>
@@ -55,11 +56,11 @@ export default function AdminLogin() {
               <button type="button" className="icon-btn" onClick={() => setShow(!show)} aria-label="نمایش رمز"><Icon name="eye" size={17} /></button>
             </div>
           </Field>
-          <Btn variant="dark" size="lg" icon="logout" type="submit" style={{ width: '100%', justifyContent: 'center', marginTop: 10 }}>
+          <Btn variant="primary" size="lg" icon="logout" type="submit" style={{ width: '100%', justifyContent: 'center', marginTop: 10 }}>
             ورود به داشبورد
           </Btn>
           <p style={{ marginTop: 18, fontSize: '.82rem', color: 'var(--muted-2)', textAlign: 'center', display: 'flex', gap: 14, justifyContent: 'center' }}>
-            <Link to="/" style={{ color: 'var(--brand)', fontWeight: 700 }}>← بازگشت به سایت</Link>
+            <Link to="/" style={{ color: 'var(--brand)', fontWeight: 700 }}>← بازگشت به سامانه</Link>
             <Link to="/tech/login" style={{ color: 'var(--muted)', fontWeight: 700 }}>ورود امدادگر ←</Link>
             <Link to="/owner" style={{ color: 'var(--brand)', fontWeight: 700 }}>پنل مدیر ←</Link>
           </p>

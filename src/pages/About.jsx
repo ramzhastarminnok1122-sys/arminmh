@@ -1,8 +1,9 @@
-import aboutTeam from '../assets/images/about-team.webp';
 import React from 'react';
 import { useStore } from '../lib/store';
 import { Btn, Icon, Reveal, SectionHead } from '../components/ui';
 import { toFa } from '../lib/utils';
+
+const aboutTeam = '/assets/images/about-team.webp';
 
 const VALUES = [
   { icon: 'bolt', title: 'سرعت، بدون بهانه', desc: 'برای ما «الان می‌آیم» یک تعهد است، نه تعارف. آمار اعزام ما حرف می‌زند.' },

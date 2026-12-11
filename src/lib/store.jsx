@@ -35,6 +35,29 @@ function deepMerge(target, source) {
   return out;
 }
 
+const LEGACY_ASSET_MAP = {
+  '/assets/speed-dial-icon.webp': '/assets/images/speed-dial-icon.png',
+  '/assets/speed-dial-icon.png': '/assets/images/speed-dial-icon.png',
+  '/assets/images/speed-dial-icon.webp': '/assets/images/speed-dial-icon.png',
+  '/assets/images/banner-sale.webp': '/assets/images/slide-azar-carpile.webp',
+  '/assets/images/banner-install.webp': '/assets/images/slide-geran-nakharid.webp',
+  '/assets/images/offer-1.webp': '/assets/images/offer-free-install.webp',
+  '/assets/images/box-60.webp': '/assets/images/offer-boxes-lineup.webp',
+  '/assets/images/box-200.webp': '/assets/images/offer-heavy-rimdan.webp',
+  '/assets/images/box-100.webp': '/assets/images/gallery-heavy-boxes.webp',
+  '/assets/images/gallery-inventory.webp': '/assets/images/gallery-warehouse-stacks.webp',
+  '/assets/images/gallery-service.webp': '/assets/images/gallery-counter-shelves.webp'
+};
+
+function fixImgPath(p) {
+  if (!p || typeof p !== 'string') return p;
+  if (LEGACY_ASSET_MAP[p]) return LEGACY_ASSET_MAP[p];
+  if (p.startsWith('/assets/') && !p.startsWith('/assets/images/')) {
+    return '/assets/images/' + p.slice('/assets/'.length);
+  }
+  return p;
+}
+
 function migrate(s) {
   const base = seed();
   if (!s || typeof s !== 'object') return base;
@@ -42,9 +65,8 @@ function migrate(s) {
   const ver = Number(s.__v) || 0;
   const state = deepMerge(base, s);
 
-  if (ver < 7) {
-    // ارتقا به نسخه ۶ (ورژن ۲ تمیز و استاندارد):
-    // ۱. به‌روزرسانی عکس تمامی ۲۳ باتری به باکس‌های پلمپ تمیز و باکیفیت هر آمپر، با حفظ قیمت‌های سفارشی مدیر
+  if (ver < 8) {
+    // ارتقا به نسخه ۸: یکپارچه‌سازی مسیر تصاویر در /assets/images/ با حفظ قیمت‌ها و سفارش‌های مشتریان
     const baseMap = new Map(base.batteries.map((b) => [b.id, b]));
     const existingMap = new Map(
       (s.batteries || [])
@@ -68,12 +90,11 @@ function migrate(s) {
       };
     });
 
-    const customExtras = (s.batteries || []).filter(
-      (b) => b && b.id && !LEGACY_BATTERY_IDS.has(b.id) && !baseMap.has(b.id)
-    );
+    const customExtras = (s.batteries || [])
+      .filter((b) => b && b.id && !LEGACY_BATTERY_IDS.has(b.id) && !baseMap.has(b.id))
+      .map((b) => ({ ...b, image: fixImgPath(b.image) }));
     state.batteries = [...mergedBase, ...customExtras];
 
-    // ۲. تنظیم پیش‌فرض بالای صفحه اصلی به تصویر ثابت تابلوی اصلاح‌شده (بدون اسکرول ماشین)
     state.homeContent = {
       ...base.homeContent,
       ...(s.homeContent || {}),
@@ -91,7 +112,6 @@ function migrate(s) {
       }
     };
 
-    // ۳. به‌روزرسانی اسلایدر ۲تایی اصلاح‌شده، بنر افقی، آفرهای بدون تکرار عکس و بدون کلمه داغی، و گالری مجزا
     state.settings.emergencyPhone = base.settings.emergencyPhone;
     state.settings.whatsapp = base.settings.whatsapp;
     state.settings.officePhone = base.settings.officePhone;
@@ -99,6 +119,9 @@ function migrate(s) {
     state.settings.address = base.settings.address;
     state.settings.tagline = base.settings.tagline;
     state.settings.aboutShort = base.settings.aboutShort;
+    state.settings.speedDialIcon = (!s.settings?.speedDialIcon || !s.settings.speedDialIcon.startsWith('data:'))
+      ? base.settings.speedDialIcon
+      : s.settings.speedDialIcon;
     state.settings.aiConfig = { ...base.settings.aiConfig, ...(s.settings?.aiConfig || {}) };
 
     state.areas = base.areas;
@@ -111,15 +134,49 @@ function migrate(s) {
     state.offers = base.offers;
   }
 
-  state.__v = 7;
+  if (ver < 9) {
+    if (!state.homeContent) state.homeContent = base.homeContent;
+    const curBg = state.homeContent.hero?.bgDesktop;
+    if (!curBg || curBg === '/assets/images/hero-main-sign.webp' || curBg === '/assets/hero-main-sign.webp') {
+      state.homeContent.hero = {
+        ...base.homeContent.hero,
+        ...(state.homeContent.hero || {}),
+        heroMode: 'image',
+        bgDesktop: base.homeContent.hero.bgDesktop,
+        bgMobile: base.homeContent.hero.bgMobile,
+        overlayColor: '#060e24',
+        overlayOpacity: 32,
+        overlayBlur: 0,
+        cta2: base.homeContent.hero.cta2
+      };
+    }
+    state.homeContent.offers = {
+      ...base.homeContent.offers,
+      ...(state.homeContent.offers || {}),
+      enabled: true
+    };
+    state.slides = base.slides;
+    if (Array.isArray(state.banners)) {
+      state.banners = state.banners.map((b) => ({ ...b, discount: '' }));
+    }
+  }
 
+  state.__v = 9;
+
+  if (Array.isArray(state.batteries)) {
+    state.batteries = state.batteries.map((b) => ({ ...b, image: fixImgPath(b.image) }));
+  }
   if (Array.isArray(state.offers)) {
     state.offers = state.offers.map((o) => ({
       ...o,
+      image: fixImgPath(o.image),
       code: o.code ? String(o.code).trim().toUpperCase() : '',
       discountPercent: Number(o.discountPercent ?? 0),
       end: o.end || Date.now() + 30 * 86400000
     }));
+  }
+  if (Array.isArray(state.galleryItems)) {
+    state.galleryItems = state.galleryItems.map((g) => ({ ...g, image: fixImgPath(g.image) }));
   }
 
   return state;
@@ -141,7 +198,9 @@ function loadCart() {
     const raw = localStorage.getItem(CART_KEY);
     if (raw) {
       const parsed = JSON.parse(raw);
-      if (Array.isArray(parsed)) return parsed;
+      if (Array.isArray(parsed)) {
+        return parsed.map((it) => ({ ...it, image: fixImgPath(it.image) }));
+      }
     }
   } catch (e) { /* ignore */ }
   return [];

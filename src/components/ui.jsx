@@ -54,6 +54,10 @@ const P = {
   box: <><path d="m12 2.8 8.4 4.6v9.2L12 21.2 3.6 16.6V7.4L12 2.8Z" /><path d="m3.6 7.4 8.4 4.6 8.4-4.6M12 12v9.2" /></>,
   globe: <><circle cx="12" cy="12" r="9" /><path d="M3.4 9h17.2M3.4 15h17.2M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18" /></>,
   scale: <><path d="M12 3v18M6 6h12M4 13l2.5-7L9 13a2.6 2.6 0 0 1-5 0Zm11 0 2.5-7L20 13a2.6 2.6 0 0 1-5 0ZM8 21h8" /></>,
+  'arrow-up': <><path d="M12 19V5" /><path d="m5 12 7-7 7 7" /></>,
+  target: <><circle cx="12" cy="12" r="7" /><circle cx="12" cy="12" r="2.5" /><path d="M12 2v3M12 19v3M2 12h3M19 12h3" /></>,
+  download: <><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" /><path d="m7 10 5 5 5-5" /><path d="M12 15V3" /></>,
+  upload: <><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" /><path d="m17 8-5-5-5 5" /><path d="M12 3v12" /></>,
 };
 
 export function Icon({ name, size = 20, className, strokeWidth = 1.8, style }) {

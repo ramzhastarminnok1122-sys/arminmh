@@ -82,15 +82,28 @@ export default function Chatbot() {
   const endRef = useRef(null);
 
   useEffect(() => {
-    if (open && !sessionStorage.getItem('chb_vpn_warn')) {
-      setTimeout(() => {
-        setMsgs(prev => [
-          ...prev,
-          { role: 'assistant', content: '⚠️ کاربر گرامی، برای تجربه بهتر، روان‌تر، بارگذاری کامل تصاویر و عملکرد صحیح نقشه هوشمند، لطفا VPN (فیلترشکن) خود را خاموش کنید.', actions: [] }
-        ]);
-        sessionStorage.setItem('chb_vpn_warn', '1');
-      }, 1000);
-    }
+    document.body.classList.toggle('chatbot-is-open', open);
+    return () => document.body.classList.remove('chatbot-is-open');
+  }, [open]);
+
+  useEffect(() => {
+    if (!open || sessionStorage.getItem('chb_vpn_warn')) return;
+    fetch('/api/client-info', { cache: 'no-store' })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        if (d && d.vpnLikely === true && !sessionStorage.getItem('chb_vpn_warn')) {
+          sessionStorage.setItem('chb_vpn_warn', '1');
+          setMsgs((prev) => [
+            ...prev,
+            {
+              role: 'assistant',
+              content: '⚠️ کاربر گرامی، به نظر می‌رسد VPN شما روشن است. برای دریافت سریع پیامک تایید، درگاه پرداخت و موقعیت‌یابی دقیق، خاموش کردن VPN پیشنهاد می‌شود.',
+              actions: []
+            }
+          ]);
+        }
+      })
+      .catch(() => {});
   }, [open]);
 
 
@@ -119,7 +132,7 @@ export default function Chatbot() {
       `ساعات کاری: شبانه‌روزی ۲۴ ساعته حتی تعطیلات\n` +
       `پوشش امداد و ارسال رایگان: سراسر چابهار، منطقه آزاد، تیس، کنارک، دشتیاری و مرز ریمدان (ارسال باتری سنگین تا شعاع ۱۵۰ کیلومتری)\n` +
       `بیعانه ثبت درخواست اعزام امدادگر: ${(s.deposit?.amount || 80000).toLocaleString('en-US')} تومان از طریق درگاه امن زیبال\n` +
-      `امکانات سامانه: فروشگاه باتری (خرید تکی یا افزودن چندتایی به صندوق باتری)، درخواست امداد ۳ مرحله‌ای با نقشه واقعی و GPS خودکار، درگاه پرداخت زیبال، حساب کاربری و گاراژ من (ذخیره خودروها و کارت باشگاه مشتریان)، پیگیری زنده کد درخواست، بخش نظرات مشتریان و راهنمای تصویری گام‌به‌گام.\n` +
+      `امکانات سامانه: فروشگاه باتری (خرید تکی یا افزودن چندتایی به صندوق باتری)، درخواست امداد ۳ مرحله‌ای با نقشه واقعی و GPS خودکار، درگاه پرداخت زیبال، حساب کاربری و گاراژ من (ذخیره خودروها و کارت باشگاه مشتریان)، پیگیری زنده کد درخواست و بخش نظرات مشتریان.\n` +
       `لیست دقیق باتری‌های موجود:\n${batLines}`
     );
   }, [activeBatteries, s]);
@@ -202,14 +215,14 @@ export default function Chatbot() {
       };
     }
 
-    // ۳. راهنمای تصویری گام‌به‌گام
+    // ۳. راهنمای تصویری گام‌به‌گام سامانه
     if (q.includes('راهنمای') || q.includes('تور') || q.includes('آموزش')) {
       setTimeout(() => {
         setOpen(false);
         window.dispatchEvent(new CustomEvent('open-tour'));
-      }, 220);
+      }, 200);
       return {
-        content: 'با کمال میل! الان راهنمای تصویری گام‌به‌گام را برایتان باز می‌کنم تا همه بخش‌ها را با تمرکز روی صفحه ببینید. 🧭',
+        content: 'با کمال میل! الان راهنمای گام‌به‌گام ۱۲ مرحله‌ای سامانه را برایتان باز می‌کنم تا همه بخش‌ها را با تمرکز روی صفحه ببینید. 🧭',
         actions: []
       };
     }

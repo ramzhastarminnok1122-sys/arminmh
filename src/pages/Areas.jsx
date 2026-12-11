@@ -3,6 +3,12 @@ import { useStore } from '../lib/store';
 import { Btn, Icon, Badge, Reveal } from '../components/ui';
 import { toFa } from '../lib/utils';
 
+const AREA_PHOTOS = [
+  '/assets/images/hero-van.webp',
+  '/assets/images/about-team.webp',
+  '/assets/images/offer-heavy-rimdan.webp'
+];
+
 export default function Areas() {
   const { state } = useStore();
   const areas = (state.areas || []).filter((a) => a.active);
@@ -22,18 +28,23 @@ export default function Areas() {
         <div className="cards-grid g3">
           {areas.map((a, i) => (
             <Reveal key={a.id} delay={i * 45}>
-              <div className="card" style={{ height: '100%' }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
-                  <span className="svc-ic" style={{ margin: 0, width: 44, height: 44, borderRadius: 12 }}>
+              <div className="card card-sculpted" style={{ height: '100%', display: 'flex', flexDirection: 'column' }}>
+                <div className="svc-visual-head">
+                  <img src={a.image || AREA_PHOTOS[i % AREA_PHOTOS.length]} alt={a.name} loading="lazy" />
+                  <span className="svc-ic svc-ic-crest">
                     <Icon name={i === 2 ? 'truck' : 'pin'} size={21} />
                   </span>
-                  <Badge tone="green" dot>پوشش فعال ۲۴/۷</Badge>
                 </div>
-                <h3>{a.name}</h3>
-                <p style={{ margin: '8px 0 16px' }}>{a.desc}</p>
-                <div className="card-meta">
-                  <Badge tone="brand"><Icon name="clock" size={12} /> {a.eta}</Badge>
-                  <Btn to="/emergency" variant="ghost" size="sm" iconEnd="chevron">ثبت درخواست</Btn>
+                <div className="svc-card-body" style={{ flex: 1, display: 'flex', flexDirection: 'column' }}>
+                  <div style={{ marginBottom: 8 }}>
+                    <Badge tone="green" dot>پوشش فعال ۲۴/۷</Badge>
+                  </div>
+                  <h3>{a.name}</h3>
+                  <p style={{ margin: '8px 0 16px' }}>{a.desc}</p>
+                  <div className="card-meta" style={{ marginTop: 'auto' }}>
+                    <Badge tone="brand"><Icon name="clock" size={12} /> {a.eta}</Badge>
+                    <Btn to="/emergency" variant="primary" size="sm" iconEnd="chevron">ثبت درخواست</Btn>
+                  </div>
                 </div>
               </div>
             </Reveal>

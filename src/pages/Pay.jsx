@@ -331,7 +331,7 @@ try {
               <Icon name="check" size={34} />
             </div>
             <Badge tone="green" dot>پرداخت موفقیت‌آمیز بود (Paid & Approved)</Badge>
-            <h2 style={{ margin: '14px 0 8px', color: 'var(--navy)' }}>پرداخت شما با موفقیت ثبت و تایید شد ✅</h2>
+            <h2 style={{ margin: '14px 0 8px', color: 'var(--ink)' }}>پرداخت شما با موفقیت ثبت و تایید شد ✅</h2>
             <p style={{ color: 'var(--muted)', fontSize: '0.94rem', marginBottom: 20 }}>
               مبلغ <b>{fmtToman(existing.amount)}</b> از طریق درگاه زیبال تسویه گردید.
               {existing.refCode && <span> کد پیگیری: <b style={{ direction: 'ltr', display: 'inline-block' }}>{existing.refCode}</b></span>}
@@ -424,7 +424,7 @@ try {
 
               {kind === 'service' && depApproved && deductedDeposit > 0 && (
                 <div className="sum-row deposit-deduct-row">
-                  <span style={{ color: '#0e7a48', fontWeight: 700, display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+                  <span style={{ color: 'var(--green)', fontWeight: 700, display: 'inline-flex', alignItems: 'center', gap: 6 }}>
                     <Icon name="check" size={16} /> بیعانه پرداخت‌شده
                   </span>
                   <b
@@ -438,7 +438,7 @@ try {
 
               {appliedCoupon && couponDiscountAmount > 0 && (
                 <div className="sum-row">
-                  <span style={{ color: '#0e7a48', fontWeight: 700 }}>
+                  <span style={{ color: 'var(--green)', fontWeight: 700 }}>
                     کسر کد تخفیف ({appliedCoupon.code} — {toFa(appliedCoupon.discountPercent)}٪)
                   </span>
                   <b style={{ color: 'var(--green)', fontWeight: 900, direction: 'ltr', display: 'inline-block' }}>
@@ -507,7 +507,7 @@ try {
                   <Icon name="shield" size={28} className="gw-shield-ic" />
                 </div>
                 <span className="badge badge-amber" style={{ marginBottom: 12 }}>شاپرک • درگاه پرداخت اینترنتی زیبال</span>
-                <h3 style={{ fontSize: '1.3rem', marginBottom: 8, color: 'var(--navy)' }}>در حال اتصال به درگاه...</h3>
+                <h3 style={{ fontSize: '1.3rem', marginBottom: 8, color: 'var(--ink)' }}>در حال اتصال به درگاه...</h3>
                 <p style={{ color: 'var(--muted)', fontSize: '0.92rem', marginBottom: 18 }}>
                   لطفاً شکیبا باشید؛ در حال پردازش امن تراکنش به مبلغ <b style={{ color: 'var(--brand)' }}>{fmtToman(amount)}</b> هستیم.
                 </p>

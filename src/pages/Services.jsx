@@ -4,6 +4,16 @@ import { useStore } from '../lib/store';
 import { Btn, Icon, Reveal, SectionHead, useFakeLoad, Skeleton } from '../components/ui';
 import { toFa } from '../lib/utils';
 
+const SVC_PHOTOS = [
+  '/assets/images/offer-free-install.webp',
+  '/assets/images/hero-van.webp',
+  '/assets/images/gallery-counter-shelves.webp',
+  '/assets/images/offer-heavy-rimdan.webp',
+  '/assets/images/about-team.webp',
+  '/assets/images/offer-boxes-lineup.webp',
+  '/assets/images/gallery-warehouse-stacks.webp'
+];
+
 export default function Services() {
   const { state } = useStore();
   const loading = useFakeLoad();
@@ -27,18 +37,23 @@ export default function Services() {
           <div className="cards-grid g3">
             {list.map((sv, i) => (
               <Reveal key={sv.id} delay={(i % 3) * 80}>
-                <div className="card" style={{ height: '100%', display: 'flex', flexDirection: 'column' }}>
-                  <span className="svc-ic"><Icon name={sv.icon} size={25} /></span>
-                  <h3>{sv.title}</h3>
-                  <p>{sv.desc}</p>
-                  <div className="card-meta" style={{ marginTop: 'auto' }}>
-                    <span className="svc-duration"><Icon name="clock" size={14} /> {sv.duration}</span>
-                    {sv.priceFrom > 0 && <b style={{ fontSize: '.92rem' }}>از {toFa(sv.priceFrom.toLocaleString('en-US'))} تومان</b>}
-                    {sv.priceFrom === 0 && <b style={{ fontSize: '.88rem', color: 'var(--green)' }}>مشاوره رایگان</b>}
+                <div className="card card-sculpted" style={{ height: '100%', display: 'flex', flexDirection: 'column' }}>
+                  <div className="svc-visual-head">
+                    <img src={sv.image || SVC_PHOTOS[i % SVC_PHOTOS.length]} alt={sv.title} loading="lazy" />
+                    <span className="svc-ic svc-ic-crest"><Icon name={sv.icon} size={23} /></span>
                   </div>
-                  <Link to={`/emergency?problem=${encodeURIComponent(sv.title)}`} className="btn btn-ghost btn-sm" style={{ marginTop: 16, justifyContent: 'center' }}>
-                    <Icon name="bolt" size={15} /> درخواست این خدمت
-                  </Link>
+                  <div className="svc-card-body" style={{ flex: 1, display: 'flex', flexDirection: 'column' }}>
+                    <h3>{sv.title}</h3>
+                    <p>{sv.desc}</p>
+                    <div className="card-meta" style={{ marginTop: 'auto' }}>
+                      <span className="svc-duration"><Icon name="clock" size={14} /> {sv.duration}</span>
+                      {sv.priceFrom > 0 && <b style={{ fontSize: '.92rem' }}>از {toFa(sv.priceFrom.toLocaleString('en-US'))} تومان</b>}
+                      {sv.priceFrom === 0 && <b style={{ fontSize: '.88rem', color: 'var(--green)' }}>مشاوره رایگان</b>}
+                    </div>
+                    <Link to={`/emergency?problem=${encodeURIComponent(sv.title)}`} className="btn btn-primary btn-sm" style={{ marginTop: 16, justifyContent: 'center' }}>
+                      <Icon name="bolt" size={15} /> درخواست این خدمت
+                    </Link>
+                  </div>
                 </div>
               </Reveal>
             ))}

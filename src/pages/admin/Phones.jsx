@@ -9,7 +9,7 @@ export default function Phones() {
   const set = (k, v) => update((st) => ({ ...st, settings: { ...st.settings, [k]: v } }));
 
   const fields = [
-    { k: 'emergencyPhone', label: 'شماره امداد (مهم‌ترین شماره سایت)', hint: 'همه دکمه‌های «تماس امداد» به این شماره وصل است', icon: 'phone' },
+    { k: 'emergencyPhone', label: 'شماره امداد (مهم‌ترین شماره سامانه)', hint: 'همه دکمه‌های «تماس امداد» به این شماره وصل است', icon: 'phone' },
     { k: 'whatsapp', label: 'شماره واتساپ', hint: 'دکمه واتساپ در فوتر و تماس با ما', icon: 'whatsapp' },
     { k: 'officePhone', label: 'تلفن دفتر', hint: 'ساعات اداری', icon: 'headset' },
     { k: 'instagram', label: 'آیدی اینستاگرام (بدون @)', icon: 'instagram' },
@@ -20,7 +20,7 @@ export default function Phones() {
     <>
       <div className="note-box" style={{ marginBottom: 20 }}>
         <Icon name="alert" size={18} />
-        <span>شماره امداد، هم‌اکنون: <b style={{ direction: 'ltr', display: 'inline-block' }}>{toFa(s.emergencyPhone)}</b> — با تغییر آن، همه دکمه‌های سایت بلافاصله به‌روز می‌شوند.</span>
+        <span>شماره امداد، هم‌اکنون: <b style={{ direction: 'ltr', display: 'inline-block' }}>{toFa(s.emergencyPhone)}</b> — با تغییر آن، همه دکمه‌های سامانه بلافاصله به‌روز می‌شوند.</span>
       </div>
       <div className="admin-panel">
         <div className="panel-head"><div><h2>شماره‌ها و کانال‌های تماس</h2><p>ذخیره خودکار — بدون دکمه</p></div></div>

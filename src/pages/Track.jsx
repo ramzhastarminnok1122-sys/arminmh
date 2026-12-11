@@ -269,7 +269,7 @@ export default function Track() {
             {req.report && (
               <div className="card" style={{ background: 'var(--surface-2)', marginTop: 16 }}>
                 <h3 style={{ fontSize: '.95rem', marginBottom: 10 }}><Icon name="wrench" size={15} /> گزارش عملیات و صورت‌حساب</h3>
-                <div className="summary-box" style={{ background: '#fff' }}>
+                <div className="summary-box">
                   <div className="sum-row"><span>باتری تعویضی</span><b>{req.report.battery}</b></div>
                   <div className="sum-row"><span>وضعیت باتری قبلی</span><b>{req.report.oldState}</b></div>
                   {rawInvoice > 0 && <div className="sum-row"><span>مبلغ صورت‌حساب</span><b>{toFa(rawInvoice.toLocaleString('en-US'))} تومان</b></div>}
