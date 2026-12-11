@@ -1,4 +1,4 @@
-import aboutTeam from '../assets/images/about-team.jpg';
+import aboutTeam from '../assets/images/about-team.webp';
 import React from 'react';
 import { useStore } from '../lib/store';
 import { Btn, Icon, Reveal, SectionHead } from '../components/ui';

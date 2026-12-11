@@ -1,4 +1,4 @@
-import heroVan from '../../assets/images/hero-van.jpg';
+import heroVan from '../../assets/images/hero-van.webp';
 import React, { useState } from 'react';
 import { useNavigate, Link, Navigate } from 'react-router-dom';
 import { useStore } from '../../lib/store';
