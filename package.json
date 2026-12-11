@@ -1,6 +1,6 @@
 {
   "name": "chabahar-battery",
-  "version": "14.0.0",
+  "version": "15.0.0",
   "private": true,
   "scripts": {
     "dev": "vite --host 0.0.0.0",

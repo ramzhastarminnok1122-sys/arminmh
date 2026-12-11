@@ -5,8 +5,8 @@ import { Btn, Icon, PhotoIcon, Reveal, Stars } from '../components/ui';
 import RealChabaharMap from '../components/RealChabaharMap';
 import { toFa, fmtToman, cn } from '../lib/utils';
 
-const DEFAULT_HERO_DESKTOP = '/assets/images/hero-sign-desktop.webp?v=14';
-const DEFAULT_HERO_MOBILE = '/assets/images/hero-sign-mobile.webp?v=14';
+const DEFAULT_HERO_DESKTOP = '/assets/images/hero-sign-desktop.webp?v=15';
+const DEFAULT_HERO_MOBILE = '/assets/images/hero-sign-mobile.webp?v=15';
 
 const REVIEW_ROUTES = ['چابهار — مسیر تیس', 'منطقه آزاد چابهار', 'محور ترانزیتی مرز ریمدان'];
 
@@ -48,7 +48,7 @@ function TelemetryStrip() {
   );
 }
 
-/* اسلایدر معماری Split-Deck — تلفیق Polestar + Rivian با کنترل‌های کاملاً روان و لمسی */
+/* اسلایدر عریض سینمایی و کاملاً سالم همراه با نوار تامبنیل تعاملی و دکمه‌های چپ/راست */
 function SplitDeckSlider({ slides }) {
   const [idx, setIdx] = useState(0);
   const [animKey, setAnimKey] = useState(0);
@@ -61,7 +61,7 @@ function SplitDeckSlider({ slides }) {
     const timer = setTimeout(() => {
       setIdx((prev) => (prev + 1) % n);
       setAnimKey((k) => k + 1);
-    }, 5600);
+    }, 5500);
     return () => clearTimeout(timer);
   }, [idx, paused, n, animKey]);
 
@@ -90,116 +90,95 @@ function SplitDeckSlider({ slides }) {
   return (
     <section className="section aw-slider-section" data-bg-zone="1">
       <div className="container">
-        <div className="aw-sec-bar">
-          <div>
-            <span className="aw-eyebrow">گزارش مستند میدانی • FIELD DISPATCH</span>
-            <h2>عملیات واقعی در سراسر چابهار و محورهای ترانزیتی</h2>
-          </div>
-          {n > 1 && (
-            <div className="aw-slider-controls" aria-label="کنترل اسلایدر">
-              <button
-                type="button"
-                className="aw-pill-nav"
-                onClick={() => go(idx - 1)}
-                aria-label="اسلاید قبلی"
-              >
-                <Icon name="chevron" size={18} />
-              </button>
-              <span className="aw-slide-fraction" dir="ltr">
-                {String(idx + 1).padStart(2, '0')} / {String(n).padStart(2, '0')}
-              </span>
-              <button
-                type="button"
-                className="aw-pill-nav"
-                onClick={() => go(idx + 1)}
-                aria-label="اسلاید بعدی"
-              >
-                <Icon name="chevron" size={18} style={{ transform: 'scaleX(-1)' }} />
-              </button>
-            </div>
-          )}
-        </div>
-
         <div
-          className="split-deck-frame"
+          className="ws-slider"
           onMouseEnter={() => setPaused(true)}
           onMouseLeave={() => setPaused(false)}
           onTouchStart={handleTouchStart}
           onTouchEnd={handleTouchEnd}
         >
-          {/* ستون تصویر مستند */}
-          <div className="sdeck-visual">
-            {slides.map((sl, i) => (
+          {slides.map((sl, i) => {
+            const active = i === idx;
+            return (
               <div
                 key={sl.id}
-                className={cn('sdeck-photo-layer', i === idx && 'is-active')}
-                aria-hidden={i !== idx}
+                className={cn('ws-slide', active && 'is-active')}
+                aria-hidden={!active}
               >
                 <img src={sl.image} alt={sl.title} loading={i === 0 ? 'eager' : 'lazy'} />
+                <div className="ws-slide-shade" />
+                <div className="ws-slide-caption">
+                  <div className="ws-caption-text">
+                    <div className="ws-badge-row">
+                      {sl.badge && <span className="ws-badge"><i className="ws-dot" /> {sl.badge}</span>}
+                      <span className="ws-fraction" dir="ltr">
+                        {String(i + 1).padStart(2, '0')} / {String(n).padStart(2, '0')}
+                      </span>
+                    </div>
+                    <h3>{sl.title}</h3>
+                    {sl.subtitle && <p>{sl.subtitle}</p>}
+                  </div>
+                  <div className="ws-caption-cta">
+                    <Btn to={sl.link || '/emergency'} variant="amber" iconEnd="chevron">
+                      {sl.ctaText || 'مشاهده و سفارش'}
+                    </Btn>
+                  </div>
+                </div>
               </div>
-            ))}
-            <div className="sdeck-photo-tag">
-              <span className="sdeck-dot" />
-              <span>{current.badge || 'واحد عملیاتی چابهار'}</span>
-            </div>
-            {n > 1 && (
-              <div className="sdeck-stage-arrows">
-                <button type="button" className="sdeck-stage-btn" onClick={() => go(idx - 1)} aria-label="اسلاید قبلی">
-                  <Icon name="chevron" size={20} />
-                </button>
-                <button type="button" className="sdeck-stage-btn" onClick={() => go(idx + 1)} aria-label="اسلاید بعدی">
-                  <Icon name="chevron" size={20} style={{ transform: 'scaleX(-1)' }} />
-                </button>
-              </div>
-            )}
-          </div>
+            );
+          })}
 
-          {/* ستون متن و فصل‌های تعاملی */}
-          <div className="sdeck-editorial">
-            <div className="sdeck-active-copy" key={current.id}>
-              <span className="sdeck-step-num" dir="ltr">
-                CHAPTER {String(idx + 1).padStart(2, '0')}
-              </span>
-              <h3>{current.title}</h3>
-              {current.subtitle && <p>{current.subtitle}</p>}
-              <div className="sdeck-cta-row">
-                <Btn to={current.link || '/emergency'} variant="primary" iconEnd="chevron">
-                  {current.ctaText || 'مشاهده و اقدام'}
-                </Btn>
-              </div>
-            </div>
-
-            {n > 1 && (
-              <div className="sdeck-track-list" role="tablist" aria-label="انتخاب اسلاید">
-                {slides.map((sl, i) => {
-                  const active = i === idx;
-                  return (
-                    <button
-                      key={sl.id}
-                      type="button"
-                      role="tab"
-                      aria-selected={active}
-                      className={cn('sdeck-track-item', active && 'is-active')}
-                      onClick={() => go(i)}
-                    >
-                      <span className="sdeck-ti-num" dir="ltr">{String(i + 1).padStart(2, '0')}</span>
-                      <span className="sdeck-ti-title">{sl.title}</span>
-                      <i
-                        key={active ? animKey : 'idle'}
-                        className="sdeck-ti-bar"
-                        style={
-                          active && !paused
-                            ? { animation: 'albumFill 5.6s linear forwards' }
-                            : { width: i < idx ? '100%' : '0%' }
-                        }
-                      />
-                    </button>
-                  );
-                })}
-              </div>
-            )}
-          </div>
+          {n > 1 && (
+            <>
+              <button
+                type="button"
+                className="ws-arrow ws-prev"
+                onClick={() => go(idx - 1)}
+                aria-label="اسلاید قبلی"
+              >
+                <Icon name="chevron" size={22} />
+              </button>
+              <button
+                type="button"
+                className="ws-arrow ws-next"
+                onClick={() => go(idx + 1)}
+                aria-label="اسلاید بعدی"
+              >
+                <Icon name="chevron" size={22} style={{ transform: 'scaleX(-1)' }} />
+              </button>
+            </>
+          )}
         </div>
+
+        {n > 1 && (
+          <div className="ws-thumbs" role="tablist" aria-label="انتخاب اسلاید">
+            {slides.map((sl, i) => {
+              const active = i === idx;
+              return (
+                <button
+                  key={sl.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={active}
+                  className={cn('ws-thumb-btn', active && 'is-active')}
+                  onClick={() => go(i)}
+                >
+                  <img src={sl.image} alt="" loading="lazy" />
+                  <span className="ws-thumb-title">{sl.title}</span>
+                  <i
+                    key={active ? animKey : 'idle'}
+                    className="ws-thumb-bar"
+                    style={
+                      active && !paused
+                        ? { animation: 'albumFill 5.5s linear forwards' }
+                        : { width: i < idx ? '100%' : '0%' }
+                    }
+                  />
+                </button>
+              );
+            })}
+          </div>
+        )}
       </div>
     </section>
   );

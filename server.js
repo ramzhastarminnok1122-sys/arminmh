@@ -181,7 +181,7 @@ function checkProfanity(text) {
 
 /* ---------- API سلامت و تشخیص شبکه/VPN ---------- */
 app.get('/api/health', function (req, res) {
-  res.json({ ok: true, app: 'emdad-battery', version: '14.0.0', ts: Date.now() });
+  res.json({ ok: true, app: 'emdad-battery', version: '15.0.0', ts: Date.now() });
 });
 
 const NON_IRAN_FIRST_OCTETS = new Set([
@@ -320,18 +320,18 @@ const V14_CLEAN_OFFERS = [
 function upgradeServerDbIfNeeded(db) {
   if (!db || typeof db !== 'object') return { db: db, upgraded: false };
   const ver = Number(db.__v) || 0;
-  if (ver >= 14) return { db: db, upgraded: false };
+  if (ver >= 15) return { db: db, upgraded: false };
 
   const out = Object.assign({}, db);
-  out.__v = 14;
+  out.__v = 15;
   if (!out.homeContent || typeof out.homeContent !== 'object') out.homeContent = {};
   const prevHero = (out.homeContent && out.homeContent.hero) ? out.homeContent.hero : {};
   out.homeContent.hero = Object.assign({}, prevHero, {
     heroMode: 'image',
-    bgDesktop: '/assets/images/hero-sign-desktop.webp?v=14',
-    bgMobile: '/assets/images/hero-sign-mobile.webp?v=14',
-    overlayColor: '#040c24',
-    overlayOpacity: 42,
+    bgDesktop: '/assets/images/hero-sign-desktop.webp?v=15',
+    bgMobile: '/assets/images/hero-sign-mobile.webp?v=15',
+    overlayColor: '#011542',
+    overlayOpacity: 24,
     overlayBlur: 0,
     cta1: prevHero.cta1 || 'درخواست امداد فوری',
     cta2: 'مشاهده لیست قیمت باتری‌ها'
@@ -361,7 +361,7 @@ app.post('/api/db', function (req, res) {
     return res.status(400).json({ ok: false, error: 'Invalid database payload' });
   }
   const incomingVer = Number(req.body.__v) || 0;
-  if (incomingVer < 14) {
+  if (incomingVer < 15) {
     // جلوگیری از بازنویسی دیتابیس جدید توسط تب‌های کش‌شده قدیمی مرورگر
     return res.json({ ok: true, skippedStaleVersion: incomingVer });
   }
