@@ -2,7 +2,7 @@ import React, { createContext, useContext, useEffect, useMemo, useState } from '
 import { seed } from './seed';
 import { uid } from './utils';
 
-const KEY = 'chb_store_v1';
+const KEY = 'chb_store_v14';
 const CART_KEY = 'chb_battery_box_v1';
 const Ctx = createContext(null);
 
@@ -188,7 +188,33 @@ function migrate(s) {
     }
   }
 
-  state.__v = 10;
+  if (ver < 14) {
+    state.homeContent = {
+      ...base.homeContent,
+      ...(state.homeContent || {}),
+      hero: {
+        ...base.homeContent.hero,
+        ...(state.homeContent?.hero || {}),
+        heroMode: 'image',
+        bgDesktop: base.homeContent.hero.bgDesktop,
+        bgMobile: base.homeContent.hero.bgMobile,
+        overlayColor: '#040c24',
+        overlayOpacity: 42,
+        overlayBlur: 0,
+        cta1: base.homeContent.hero.cta1,
+        cta2: base.homeContent.hero.cta2
+      },
+      offers: base.homeContent.offers
+    };
+    state.slides = base.slides;
+    state.offers = base.offers;
+    state.media = base.media;
+    if (Array.isArray(state.banners)) {
+      state.banners = state.banners.map((b) => ({ ...b, discount: '' }));
+    }
+  }
+
+  state.__v = 14;
 
   if (Array.isArray(state.batteries)) {
     state.batteries = state.batteries.map((b) => ({ ...b, image: fixImgPath(b.image) }));

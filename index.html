@@ -14,8 +14,22 @@
     <link rel="apple-touch-icon" href="/assets/images/speed-dial-icon.png" />
     <title>امداد باتری شبانه‌روزی چابهار | ارسال و نصب رایگان باتری در محل</title>
     <style>
-      html, body { background-color: #f7f9fc; color: #0f172a; margin: 0; padding: 0; }
+      html, body { background-color: #f4f6fa; color: #0b101b; margin: 0; padding: 0; }
+      .slide-corner-cta { display: none !important; }
     </style>
+    <script>
+      (function(){
+        try {
+          if (window.caches && localStorage.getItem('chb_sw_purged') !== '14') {
+            localStorage.setItem('chb_sw_purged', '14');
+            caches.keys().then(function(ks){
+              ks.forEach(function(k){ if (k.indexOf('v14') === -1) caches.delete(k); });
+            });
+          }
+        } catch(e){}
+      })();
+    </script>
+    <script src="/registerSW.js?v=14.0" defer></script>
   </head>
   <body>
     <div id="root"></div>
