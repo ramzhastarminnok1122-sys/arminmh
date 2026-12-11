@@ -3550,3 +3550,74 @@ html, body {
 main {
   flex-grow: 1;
 }
+
+/* Fix Header spacing so "امدادگر" and other buttons fit perfectly */
+@media (min-width: 1024px) {
+  .header-in {
+    justify-content: flex-start;
+    gap: 16px !important;
+  }
+  .header-cta {
+    margin-inline-start: auto;
+    gap: 12px !important;
+    overflow: visible;
+  }
+  .header-em-btn {
+    display: flex !important;
+  }
+}
+@media (max-width: 1200px) and (min-width: 1024px) {
+  .header-in { gap: 10px !important; }
+  .header-cta { gap: 8px !important; }
+  .main-nav a { padding: 6px 8px !important; font-size: 0.85rem !important; }
+  .header-cta .phone-chip { padding: 6px 10px !important; font-size: 0.85rem !important; }
+  .header-em-btn { padding: 6px 10px !important; font-size: 0.85rem !important; }
+}
+
+/* Background patterns */
+body {
+  background-color: var(--navy-dark);
+  background-image: 
+    radial-gradient(circle at 15% 50%, rgba(255, 184, 0, 0.03), transparent 25%),
+    radial-gradient(circle at 85% 30%, rgba(255, 255, 255, 0.02), transparent 25%);
+  background-attachment: fixed;
+}
+.page {
+  position: relative;
+  z-index: 1;
+}
+
+/* Cool Animations */
+.btn:active, .sd-item:active {
+  transform: scale(0.95);
+  transition: transform 0.1s ease;
+}
+
+/* Advanced Map Styling */
+.real-map-wrapper {
+  background: var(--navy-dark);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  box-shadow: 0 10px 30px rgba(0,0,0,0.3);
+}
+
+/* Responsive Fix for forms */
+.field input, .field textarea, .field select {
+  touch-action: manipulation;
+}
+
+/* Fix tech entry link hiding */
+@media (max-width: 900px) {
+  .tech-entry-link { display: none !important; }
+}
+
+/* Receipt / Form Card Enhancements */
+.track-receipt-card {
+  position: relative;
+  overflow: hidden;
+}
+.track-receipt-card::before {
+  content: '';
+  position: absolute;
+  top: 0; left: 0; right: 0; height: 4px;
+  background: linear-gradient(90deg, transparent, var(--yellow), transparent);
+}
