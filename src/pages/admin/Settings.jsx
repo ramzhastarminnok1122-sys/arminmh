@@ -29,7 +29,7 @@ export default function Settings() {
   return (
     <>
       <div className="admin-panel">
-        <div className="panel-head"><div><h2>هویت کسب‌وکار</h2><p>نام‌ها و معرفی برند در سراسر سایت</p></div></div>
+        <div className="panel-head"><div><h2>هویت کسب‌وکار</h2><p>نام‌ها و معرفی برند در سراسر سامانه</p></div></div>
         <div className="form-grid">
           <Field label="نام کامل برند"><input className="input" value={s.brandName} onChange={(e) => set('brandName', e.target.value)} /></Field>
           <Field label="نام کوتاه (لوگو)"><input className="input" value={s.brandShort} onChange={(e) => set('brandShort', e.target.value)} /></Field>
@@ -41,9 +41,9 @@ export default function Settings() {
       </div>
 
       <div className="admin-panel">
-        <div className="panel-head"><div><h2>لوگو و آیکون‌ها</h2><p>تصاویر اصلی سایت و دکمه‌های شناور (پیشنهاد: مربع بدون پس‌زمینه (PNG))</p></div></div>
+        <div className="panel-head"><div><h2>لوگو و آیکون‌ها</h2><p>تصاویر اصلی سامانه و دکمه‌های شناور (پیشنهاد: مربع بدون پس‌زمینه (PNG))</p></div></div>
         <div className="form-grid">
-          <Field label="لوگوی سایت (هدر و فوتر)" hint="پیشنهاد: حداقل 200x200 پیکسل">
+          <Field label="لوگوی سامانه (هدر و فوتر)" hint="پیشنهاد: حداقل 200x200 پیکسل">
             <div style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
               {s.brandLogo ? <img src={s.brandLogo} style={{ width: 44, height: 44, objectFit: 'contain' }} alt="" /> : <Icon name="image" size={32} />}
               <label className="btn btn-outline-brand btn-sm" style={{ cursor: 'pointer' }}>
@@ -122,10 +122,10 @@ export default function Settings() {
       <div className="admin-panel">
         <div className="panel-head"><div><h2>پنل صاحب‌کار و اعلان‌ها</h2><p>یک پنل ساده و جدا فقط برای دیدن سفارش‌ها، امدادها و فیش‌ها — به‌همراه زنگ خوردن گوشی</p></div></div>
         <div className="form-grid">
-          <Field label="رمز ورود پنل مدیر" hint="آدرس پنل: آدرس-سایت/owner">
+          <Field label="رمز ورود پنل مدیر" hint="آدرس پنل: /owner">
             <input className="input" value={s.ownerPw || '123654'} onChange={(e) => update((st) => ({ ...st, settings: { ...st.settings, ownerPw: e.target.value } }))} />
           </Field>
-          <Field label="شناسه اعلان رایگان (ntfy)" hint="با دکمه بسازید و در اپ ntfy روی گوشی صاحب‌کار عضو همین شوید">
+          <Field label="شناسه اعلان رایگان (ntfy)" hint="با دکمه بسازید و در نرم‌افزار ntfy روی گوشی صاحب‌کار عضو همین شوید">
             <div style={{ display: 'flex', gap: 8 }}>
               <input className="input" style={{ direction: 'ltr', textAlign: 'left' }} value={s.notify?.ntfyTopic || ''} onChange={(e) => update((st) => ({ ...st, settings: { ...st.settings, notify: { ...st.settings.notify, ntfyTopic: e.target.value.replace(/[^a-zA-Z0-9-]/g, '') } } }))} placeholder="chb-owner-xxxx" />
               <Btn variant="ghost" size="sm" icon="sparkle" onClick={() => {
@@ -206,11 +206,11 @@ export default function Settings() {
       </div>
 
       <div className="admin-panel">
-        <div className="panel-head"><div><h2>وضعیت کسب‌وکار</h2><p>روی همه صفحات سایت به‌صورت نوار اطلاع‌رسانی نمایش داده می‌شود</p></div></div>
+        <div className="panel-head"><div><h2>وضعیت کسب‌وکار</h2><p>روی همه صفحات سامانه به‌صورت نوار اطلاع‌رسانی نمایش داده می‌شود</p></div></div>
         <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', marginBottom: 16 }}>
           {STATUS.map((st) => (
             <button key={st.k} onClick={() => set('status', st.k)}
-              style={{ borderRadius: 13, border: `2px solid ${s.status === st.k ? 'var(--brand)' : 'var(--line-2)'}`, padding: '10px 16px', background: s.status === st.k ? 'var(--brand-soft)' : '#fff', fontWeight: 700, fontSize: '.88rem' }}>
+              style={{ borderRadius: 13, border: `2px solid ${s.status === st.k ? 'var(--brand)' : 'var(--line-2)'}`, padding: '10px 16px', background: s.status === st.k ? 'var(--brand-soft)' : 'var(--surface-2)', fontWeight: 700, fontSize: '.88rem' }}>
               <Badge tone={st.tone} dot>{st.label}</Badge>
             </button>
           ))}
@@ -231,7 +231,7 @@ export default function Settings() {
 
       <div className="admin-panel" style={{ borderColor: 'var(--brand)' }}>
         <div className="panel-head">
-          <div><h2 style={{ color: 'var(--brand)' }}>پشتیبان‌گیری و بازیابی اطلاعات</h2><p>دانلود کل اطلاعات سایت (تنظیمات، آفرها، تصاویر و...) به عنوان یک فایل امن، و یا بازگردانی آن‌ها</p></div>
+          <div><h2 style={{ color: 'var(--brand)' }}>پشتیبان‌گیری و بازیابی اطلاعات</h2><p>دانلود کل اطلاعات سامانه (تنظیمات، آفرها، تصاویر و...) به عنوان یک فایل امن، و یا بازگردانی آن‌ها</p></div>
         </div>
         <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap' }}>
           <Btn variant="primary" icon="download" onClick={() => {
@@ -269,12 +269,12 @@ export default function Settings() {
 
       <div className="admin-panel" style={{ borderColor: 'rgba(238,58,44,.4)' }}>
         <div className="panel-head">
-          <div><h2 style={{ color: 'var(--red)' }}>بازنشانی داده‌ها</h2><p>برگرداندن همه اطلاعات سایت به وضعیت اولیه</p></div>
+          <div><h2 style={{ color: 'var(--red)' }}>بازنشانی داده‌ها</h2><p>برگرداندن همه اطلاعات سامانه به وضعیت اولیه</p></div>
           <Btn variant="red" icon="trash" onClick={() => setResetOpen(true)}>بازنشانی کامل</Btn>
         </div>
       </div>
 
-      <Modal open={resetOpen} onClose={() => setResetOpen(false)} title="بازنشانی داده‌های سایت" width={440}
+      <Modal open={resetOpen} onClose={() => setResetOpen(false)} title="بازنشانی داده‌های سامانه" width={440}
         footer={<>
           <Btn variant="ghost" onClick={() => setResetOpen(false)}>انصراف</Btn>
           <Btn variant="red" icon="alert" onClick={() => { localStorage.clear(); location.reload(); }}>بله، همه‌چیز بازنشانی شود</Btn>

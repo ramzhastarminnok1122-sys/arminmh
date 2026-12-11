@@ -1,10 +1,10 @@
-import heroVan from '../assets/images/hero-van.webp';
 import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useStore, RANK } from '../lib/store';
 import { Btn, Icon, Reveal, SectionHead, Stars, Badge, LiveCountdown } from '../components/ui';
-import ScrollHero from '../components/ScrollHero';
 import { toFa, fmtToman, cn } from '../lib/utils';
+
+const HERO_SIGN_DEFAULT = '/assets/images/hero-main-sign.webp';
 
 /* نبض زنده امداد — آمار واقعی همین لحظه، خودکار به‌روز می‌شود */
 function LivePulse() {
@@ -114,56 +114,50 @@ export default function Home() {
   const galleryTop = (state.galleryItems || []).slice(0, 5);
   const AV = ['#1e6bff', '#17b26a', '#ffb800', '#8b5cf6', '#ee3a2c', '#0a94c8'];
 
-  const useInteractiveHero = (hc?.hero?.heroMode || 'image') !== 'image';
-
   return (
     <>
-      {/* ---------- Hero (نسخه ۲: تصویر ثابت تابلوی اصلاح‌شده ۱۰۰٪ فیت در کادر) ---------- */}
-      {useInteractiveHero ? (
-        <ScrollHero hero={hc.hero} phone={s.emergencyPhone} />
-      ) : (
-        <section className="hero hero-sign-fit">
-          <style dangerouslySetInnerHTML={{ __html: `
-            .hero.hero-sign-fit {
-              background: radial-gradient(circle at 50% 45%, #071948 0%, #030a1f 100%);
-            }
-            .hero.hero-sign-fit .hero-bg img {
-              width: 100%; height: 100%;
-              object-fit: contain;
-              object-position: center center;
-              filter: blur(${hc.hero.overlayBlur || 0}px);
-            }
-            .hero.hero-sign-fit .hero-overlay {
-              position: absolute; inset: 0; z-index: -1;
-              background: linear-gradient(90deg, rgba(4, 11, 30, 0.35) 0%, ${hc.hero.overlayColor || '#050d24'} 68%);
-              opacity: ${(hc.hero.overlayOpacity !== undefined ? hc.hero.overlayOpacity : 58) / 100};
-            }
-            @media (max-width: 768px) {
-              .hero-bg img.desktop { display: ${hc.hero.bgMobile ? 'none' : 'block'}; }
-              .hero-bg img.mobile { display: ${hc.hero.bgMobile ? 'block' : 'none'}; }
-            }
-            @media (min-width: 769px) {
-              .hero-bg img.mobile { display: none; }
-            }
-          `}} />
-          <div className="hero-bg">
-            <img src={hc.hero.bgDesktop || heroVan} alt="امداد باتری شبانه‌روزی چابهار" className="desktop" />
-            {hc.hero.bgMobile && <img src={hc.hero.bgMobile} alt="امداد باتری شبانه‌روزی چابهار" className="mobile" />}
-          </div>
-          <div className="hero-overlay" />
-          <div className="container hero-in hero-in-clean">
-            <div className="hero-text-glass">
-              <span className="hero-badge"><i className="dot" /> {hc.hero.badge}</span>
-              <h1>{hc.hero.title}</h1>
-              <p className="hero-sub">{hc.hero.subtitle}</p>
-              <div className="hero-cta">
-                <Btn to="/emergency" variant="red" size="lg" icon="bolt">{hc.hero.cta1}</Btn>
-                <Btn to="/batteries" variant="outline-light" size="lg" iconEnd="chevron">{hc.hero.cta2}</Btn>
-              </div>
+      {/* ---------- Hero (تابلوی سه‌بعدی رسمی امداد باتری چابهار — فیت کامل و بدون لگ) ---------- */}
+      <section className="hero hero-sign-fit">
+        <style dangerouslySetInnerHTML={{ __html: `
+          .hero.hero-sign-fit {
+            background: radial-gradient(circle at 50% 45%, #0a1938 0%, #050b18 100%);
+          }
+          .hero.hero-sign-fit .hero-bg img {
+            width: 100%; height: 100%;
+            object-fit: contain;
+            object-position: center center;
+            filter: blur(${hc.hero.overlayBlur || 0}px);
+          }
+          .hero.hero-sign-fit .hero-overlay {
+            position: absolute; inset: 0; z-index: -1;
+            background: linear-gradient(90deg, rgba(4, 11, 28, 0.42) 0%, ${hc.hero.overlayColor || '#050b18'} 72%);
+            opacity: ${(hc.hero.overlayOpacity !== undefined ? hc.hero.overlayOpacity : 58) / 100};
+          }
+          @media (max-width: 768px) {
+            .hero-bg img.desktop { display: ${hc.hero.bgMobile ? 'none' : 'block'}; }
+            .hero-bg img.mobile { display: ${hc.hero.bgMobile ? 'block' : 'none'}; }
+          }
+          @media (min-width: 769px) {
+            .hero-bg img.mobile { display: none; }
+          }
+        `}} />
+        <div className="hero-bg">
+          <img src={hc.hero.bgDesktop || HERO_SIGN_DEFAULT} alt="امداد باتری شبانه‌روزی چابهار" className="desktop" />
+          {hc.hero.bgMobile && <img src={hc.hero.bgMobile} alt="امداد باتری شبانه‌روزی چابهار" className="mobile" />}
+        </div>
+        <div className="hero-overlay" />
+        <div className="container hero-in hero-in-clean">
+          <div className="hero-text-glass">
+            <span className="hero-badge"><i className="dot" /> {hc.hero.badge}</span>
+            <h1>{hc.hero.title}</h1>
+            <p className="hero-sub">{hc.hero.subtitle}</p>
+            <div className="hero-cta">
+              <Btn to="/emergency" variant="red" size="lg" icon="bolt">{hc.hero.cta1}</Btn>
+              <Btn to="/batteries" variant="outline-light" size="lg" iconEnd="chevron">{hc.hero.cta2}</Btn>
             </div>
           </div>
-        </section>
-      )}
+        </div>
+      </section>
 
       {/* ---------- نبض زنده امداد ---------- */}
       <LivePulse />

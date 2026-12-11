@@ -1,22 +1,22 @@
 {
   "name": "امداد باتری شبانه‌روزی ایرانیان — چابهار",
   "short_name": "امداد باتری",
-  "description": "امداد باتری شبانه‌روزی چابهار و مرز ریمدان — ارسال، نصب و تست دینام رایگان در محل",
+  "description": "سامانه امداد باتری شبانه‌روزی چابهار و مرز ریمدان — ارسال، نصب و تست دینام رایگان در محل",
   "lang": "fa",
   "dir": "rtl",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#060913",
-  "theme_color": "#0a1226",
+  "background_color": "#060b18",
+  "theme_color": "#060b18",
   "icons": [
     {
-      "src": "/assets/speed-dial-icon.png",
+      "src": "/assets/images/speed-dial-icon.png",
       "sizes": "192x192",
       "type": "image/png",
       "purpose": "any maskable"
     },
     {
-      "src": "/assets/speed-dial-icon.png",
+      "src": "/assets/images/speed-dial-icon.png",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "any maskable"

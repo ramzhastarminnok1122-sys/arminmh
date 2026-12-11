@@ -1,10 +1,11 @@
-import imgBatteryDefault from '../../assets/images/battery-product.webp';
 import React, { useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useStore } from '../../lib/store';
 import { Btn, Icon, Modal, Confirm, Field, Switch, Badge, Stars, Empty, LiveCountdown } from '../../components/ui';
 import { ICON_CHOICES } from '../../lib/seed';
 import { cn, toFa, dt, uid, fmtToman } from '../../lib/utils';
+
+const imgBatteryDefault = '/assets/images/battery-product.webp';
 
 /* ---------- تعریف ماژول‌ها ---------- */
 const MODULES = {
@@ -496,7 +497,7 @@ function ImageField({ value, onChange }) {
         </div>
       )}
 
-      {!f && <input className="input" value={typeof value === 'string' ? value : ''} onChange={(e) => onChange(e.target.value)} placeholder="/assets/… یا آدرس اینترنتی تصویر" />}
+      {!f && <input className="input" value={typeof value === 'string' ? value : ''} onChange={(e) => onChange(e.target.value)} placeholder="/assets/images/… یا آدرس اینترنتی تصویر" />}
     </div>
   );
 }

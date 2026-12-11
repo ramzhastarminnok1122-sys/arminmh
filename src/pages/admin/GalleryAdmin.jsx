@@ -43,7 +43,7 @@ export default function GalleryAdmin() {
 
       <div className="admin-panel">
         <div className="panel-head">
-          <div><h2>عکس‌های گالری</h2><p>{toFa(items.length)} عکس — در صفحه گالری سایت نمایش داده می‌شوند</p></div>
+          <div><h2>عکس‌های گالری</h2><p>{toFa(items.length)} عکس — در صفحه گالری سامانه نمایش داده می‌شوند</p></div>
           <Btn variant="primary" icon="plus" onClick={() => setItemEditing({ catId: cats[0]?.id || '', image: '', title: '', at: Date.now() })}>افزودن عکس</Btn>
         </div>
         {items.length === 0 ? <Empty icon="image" title="عکسی ثبت نشده" /> : (

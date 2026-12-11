@@ -3,7 +3,8 @@ import { useNavigate, Link, Navigate } from 'react-router-dom';
 import { useStore } from '../../lib/store';
 import { Btn, Icon, Field } from '../../components/ui';
 import { cn, toFa, hashPw } from '../../lib/utils';
-import heroVan from '../../assets/images/hero-van.webp';
+
+const heroVan = '/assets/images/hero-van.webp';
 
 const TECH_KEY = 'chb_tech';
 
@@ -49,7 +50,7 @@ export default function TechLogin() {
       </div>
       <div className="login-panel">
         <form className="login-card" onSubmit={submit}>
-          <Link to="/" className="logo" style={{ color: 'var(--navy)' }}>
+          <Link to="/" className="logo">
             <span className="logo-mark"><Icon name="bolt" size={20} /></span>
             <span className="logo-text"><b>{state.settings.brandShort}</b><small>ورود امدادگر</small></span>
           </Link>
@@ -70,7 +71,7 @@ export default function TechLogin() {
             ورود به پنل امدادگر
           </Btn>
           <p style={{ marginTop: 18, fontSize: '.82rem', color: 'var(--muted-2)', textAlign: 'center', display: 'flex', gap: 14, justifyContent: 'center', flexWrap: 'wrap' }}>
-            <Link to="/" style={{ color: 'var(--brand)', fontWeight: 700 }}>← بازگشت به سایت</Link>
+            <Link to="/" style={{ color: 'var(--brand)', fontWeight: 700 }}>← بازگشت به سامانه</Link>
             <Link to="/owner" style={{ color: 'var(--brand)', fontWeight: 700 }}>پنل مدیر ←</Link>
             <Link to="/admin/login" style={{ color: 'var(--muted)', fontWeight: 700 }}>ورود ادمین ←</Link>
           </p>

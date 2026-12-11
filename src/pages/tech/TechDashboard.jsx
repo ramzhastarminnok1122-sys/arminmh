@@ -162,7 +162,7 @@ export default function TechDashboard() {
             <i style={{ width: 9, height: 9, borderRadius: 99, background: me.online ? '#4ae39a' : '#aab', display: 'inline-block' }} />
             {me.online ? 'آنلاینم' : 'آفلاینم'}
           </button>
-          <Link to="/" className="btn btn-outline-light btn-sm">سایت</Link>
+          <Link to="/" className="btn btn-outline-light btn-sm">سامانه</Link>
           <Btn variant="outline-light" size="sm" icon="logout" onClick={logout}>خروج</Btn>
         </div>
       </header>
@@ -262,7 +262,7 @@ export default function TechDashboard() {
       ))}
 
       {list.length === 0 && (
-        <div className="empty" style={{ background: '#fff', borderRadius: 18 }}>
+        <div className="empty" style={{ background: 'var(--surface)', border: '1px solid var(--line)', borderRadius: 18 }}>
           <span className="empty-ic"><Icon name="truck" size={26} /></span>
           <h3>ماموریتی در این تب وجود ندارد</h3>
           <p>درخواست‌های جدید مشتریان بلافاصله در این لیست نمایان می‌شوند.</p>

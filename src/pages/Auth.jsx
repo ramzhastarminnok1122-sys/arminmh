@@ -244,7 +244,7 @@ export default function Auth() {
                 )}
 
                 {existingUser && (
-                  <div className="note-box" style={{ background: 'rgba(23, 178, 106, 0.08)', borderColor: 'rgba(23, 178, 106, 0.3)', color: '#0e7a48' }}>
+                  <div className="note-box" style={{ background: 'rgba(16, 185, 129, 0.14)', borderColor: 'rgba(52, 211, 153, 0.35)', color: '#6ee7b7' }}>
                     <Icon name="check" size={16} />
                     <span>حساب <b>{existingUser.name}</b> شناسایی شد. تایید امنیتی زیر را بزنید تا کد ارسال شود.</span>
                   </div>

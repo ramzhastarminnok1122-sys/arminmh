@@ -33,7 +33,7 @@ const ALL_SHORTCUTS = [
   { label: '🗺️ مناطق پوشش', to: '/areas' },
   { label: '🛠️ همه خدمات', to: '/services' },
   { label: '📞 پشتیبانی و تماس', to: '/contact' },
-  { label: '🧭 راهنمای گام‌به‌گام', event: 'open-tour' }
+  { label: '❓ سوالات متداول', to: '/faq' }
 ];
 
 function cleanQueryText(raw) {
@@ -82,15 +82,28 @@ export default function Chatbot() {
   const endRef = useRef(null);
 
   useEffect(() => {
-    if (open && !sessionStorage.getItem('chb_vpn_warn')) {
-      setTimeout(() => {
-        setMsgs(prev => [
-          ...prev,
-          { role: 'assistant', content: '⚠️ کاربر گرامی، برای تجربه بهتر، روان‌تر، بارگذاری کامل تصاویر و عملکرد صحیح نقشه هوشمند، لطفا VPN (فیلترشکن) خود را خاموش کنید.', actions: [] }
-        ]);
-        sessionStorage.setItem('chb_vpn_warn', '1');
-      }, 1000);
-    }
+    document.body.classList.toggle('chatbot-is-open', open);
+    return () => document.body.classList.remove('chatbot-is-open');
+  }, [open]);
+
+  useEffect(() => {
+    if (!open || sessionStorage.getItem('chb_vpn_warn')) return;
+    fetch('/api/client-info', { cache: 'no-store' })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        if (d && d.vpnLikely === true && !sessionStorage.getItem('chb_vpn_warn')) {
+          sessionStorage.setItem('chb_vpn_warn', '1');
+          setMsgs((prev) => [
+            ...prev,
+            {
+              role: 'assistant',
+              content: '⚠️ کاربر گرامی، به نظر می‌رسد VPN شما روشن است. برای دریافت سریع پیامک تایید، درگاه پرداخت و موقعیت‌یابی دقیق، خاموش کردن VPN پیشنهاد می‌شود.',
+              actions: []
+            }
+          ]);
+        }
+      })
+      .catch(() => {});
   }, [open]);
 
 
@@ -119,7 +132,7 @@ export default function Chatbot() {
       `ساعات کاری: شبانه‌روزی ۲۴ ساعته حتی تعطیلات\n` +
       `پوشش امداد و ارسال رایگان: سراسر چابهار، منطقه آزاد، تیس، کنارک، دشتیاری و مرز ریمدان (ارسال باتری سنگین تا شعاع ۱۵۰ کیلومتری)\n` +
       `بیعانه ثبت درخواست اعزام امدادگر: ${(s.deposit?.amount || 80000).toLocaleString('en-US')} تومان از طریق درگاه امن زیبال\n` +
-      `امکانات سامانه: فروشگاه باتری (خرید تکی یا افزودن چندتایی به صندوق باتری)، درخواست امداد ۳ مرحله‌ای با نقشه واقعی و GPS خودکار، درگاه پرداخت زیبال، حساب کاربری و گاراژ من (ذخیره خودروها و کارت باشگاه مشتریان)، پیگیری زنده کد درخواست، بخش نظرات مشتریان و راهنمای تصویری گام‌به‌گام.\n` +
+      `امکانات سامانه: فروشگاه باتری (خرید تکی یا افزودن چندتایی به صندوق باتری)، درخواست امداد ۳ مرحله‌ای با نقشه واقعی و GPS خودکار، درگاه پرداخت زیبال، حساب کاربری و گاراژ من (ذخیره خودروها و کارت باشگاه مشتریان)، پیگیری زنده کد درخواست و بخش نظرات مشتریان.\n` +
       `لیست دقیق باتری‌های موجود:\n${batLines}`
     );
   }, [activeBatteries, s]);
@@ -202,15 +215,19 @@ export default function Chatbot() {
       };
     }
 
-    // ۳. راهنمای تصویری گام‌به‌گام
-    if (q.includes('راهنمای') || q.includes('تور') || q.includes('آموزش')) {
-      setTimeout(() => {
-        setOpen(false);
-        window.dispatchEvent(new CustomEvent('open-tour'));
-      }, 220);
+    // ۳. راهنمایی کار با بخش‌های سامانه
+    if (q.includes('راهنمای') || q.includes('چطور کار') || q.includes('آموزش')) {
       return {
-        content: 'با کمال میل! الان راهنمای تصویری گام‌به‌گام را برایتان باز می‌کنم تا همه بخش‌ها را با تمرکز روی صفحه ببینید. 🧭',
-        actions: []
+        content:
+          'کار با سامانه بسیار ساده است:\n' +
+          '• برای خرید یک یا چند باتری با ارسال و نصب رایگان به «فروشگاه باتری» یا «صندوق باتری» بروید.\n' +
+          '• برای اعزام فوری تکنسین در محل از دکمه قرمز «درخواست امداد» استفاده کنید.\n' +
+          '• برای مشاهده گاراژ من و امتیاز باشگاه مشتریان وارد «حساب من» شوید.',
+        actions: [
+          { label: '🔋 فروشگاه باتری', to: '/batteries' },
+          { label: '⚡ درخواست امداد فوری', to: '/emergency' },
+          { label: '🧰 صندوق باتری', event: 'open-cart' }
+        ]
       };
     }
 
@@ -414,11 +431,6 @@ export default function Chatbot() {
     if (act.event === 'open-cart') {
       setOpen(false);
       setCartOpen(true);
-      return;
-    }
-    if (act.event === 'open-tour') {
-      setOpen(false);
-      window.dispatchEvent(new CustomEvent('open-tour'));
       return;
     }
     if (act.to) {

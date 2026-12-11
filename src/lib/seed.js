@@ -2,18 +2,18 @@
 const H = 3600 * 1000, D = 24 * H;
 const now = Date.now();
 
-const IMG_HERO_MAIN_SIGN = '/assets/images/hero-van.webp';
-const IMG_SLIDE_AZAR_CARPILE = '/assets/images/banner-sale.webp';
-const IMG_SLIDE_GERAN = '/assets/images/banner-install.webp';
-const IMG_OFFER_BANNER_WIDE = '/assets/images/banner-sale.webp';
-const IMG_OFFER_INSTALL = '/assets/images/offer-1.webp';
-const IMG_OFFER_BOXES = '/assets/images/box-60.webp';
-const IMG_OFFER_HEAVY = '/assets/images/box-200.webp';
+const IMG_HERO_MAIN_SIGN = '/assets/images/hero-main-sign.webp';
+const IMG_SLIDE_AZAR_CARPILE = '/assets/images/slide-azar-carpile.webp';
+const IMG_SLIDE_GERAN = '/assets/images/slide-geran-nakharid.webp';
+const IMG_OFFER_BANNER_WIDE = '/assets/images/offer-banner-wide.webp';
+const IMG_OFFER_INSTALL = '/assets/images/offer-free-install.webp';
+const IMG_OFFER_BOXES = '/assets/images/offer-boxes-lineup.webp';
+const IMG_OFFER_HEAVY = '/assets/images/offer-heavy-rimdan.webp';
 const IMG_GAL_STOREFRONT = '/assets/images/gallery-storefront.webp';
-const IMG_GAL_STACKS = '/assets/images/gallery-inventory.webp';
-const IMG_GAL_COUNTER = '/assets/images/gallery-service.webp';
-const IMG_GAL_HEAVY_BOXES = '/assets/images/box-100.webp';
-const IMG_SPEED_DIAL = '/assets/speed-dial-icon.webp';
+const IMG_GAL_STACKS = '/assets/images/gallery-warehouse-stacks.webp';
+const IMG_GAL_COUNTER = '/assets/images/gallery-counter-shelves.webp';
+const IMG_GAL_HEAVY_BOXES = '/assets/images/gallery-heavy-boxes.webp';
+const IMG_SPEED_DIAL = '/assets/images/speed-dial-icon.png';
 
 export const ICON_CHOICES = [
   'bolt', 'battery', 'wrench', 'gauge', 'truck', 'anchor', 'search', 'pin',
@@ -22,7 +22,7 @@ export const ICON_CHOICES = [
 
 export function seed() {
   return {
-    __v: 7,
+    __v: 8,
     // ---------- تنظیمات کسب‌وکار ----------
     settings: {
       brandName: 'امداد باطری شبانه‌روزی چابهار',
@@ -178,33 +178,33 @@ export function seed() {
     // ---------- فروشگاه باتری: ۲۳ مدل با عکس واقعی و تمیز باکس باتری هر آمپر ----------
     batteries: [
       // === برند آذر (AZAR) — ۵۰ تا ۱۵۰ آمپر ===
-      { id: 'bt-azar-50', brand: 'آذر باتری', model: 'AZAR ۵۰ آمپر', capacity: 50, cca: 450, type: '', warranty: 14, price: 5350000, oldPrice: null, stock: 'in', suitable: 'پراید، تیبا، کوییک، ساینا، ام‌وی‌ام ۱۱۰، ماتیز', image: '/assets/bat-azar-50.webp', order: 1, active: true },
-      { id: 'bt-azar-55', brand: 'آذر باتری', model: 'AZAR ۵۵ آمپر', capacity: 55, cca: 480, type: '', warranty: 14, price: 5850000, oldPrice: null, stock: 'in', suitable: 'پراید، تیبا، کوییک، پژو ۲۰۶، ۲۰۷، رانا', image: '/assets/bat-azar-55.webp', order: 2, active: true },
-      { id: 'bt-azar-60', brand: 'آذر باتری', model: 'AZAR ۶۰ آمپر', capacity: 60, cca: 540, type: '', warranty: 14, price: 6450000, oldPrice: null, stock: 'in', suitable: 'پژو ۲۰۶، ۲۰۷، رانا، ال۹۰، برلیانس، جک J4، ام‌وی‌ام', image: '/assets/bat-azar-60.webp', order: 3, active: true },
-      { id: 'bt-azar-66', brand: 'آذر باتری', model: 'AZAR ۶۶ آمپر', capacity: 66, cca: 590, type: '', warranty: 14, price: 7050000, oldPrice: null, stock: 'in', suitable: 'پژو ۴۰۵، پارس، سمند، سورن، دنا، شاهین، تارا', image: '/assets/bat-azar-66.webp', order: 4, active: true },
-      { id: 'bt-azar-70', brand: 'آذر باتری', model: 'AZAR ۷۰ آمپر', capacity: 70, cca: 630, type: '', warranty: 14, price: 7500000, oldPrice: null, stock: 'in', suitable: 'سمند EF7، دنا پلاس، نیسان وانت، هیوندای، کیا، جک S5', image: '/assets/bat-azar-70.webp', order: 5, active: true },
-      { id: 'bt-azar-74', brand: 'آذر باتری', model: 'AZAR ۷۴ آمپر', capacity: 74, cca: 680, type: '', warranty: 14, price: 7900000, oldPrice: null, stock: 'in', suitable: 'پژو پارس، سمند، زانتیا، شاسی‌بلندها، تویوتا، مزدا', image: '/assets/bat-azar-74.webp', order: 6, active: true },
-      { id: 'bt-azar-90', brand: 'آذر باتری', model: 'AZAR ۹۰ آمپر نیمه‌سنگین', capacity: 90, cca: 780, type: '', warranty: 12, price: 9700000, oldPrice: null, stock: 'in', suitable: 'پاترول، لندکروزر، هایلوکس، ون، کامیونت سبک', image: '/assets/bat-azar-90.webp', order: 7, active: true },
-      { id: 'bt-azar-100', brand: 'آذر باتری', model: 'AZAR ۱۰۰ آمپر سنگین', capacity: 100, cca: 850, type: '', warranty: 12, price: 10750000, oldPrice: null, stock: 'in', suitable: 'خاور، ایسوزو، کامیونت، مینی‌بوس، دیزل ژنراتور', image: '/assets/bat-azar-100.webp', order: 8, active: true },
-      { id: 'bt-azar-150', brand: 'آذر باتری', model: 'AZAR ۱۵۰ آمپر سنگین', capacity: 150, cca: 1050, type: '', warranty: 12, price: 16500000, oldPrice: null, stock: 'in', suitable: 'کامیون بنز، ولوو، اسکانیا، تریلی، لنج و ماشین‌آلات سنگین', image: '/assets/bat-azar-150.webp', order: 9, active: true },
+      { id: 'bt-azar-50', brand: 'آذر باتری', model: 'AZAR ۵۰ آمپر', capacity: 50, cca: 450, type: '', warranty: 14, price: 5350000, oldPrice: null, stock: 'in', suitable: 'پراید، تیبا، کوییک، ساینا، ام‌وی‌ام ۱۱۰، ماتیز', image: '/assets/images/bat-azar-50.webp', order: 1, active: true },
+      { id: 'bt-azar-55', brand: 'آذر باتری', model: 'AZAR ۵۵ آمپر', capacity: 55, cca: 480, type: '', warranty: 14, price: 5850000, oldPrice: null, stock: 'in', suitable: 'پراید، تیبا، کوییک، پژو ۲۰۶، ۲۰۷، رانا', image: '/assets/images/bat-azar-55.webp', order: 2, active: true },
+      { id: 'bt-azar-60', brand: 'آذر باتری', model: 'AZAR ۶۰ آمپر', capacity: 60, cca: 540, type: '', warranty: 14, price: 6450000, oldPrice: null, stock: 'in', suitable: 'پژو ۲۰۶، ۲۰۷، رانا، ال۹۰، برلیانس، جک J4، ام‌وی‌ام', image: '/assets/images/bat-azar-60.webp', order: 3, active: true },
+      { id: 'bt-azar-66', brand: 'آذر باتری', model: 'AZAR ۶۶ آمپر', capacity: 66, cca: 590, type: '', warranty: 14, price: 7050000, oldPrice: null, stock: 'in', suitable: 'پژو ۴۰۵، پارس، سمند، سورن، دنا، شاهین، تارا', image: '/assets/images/bat-azar-66.webp', order: 4, active: true },
+      { id: 'bt-azar-70', brand: 'آذر باتری', model: 'AZAR ۷۰ آمپر', capacity: 70, cca: 630, type: '', warranty: 14, price: 7500000, oldPrice: null, stock: 'in', suitable: 'سمند EF7، دنا پلاس، نیسان وانت، هیوندای، کیا، جک S5', image: '/assets/images/bat-azar-70.webp', order: 5, active: true },
+      { id: 'bt-azar-74', brand: 'آذر باتری', model: 'AZAR ۷۴ آمپر', capacity: 74, cca: 680, type: '', warranty: 14, price: 7900000, oldPrice: null, stock: 'in', suitable: 'پژو پارس، سمند، زانتیا، شاسی‌بلندها، تویوتا، مزدا', image: '/assets/images/bat-azar-74.webp', order: 6, active: true },
+      { id: 'bt-azar-90', brand: 'آذر باتری', model: 'AZAR ۹۰ آمپر نیمه‌سنگین', capacity: 90, cca: 780, type: '', warranty: 12, price: 9700000, oldPrice: null, stock: 'in', suitable: 'پاترول، لندکروزر، هایلوکس، ون، کامیونت سبک', image: '/assets/images/bat-azar-90.webp', order: 7, active: true },
+      { id: 'bt-azar-100', brand: 'آذر باتری', model: 'AZAR ۱۰۰ آمپر سنگین', capacity: 100, cca: 850, type: '', warranty: 12, price: 10750000, oldPrice: null, stock: 'in', suitable: 'خاور، ایسوزو، کامیونت، مینی‌بوس، دیزل ژنراتور', image: '/assets/images/bat-azar-100.webp', order: 8, active: true },
+      { id: 'bt-azar-150', brand: 'آذر باتری', model: 'AZAR ۱۵۰ آمپر سنگین', capacity: 150, cca: 1050, type: '', warranty: 12, price: 16500000, oldPrice: null, stock: 'in', suitable: 'کامیون بنز، ولوو، اسکانیا، تریلی، لنج و ماشین‌آلات سنگین', image: '/assets/images/bat-azar-150.webp', order: 9, active: true },
 
       // === برند کارپیل / اشجع (CARPILE) — ۵۰ تا ۲۲۵ آمپر ===
-      { id: 'bt-carpile-50', brand: 'کارپیل (اشجع)', model: 'CARPILE ۵۰ آمپر', capacity: 50, cca: 460, type: '', warranty: 15, price: 5850000, oldPrice: null, stock: 'in', suitable: 'پراید، تیبا، کوییک، ساینا، ام‌وی‌ام ۱۱۰', image: '/assets/bat-carpile-50.webp', order: 10, active: true },
-      { id: 'bt-carpile-55', brand: 'کارپیل (اشجع)', model: 'CARPILE ۵۵ آمپر', capacity: 55, cca: 500, type: '', warranty: 15, price: 6450000, oldPrice: null, stock: 'in', suitable: 'پراید، تیبا، کوییک، پژو ۲۰۶، ۲۰۷، رانا', image: '/assets/bat-carpile-55.webp', order: 11, active: true },
-      { id: 'bt-carpile-60', brand: 'کارپیل (اشجع)', model: 'CARPILE ۶۰ آمپر', capacity: 60, cca: 560, type: '', warranty: 15, price: 6950000, oldPrice: null, stock: 'in', suitable: 'پژو ۲۰۶، ۲۰۷، رانا، ال۹۰، برلیانس، ام‌وی‌ام، جک J4', image: '/assets/bat-carpile-60.webp', order: 12, active: true },
-      { id: 'bt-carpile-66', brand: 'کارپیل (اشجع)', model: 'CARPILE ۶۶ آمپر', capacity: 66, cca: 610, type: '', warranty: 15, price: 7700000, oldPrice: null, stock: 'in', suitable: 'پژو ۴۰۵، پارس، سمند، سورن، دنا، شاهین، تارا', image: '/assets/bat-carpile-66.webp', order: 13, active: true },
-      { id: 'bt-carpile-70', brand: 'کارپیل (اشجع)', model: 'CARPILE ۷۰ آمپر', capacity: 70, cca: 650, type: '', warranty: 15, price: 8150000, oldPrice: null, stock: 'in', suitable: 'سمند EF7، دنا پلاس، نیسان وانت، هیوندای، کیا، تویوتا', image: '/assets/bat-carpile-70.webp', order: 14, active: true },
-      { id: 'bt-carpile-74', brand: 'کارپیل (اشجع)', model: 'CARPILE ۷۴ آمپر', capacity: 74, cca: 700, type: '', warranty: 15, price: 8700000, oldPrice: null, stock: 'in', suitable: 'پژو پارس، سمند، شاسی‌بلندها، سانتافه، اسپورتیج، پرادو', image: '/assets/bat-carpile-74.webp', order: 15, active: true },
-      { id: 'bt-carpile-90', brand: 'کارپیل (اشجع)', model: 'CARPILE ۹۰ آمپر نیمه‌سنگین', capacity: 90, cca: 800, type: '', warranty: 12, price: 10500000, oldPrice: null, stock: 'in', suitable: 'لندکروزر، پاترول، هایلوکس، ون، کامیونت سبک', image: '/assets/bat-carpile-90.webp', order: 16, active: true },
-      { id: 'bt-carpile-100', brand: 'کارپیل (اشجع)', model: 'CARPILE ۱۰۰ آمپر سنگین', capacity: 100, cca: 880, type: '', warranty: 12, price: 11750000, oldPrice: null, stock: 'in', suitable: 'خاور، ایسوزو، کامیونت، مینی‌بوس، دیزل ژنراتور', image: '/assets/bat-carpile-100.webp', order: 17, active: true },
-      { id: 'bt-carpile-150', brand: 'کارپیل (اشجع)', model: 'CARPILE ۱۵۰ آمپر سنگین', capacity: 150, cca: 1100, type: '', warranty: 12, price: 18000000, oldPrice: null, stock: 'in', suitable: 'کامیون، کشنده، اتوبوس، بنز ۱۹۲۴، لنج و شناور', image: '/assets/bat-carpile-150.webp', order: 18, active: true },
-      { id: 'bt-carpile-200', brand: 'کارپیل (اشجع)', model: 'CARPILE ۲۰۰ آمپر فوق‌سنگین', capacity: 200, cca: 1350, type: '', warranty: 12, price: 23500000, oldPrice: null, stock: 'in', suitable: 'تریلی کشنده ولوو، اسکانیا، داف، لودر، بیل مکانیکی و لنج', image: '/assets/bat-carpile-200.webp', order: 19, active: true },
-      { id: 'bt-carpile-225', brand: 'کارپیل (اشجع)', model: 'CARPILE ۲۲۵ آمپر فوق‌سنگین', capacity: 225, cca: 1500, type: '', warranty: 12, price: 26300000, oldPrice: null, stock: 'in', suitable: 'تریلی‌های فوق‌سنگین، ماشین‌آلات راه‌سازی و معدن، شناور صیادی و ژنراتور صنعتی', image: '/assets/bat-carpile-225.webp', order: 20, active: true },
+      { id: 'bt-carpile-50', brand: 'کارپیل (اشجع)', model: 'CARPILE ۵۰ آمپر', capacity: 50, cca: 460, type: '', warranty: 15, price: 5850000, oldPrice: null, stock: 'in', suitable: 'پراید، تیبا، کوییک، ساینا، ام‌وی‌ام ۱۱۰', image: '/assets/images/bat-carpile-50.webp', order: 10, active: true },
+      { id: 'bt-carpile-55', brand: 'کارپیل (اشجع)', model: 'CARPILE ۵۵ آمپر', capacity: 55, cca: 500, type: '', warranty: 15, price: 6450000, oldPrice: null, stock: 'in', suitable: 'پراید، تیبا، کوییک، پژو ۲۰۶، ۲۰۷، رانا', image: '/assets/images/bat-carpile-55.webp', order: 11, active: true },
+      { id: 'bt-carpile-60', brand: 'کارپیل (اشجع)', model: 'CARPILE ۶۰ آمپر', capacity: 60, cca: 560, type: '', warranty: 15, price: 6950000, oldPrice: null, stock: 'in', suitable: 'پژو ۲۰۶، ۲۰۷، رانا، ال۹۰، برلیانس، ام‌وی‌ام، جک J4', image: '/assets/images/bat-carpile-60.webp', order: 12, active: true },
+      { id: 'bt-carpile-66', brand: 'کارپیل (اشجع)', model: 'CARPILE ۶۶ آمپر', capacity: 66, cca: 610, type: '', warranty: 15, price: 7700000, oldPrice: null, stock: 'in', suitable: 'پژو ۴۰۵، پارس، سمند، سورن، دنا، شاهین، تارا', image: '/assets/images/bat-carpile-66.webp', order: 13, active: true },
+      { id: 'bt-carpile-70', brand: 'کارپیل (اشجع)', model: 'CARPILE ۷۰ آمپر', capacity: 70, cca: 650, type: '', warranty: 15, price: 8150000, oldPrice: null, stock: 'in', suitable: 'سمند EF7، دنا پلاس، نیسان وانت، هیوندای، کیا، تویوتا', image: '/assets/images/bat-carpile-70.webp', order: 14, active: true },
+      { id: 'bt-carpile-74', brand: 'کارپیل (اشجع)', model: 'CARPILE ۷۴ آمپر', capacity: 74, cca: 700, type: '', warranty: 15, price: 8700000, oldPrice: null, stock: 'in', suitable: 'پژو پارس، سمند، شاسی‌بلندها، سانتافه، اسپورتیج، پرادو', image: '/assets/images/bat-carpile-74.webp', order: 15, active: true },
+      { id: 'bt-carpile-90', brand: 'کارپیل (اشجع)', model: 'CARPILE ۹۰ آمپر نیمه‌سنگین', capacity: 90, cca: 800, type: '', warranty: 12, price: 10500000, oldPrice: null, stock: 'in', suitable: 'لندکروزر، پاترول، هایلوکس، ون، کامیونت سبک', image: '/assets/images/bat-carpile-90.webp', order: 16, active: true },
+      { id: 'bt-carpile-100', brand: 'کارپیل (اشجع)', model: 'CARPILE ۱۰۰ آمپر سنگین', capacity: 100, cca: 880, type: '', warranty: 12, price: 11750000, oldPrice: null, stock: 'in', suitable: 'خاور، ایسوزو، کامیونت، مینی‌بوس، دیزل ژنراتور', image: '/assets/images/bat-carpile-100.webp', order: 17, active: true },
+      { id: 'bt-carpile-150', brand: 'کارپیل (اشجع)', model: 'CARPILE ۱۵۰ آمپر سنگین', capacity: 150, cca: 1100, type: '', warranty: 12, price: 18000000, oldPrice: null, stock: 'in', suitable: 'کامیون، کشنده، اتوبوس، بنز ۱۹۲۴، لنج و شناور', image: '/assets/images/bat-carpile-150.webp', order: 18, active: true },
+      { id: 'bt-carpile-200', brand: 'کارپیل (اشجع)', model: 'CARPILE ۲۰۰ آمپر فوق‌سنگین', capacity: 200, cca: 1350, type: '', warranty: 12, price: 23500000, oldPrice: null, stock: 'in', suitable: 'تریلی کشنده ولوو، اسکانیا، داف، لودر، بیل مکانیکی و لنج', image: '/assets/images/bat-carpile-200.webp', order: 19, active: true },
+      { id: 'bt-carpile-225', brand: 'کارپیل (اشجع)', model: 'CARPILE ۲۲۵ آمپر فوق‌سنگین', capacity: 225, cca: 1500, type: '', warranty: 12, price: 26300000, oldPrice: null, stock: 'in', suitable: 'تریلی‌های فوق‌سنگین، ماشین‌آلات راه‌سازی و معدن، شناور صیادی و ژنراتور صنعتی', image: '/assets/images/bat-carpile-225.webp', order: 20, active: true },
 
       // === برندهای کومهو (وایا باتری) و ای‌پلاس (دورنا باتری) ===
-      { id: 'bt-aplus-60', brand: 'ای‌پلاس (دورنا باتری)', model: 'A-PLUS ۶۰ آمپر', capacity: 60, cca: 550, type: '', warranty: 14, price: 6850000, oldPrice: null, stock: 'in', suitable: 'پژو ۲۰۶، ۲۰۷، رانا، ال۹۰، برلیانس، ام‌وی‌ام، جک', image: '/assets/bat-aplus-60.webp', order: 21, active: true },
-      { id: 'bt-aplus-74', brand: 'ای‌پلاس (دورنا باتری)', model: 'A-PLUS ۷۴ آمپر', capacity: 74, cca: 690, type: '', warranty: 14, price: 8550000, oldPrice: null, stock: 'in', suitable: 'پژو پارس، سمند، دنا، شاسی‌بلندها، هیوندای، کیا، تویوتا', image: '/assets/bat-aplus-74.webp', order: 22, active: true },
-      { id: 'bt-kumho-225', brand: 'کومهو (وایا باتری)', model: 'KUMHO Heavy Duty ۲۲۵ آمپر', capacity: 225, cca: 1480, type: '', warranty: 12, price: 26300000, oldPrice: null, stock: 'in', suitable: 'تریلی کشنده، کامیون سنگین، ماشین‌آلات راه‌سازی و معدن، لنج و ژنراتور صنعتی', image: '/assets/bat-kumho-225.webp', order: 23, active: true }
+      { id: 'bt-aplus-60', brand: 'ای‌پلاس (دورنا باتری)', model: 'A-PLUS ۶۰ آمپر', capacity: 60, cca: 550, type: '', warranty: 14, price: 6850000, oldPrice: null, stock: 'in', suitable: 'پژو ۲۰۶، ۲۰۷، رانا، ال۹۰، برلیانس، ام‌وی‌ام، جک', image: '/assets/images/bat-aplus-60.webp', order: 21, active: true },
+      { id: 'bt-aplus-74', brand: 'ای‌پلاس (دورنا باتری)', model: 'A-PLUS ۷۴ آمپر', capacity: 74, cca: 690, type: '', warranty: 14, price: 8550000, oldPrice: null, stock: 'in', suitable: 'پژو پارس، سمند، دنا، شاسی‌بلندها، هیوندای، کیا، تویوتا', image: '/assets/images/bat-aplus-74.webp', order: 22, active: true },
+      { id: 'bt-kumho-225', brand: 'کومهو (وایا باتری)', model: 'KUMHO Heavy Duty ۲۲۵ آمپر', capacity: 225, cca: 1480, type: '', warranty: 12, price: 26300000, oldPrice: null, stock: 'in', suitable: 'تریلی کشنده، کامیون سنگین، ماشین‌آلات راه‌سازی و معدن، لنج و ژنراتور صنعتی', image: '/assets/images/bat-kumho-225.webp', order: 23, active: true }
     ],
     priceHistory: [],
 

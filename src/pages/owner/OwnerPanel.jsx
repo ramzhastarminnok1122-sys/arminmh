@@ -258,7 +258,7 @@ export default function OwnerPanel() {
           <small>امداد باتری چابهار — {dOnly(Date.now())}</small>
         </div>
         <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
-          <Link to="/" className="btn btn-primary btn-sm" iconEnd="chevron">برگشت به سایت</Link>
+          <Link to="/" className="btn btn-primary btn-sm">برگشت به سامانه</Link>
           <button className={cn('chip', voice && 'on')} onClick={toggleVoice} title="اعلام صوتی اعلان‌ها">
             <Icon name="bell" size={15} /> {voice ? 'اعلام صوتی روشن است 🔊' : 'اعلام صوتی خاموش'}
           </button>
@@ -273,7 +273,7 @@ export default function OwnerPanel() {
 
       <div className="own-hint">
         <Icon name="bell" size={17} />
-        <span>تا این صفحه باز باشد، با هر سفارش جدید <b>زنگ و اعلام صوتی</b> دارید. با اپ رایگان <b>ntfy</b> حتی وقتی سایت باز نیست هم روی گوشی‌تان نوتیف می‌آید (آموزش در راهنمای اعلان). پیامک هم بعد از اتصال کاوه‌نگار، بدون باز بودن سایت می‌آید.</span>
+        <span>تا این صفحه باز باشد، با هر سفارش جدید <b>زنگ و اعلام صوتی</b> دارید. با نرم‌افزار رایگان <b>ntfy</b> حتی وقتی سامانه باز نیست هم روی گوشی‌تان نوتیف می‌آید (آموزش در راهنمای اعلان). پیامک هم بعد از اتصال کاوه‌نگار، بدون باز بودن سامانه می‌آید.</span>
       </div>
 
       {alerts.length > 0 && (

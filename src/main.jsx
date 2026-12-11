@@ -5,8 +5,7 @@ import 'vazirmatn/Vazirmatn-font-face.css';
 import './styles.css';
 import App from './App';
 import { StoreProvider } from './lib/store';
-import { ToastHost } from "./components/ui";
-import ScrollToTopBtn from "./components/ScrollToTopBtn";
+import { ToastHost } from './components/ui';
 
 ReactDOM.createRoot(document.getElementById('root')).render(
   <React.StrictMode>
@@ -14,7 +13,6 @@ ReactDOM.createRoot(document.getElementById('root')).render(
       <StoreProvider>
         <App />
         <ToastHost />
-        <ScrollToTopBtn />
       </StoreProvider>
     </HashRouter>
   </React.StrictMode>

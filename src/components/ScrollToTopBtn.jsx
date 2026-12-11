@@ -1,42 +1,34 @@
 import React, { useState, useEffect } from 'react';
 import { Icon } from './ui';
+import { cn } from '../lib/utils';
+import { useStore } from '../lib/store';
 
 export default function ScrollToTopBtn() {
+  const { cartOpen } = useStore();
   const [show, setShow] = useState(false);
 
   useEffect(() => {
-    const handleScroll = () => {
-      setShow(window.scrollY > 300);
+    const onScroll = () => {
+      const y = window.scrollY || document.documentElement.scrollTop || 0;
+      setShow(y > 380);
     };
-    window.addEventListener('scroll', handleScroll, { passive: true });
-    return () => window.removeEventListener('scroll', handleScroll);
+    window.addEventListener('scroll', onScroll, { passive: true });
+    onScroll();
+    return () => window.removeEventListener('scroll', onScroll);
   }, []);
 
-  if (!show) return null;
+  const goTop = () => {
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
 
   return (
     <button
-      onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
-      style={{
-        position: 'fixed',
-        bottom: 'calc(84px + env(safe-area-inset-bottom))',
-        right: '16px',
-        zIndex: 90,
-        width: '45px',
-        height: '45px',
-        borderRadius: '50%',
-        background: 'var(--brand)',
-        color: '#0a1226',
-        border: 'none',
-        boxShadow: '0 4px 12px rgba(0,0,0,0.3)',
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-        cursor: 'pointer'
-      }}
-      aria-label="بازگشت به بالا"
+      type="button"
+      onClick={goTop}
+      aria-label="بازگشت به بالای صفحه"
+      className={cn('scroll-top-fab', show && !cartOpen && 'visible')}
     >
-      <Icon name="arrow-up" size={24} />
+      <Icon name="arrow-up" size={20} />
     </button>
   );
 }

@@ -90,7 +90,7 @@ export default function Offers() {
 
                       {/* نمایش قیمت دوحالته: قیمت قبل خط‌خورده + قیمت جدید رنگ برند */}
                       {(o.oldPrice != null || o.newPrice != null) && (
-                        <div className="dual-price-box" style={{ padding: '10px 14px', background: '#f8fafc', borderRadius: 12 }}>
+                        <div className="dual-price-box" style={{ padding: '10px 14px', background: 'var(--surface-2)', border: '1px solid var(--line)', borderRadius: 12 }}>
                           {o.oldPrice != null && (
                             <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.82rem' }}>
                               <span style={{ color: 'var(--muted)' }}>قیمت اصلی:</span>

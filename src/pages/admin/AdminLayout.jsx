@@ -11,7 +11,7 @@ const MENU = [
     { to: '/admin/payments', label: 'پرداخت‌ها و سفارش‌ها', icon: 'banknote' },
     { to: '/admin/customers', label: 'مشتریان', icon: 'users' }
   ]},
-  { label: 'محتوای سایت', items: [
+  { label: 'محتوای سامانه', items: [
     { to: '/admin/home-content', label: 'محتوای صفحه اصلی', icon: 'edit' },
     { to: '/admin/services', label: 'خدمات', icon: 'wrench' },
     { to: '/admin/offers', label: 'آفرها و تایمرها', icon: 'tag' },
@@ -67,7 +67,7 @@ export default function AdminLayout() {
           </div>
         ))}
         <div style={{ marginTop: 'auto', padding: 14 }}>
-          <Btn to="/" variant="outline-light" size="sm" style={{ width: '100%', justifyContent: 'center' }} iconEnd="chevron">مشاهده سایت</Btn>
+          <Btn to="/" variant="outline-light" size="sm" style={{ width: '100%', justifyContent: 'center' }} iconEnd="chevron">مشاهده سامانه</Btn>
         </div>
       </aside>
 
@@ -81,7 +81,7 @@ export default function AdminLayout() {
             </div>
           </div>
           <div className="admin-actions">
-            <Btn to="/" variant="ghost" size="sm" iconEnd="chevron">مشاهده سایت</Btn>
+            <Btn to="/" variant="ghost" size="sm" iconEnd="chevron">مشاهده سامانه</Btn>
             <Btn variant="dark" size="sm" icon="logout" onClick={logout}>خروج</Btn>
           </div>
         </div>

@@ -7,6 +7,7 @@ import Chatbot from './Chatbot';
 import Preloader from './Preloader';
 import VpnBanner from './VpnBanner';
 import CartDrawer from './CartDrawer';
+import ScrollToTopBtn from './ScrollToTopBtn';
 
 const NAV = [
   { to: '/', label: 'خانه' },
@@ -40,15 +41,14 @@ const MOBILE_NAV = [
   { to: '/account', label: 'حساب من', icon: 'user' }
 ];
 
-/* دکمهٔ شناور دایره‌ای موبایل — پشتیبان هوشمند، صندوق باتری، راهنمای صوتی، تماس، فهرست */
+/* دکمهٔ شناور دایره‌ای موبایل — پشتیبان هوشمند، صندوق باتری، تماس، فهرست */
 function SpeedDial({ phone, onMenu }) {
   const { state, setCartOpen, cartCount } = useStore();
   const [open, setOpen] = useState(false);
-  const iconSrc = state.settings?.speedDialIcon || '/assets/speed-dial-icon.webp';
+  const iconSrc = state.settings?.speedDialIcon || '/assets/images/speed-dial-icon.png';
   const items = [
     { icon: 'sparkle', label: 'پشتیبان هوشمند آنلاین', action: () => window.dispatchEvent(new CustomEvent('open-chatbot')), cls: 'sd-amber' },
     { icon: 'box', label: `صندوق باتری${cartCount > 0 ? ` (${toFa(cartCount)})` : ''}`, action: () => setCartOpen(true), cls: 'sd-blue' },
-    { icon: 'search', label: 'راهنمای تصویری گام‌به‌گام', action: () => window.dispatchEvent(new CustomEvent('open-tour')), cls: 'sd-blue' },
     { icon: 'phone', label: 'تماس فوری با امداد', href: `tel:${(phone || '').replace(/\s/g, '')}`, cls: 'sd-green' },
     { icon: 'menu', label: 'فهرست کامل بخش‌ها', action: onMenu, cls: 'sd-navy' }
   ];
@@ -165,13 +165,6 @@ export default function SiteLayout() {
           >
             🧰 صندوق باتری {cartCount > 0 ? `(${toFa(cartCount)} عدد)` : ''}
           </button>
-          <button
-            type="button"
-            onClick={() => { setOpen(false); window.dispatchEvent(new CustomEvent('open-tour')); }}
-            className="drawer-action-btn tour"
-          >
-            🧭 راهنمای تصویری گام‌به‌گام
-          </button>
           <div style={{ marginTop: 'auto', display: 'flex', flexDirection: 'column', gap: 10, paddingTop: 18 }}>
             <a className="phone-chip" style={{ justifyContent: 'center', display: 'inline-flex' }} href={`tel:${s.emergencyPhone.replace(/\s/g, '')}`}>
               <Icon name="phone" size={16} />{toFa(s.emergencyPhone)}
@@ -213,9 +206,10 @@ export default function SiteLayout() {
       {/* منوی دایره‌ای شناور موبایل */}
       <SpeedDial phone={s.emergencyPhone} onMenu={() => setOpen(true)} />
 
-      {/* صندوق باتری، پشتیبان هوشمند و راهنمای صوتی */}
+      {/* صندوق باتری، پشتیبان هوشمند و دکمه بازگشت به بالا */}
       <CartDrawer />
       <Chatbot />
+      <ScrollToTopBtn />
     </div>
   );
 }
@@ -292,13 +286,7 @@ function Footer() {
               <Link to="/reviews">نظرات مشتریان</Link>
               <Link to="/account">حساب کاربری و گاراژ من</Link>
               <Link to="/terms">قوانین و مقررات حقوقی</Link>
-              <button
-                type="button"
-                onClick={() => window.dispatchEvent(new CustomEvent('open-tour'))}
-                className="footer-action-link highlight"
-              >
-                🧭 راهنمای تصویری گام‌به‌گام
-              </button>
+              <Link to="/faq">سوالات متداول</Link>
             </div>
           </div>
           <div>

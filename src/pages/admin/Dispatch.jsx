@@ -217,7 +217,7 @@ export default function Dispatch() {
             {req.report && (
               <div className="card" style={{ background: 'var(--surface-2)' }}>
                 <h3 style={{ fontSize: '.98rem', marginBottom: 10 }}><Icon name="wrench" size={16} /> گزارش عملیات امدادگر</h3>
-                <div className="summary-box" style={{ background: '#fff' }}>
+                <div className="summary-box">
                   <div className="sum-row"><span>باتری تعویضی</span><b>{req.report.battery}</b></div>
                   <div className="sum-row"><span>وضعیت باتری قبلی</span><b>{req.report.oldState}</b></div>
                   <div className="sum-row"><span>مبلغ نهایی</span><b>{toFa((req.report.price || 0).toLocaleString('en-US'))} تومان</b></div>

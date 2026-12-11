@@ -50,7 +50,9 @@ function appendSecurityLog(entry) {
     const row = Object.assign({}, entry, { at: new Date().toISOString(), ts: Date.now() });
     logs.unshift(row);
     if (logs.length > 500) logs = logs.slice(0, 500);
-    fs.writeFileSync(SEC_LOG_FILE, JSON.stringify(logs, null, 2));
+    const tmpSec = SEC_LOG_FILE + '.tmp';
+    fs.writeFileSync(tmpSec, JSON.stringify(logs, null, 2));
+    fs.renameSync(tmpSec, SEC_LOG_FILE);
   } catch (e) { /* ignore disk log errors */ }
 }
 
@@ -61,6 +63,34 @@ function readDbSync() {
     }
   } catch (e) {}
   return null;
+}
+
+/* صف نوشتن اتمیک (.tmp -> rename) برای جلوگیری کامل از تداخل یا خرابی JSON روی دیسک لیارا */
+let dbWriteChain = Promise.resolve();
+function writeDbAtomic(payloadStr) {
+  dbWriteChain = dbWriteChain.catch(function () {}).then(function () {
+    return new Promise(function (resolve, reject) {
+      const tempFile = DB_FILE + '.tmp';
+      fs.writeFile(tempFile, payloadStr, 'utf8', function (err) {
+        if (err) {
+          return fs.writeFile(DB_FILE, payloadStr, 'utf8', function (errFallback) {
+            if (errFallback) return reject(errFallback);
+            resolve();
+          });
+        }
+        fs.rename(tempFile, DB_FILE, function (errRename) {
+          if (errRename) {
+            return fs.writeFile(DB_FILE, payloadStr, 'utf8', function (errFallback2) {
+              if (errFallback2) return reject(errFallback2);
+              resolve();
+            });
+          }
+          resolve();
+        });
+      });
+    });
+  });
+  return dbWriteChain;
 }
 
 /* ---------- اعتبارسنجی سروری ضد شماره فیک و ربات پیامک ---------- */
@@ -208,25 +238,22 @@ app.get('/api/db', function (req, res) {
 });
 
 app.post('/api/db', function (req, res) {
-  const payload = JSON.stringify(req.body);
-  const tempFile = DB_FILE + '.tmp';
-  fs.writeFile(tempFile, payload, function (err) {
-    if (err) {
-      return fs.writeFile(DB_FILE, payload, function (errFallback) {
-        if (errFallback) return res.status(500).json({ ok: false, error: errFallback.message });
-        res.json({ ok: true });
-      });
-    }
-    fs.rename(tempFile, DB_FILE, function (err2) {
-      if (err2) {
-        return fs.writeFile(DB_FILE, payload, function (errFallback2) {
-          if (errFallback2) return res.status(500).json({ ok: false, error: errFallback2.message });
-          res.json({ ok: true });
-        });
-      }
+  if (!req.body || typeof req.body !== 'object') {
+    return res.status(400).json({ ok: false, error: 'Invalid database payload' });
+  }
+  let payload = '';
+  try {
+    payload = JSON.stringify(req.body);
+  } catch (e) {
+    return res.status(400).json({ ok: false, error: 'Serialization failed' });
+  }
+  writeDbAtomic(payload)
+    .then(function () {
       res.json({ ok: true });
+    })
+    .catch(function (err) {
+      res.status(500).json({ ok: false, error: err && err.message ? err.message : 'Write failed' });
     });
-  });
 });
 
 /* ---------- API بررسی هوشمند نظر مشتری + ثبت لاگ قانونی ---------- */
@@ -338,7 +365,7 @@ app.post('/api/ai-chat', async function (req, res) {
     const systemPrompt =
       'تو دستیار هوشمند، صمیمی، دقیق و همه‌چیزدان «امداد باتری شبانه‌روزی ایرانیان (چابهار)» هستی.\n' +
       'قوانین مهم پاسخگویی:\n' +
-      '۱) هرگز از کلمه «سایت»، «وب‌سایت»، «اپ» یا «اپلیکیشن» استفاده نکن؛ به جای آن بگو «سامانه امداد باتری چابهار» یا نام بخش‌ها (مثل «فروشگاه باتری»، «صندوق باتری»، «درخواست امداد»، «حساب من»).\n' +
+      '۱) همیشه تنها از واژه «سامانه امداد باتری چابهار» و «صندوق باتری» و نام بخش‌های سامانه (مثل «فروشگاه باتری»، «درخواست امداد»، «حساب من») استفاده کن.\n' +
       '۲) پاسخ‌ها روان، محترمانه، کوتاه و کاربردی به زبان فارسی باشد و قیمت‌ها را دقیق از اطلاعات زنده زیر بگو.\n' +
       '۳) ارسال، نصب و تست دیجیتال دینام در چابهار و مرز ریمدان کاملاً رایگان است و ارسال باتری سنگین تا شعاع ۱۵۰ کیلومتری انجام می‌شود.\n' +
       '۴) مشتری برای خرید از فروشگاه مجبور به ثبت مدل خودرو نیست و می‌تواند چند باتری را هم در «صندوق باتری» یکجا سفارش دهد.\n\n' +
@@ -546,21 +573,15 @@ app.post('/api/sms', function (req, res) {
 const DIST_DIR = path.join(__dirname, 'dist');
 const PUBLIC_DIR = path.join(__dirname, 'public');
 
-function sendSwKillScript(req, res) {
-  res.setHeader('Content-Type', 'application/javascript; charset=utf-8');
-  res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
-  res.send(
-    "self.addEventListener('install', function() { self.skipWaiting(); });" +
-    "self.addEventListener('activate', function(e) { e.waitUntil(self.registration.unregister().then(function() { return self.clients.matchAll(); }).then(function(cs) { cs.forEach(function(c) { c.navigate(c.url); }); })); });"
-  );
-}
-app.get('/sw.js', sendSwKillScript);
-app.get('/service-worker.js', sendSwKillScript);
-
 app.use(express.static(DIST_DIR, {
   maxAge: '7d',
   setHeaders: function (res, filePath) {
-    if (filePath.slice(-10) === 'index.html' || filePath.slice(-12) === '.webmanifest') {
+    if (
+      filePath.slice(-10) === 'index.html' ||
+      filePath.slice(-12) === '.webmanifest' ||
+      filePath.slice(-5) === 'sw.js' ||
+      path.basename(filePath).indexOf('workbox-') === 0
+    ) {
       res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
       res.setHeader('Pragma', 'no-cache');
       res.setHeader('Expires', '0');
@@ -572,9 +593,48 @@ if (fs.existsSync(PUBLIC_DIR)) {
   app.use(express.static(PUBLIC_DIR, { maxAge: '7d' }));
 }
 
-// جلوگیری از صفحه سفید در صورت کش بودن index.html قدیمی در مرورگر کاربر
+// پشتیبانی هوشمند از مسیرهای قدیمی تصاویر در دیتابیس و باندل‌های کش‌شده
+app.get('/assets/images/speed-dial-icon.webp', function (req, res) {
+  const pngFallback = path.join(DIST_DIR, 'assets', 'images', 'speed-dial-icon.png');
+  if (fs.existsSync(pngFallback)) return res.sendFile(pngFallback);
+  const pubFallback = path.join(PUBLIC_DIR, 'assets', 'images', 'speed-dial-icon.png');
+  if (fs.existsSync(pubFallback)) return res.sendFile(pubFallback);
+  return res.status(404).end();
+});
+
+const LEGACY_IMG_ALIASES = {
+  'speed-dial-icon.webp': 'speed-dial-icon.png',
+  'banner-sale.webp': 'slide-azar-carpile.webp',
+  'banner-install.webp': 'slide-geran-nakharid.webp',
+  'offer-1.webp': 'offer-free-install.webp',
+  'box-60.webp': 'offer-boxes-lineup.webp',
+  'box-200.webp': 'offer-heavy-rimdan.webp',
+  'box-100.webp': 'gallery-heavy-boxes.webp',
+  'gallery-inventory.webp': 'gallery-warehouse-stacks.webp',
+  'gallery-service.webp': 'gallery-counter-shelves.webp'
+};
+
+app.get('/assets/images/:file', function (req, res) {
+  const reqFile = path.basename(String((req.params && req.params.file) || ''));
+  const targetName = LEGACY_IMG_ALIASES[reqFile] || reqFile;
+  const distImg = path.join(DIST_DIR, 'assets', 'images', targetName);
+  if (fs.existsSync(distImg)) return res.sendFile(distImg);
+  const pubImg = path.join(PUBLIC_DIR, 'assets', 'images', targetName);
+  if (fs.existsSync(pubImg)) return res.sendFile(pubImg);
+  return res.status(404).end();
+});
+
 app.get('/assets/:file', function (req, res) {
-  const reqFile = String((req.params && req.params.file) || '');
+  const reqFile = path.basename(String((req.params && req.params.file) || ''));
+  const targetName = LEGACY_IMG_ALIASES[reqFile] || reqFile;
+  const distImg = path.join(DIST_DIR, 'assets', 'images', targetName);
+  if (fs.existsSync(distImg)) {
+    return res.sendFile(distImg);
+  }
+  const pubImg = path.join(PUBLIC_DIR, 'assets', 'images', targetName);
+  if (fs.existsSync(pubImg)) {
+    return res.sendFile(pubImg);
+  }
   const assetsDir = path.join(DIST_DIR, 'assets');
   try {
     if (fs.existsSync(assetsDir)) {
@@ -600,6 +660,10 @@ app.get('/assets/:file', function (req, res) {
       }
     }
   } catch (e) {}
+  return res.status(404).end();
+});
+
+app.get('/assets/*', function (req, res) {
   return res.status(404).end();
 });
 

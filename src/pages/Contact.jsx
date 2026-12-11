@@ -77,7 +77,7 @@ export default function Contact() {
               <div className="map-legend"><span><i className="lg" /> دفتر و انبار ما — {s.address}</span></div>
             </Reveal>
             <Reveal delay={140} className="card" style={{ display: 'flex', gap: 16 }}>
-              <img src="/assets/hero-shop.webp" alt="فروشگاه امداد باتری چابهار" style={{ width: 150, height: 110, objectFit: 'cover', borderRadius: 14, flex: 'none' }} />
+              <img src="/assets/images/hero-shop.webp" alt="فروشگاه امداد باتری چابهار" style={{ width: 150, height: 110, objectFit: 'cover', borderRadius: 14, flex: 'none' }} />
               <div>
                 <h3 style={{ fontSize: '1rem' }}>فروشگاه و انبار</h3>
                 <p style={{ fontSize: '.86rem', color: 'var(--muted)', margin: '6px 0' }}>{s.address}</p>
