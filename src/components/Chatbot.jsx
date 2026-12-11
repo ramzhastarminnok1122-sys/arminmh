@@ -33,7 +33,7 @@ const ALL_SHORTCUTS = [
   { label: '🗺️ مناطق پوشش', to: '/areas' },
   { label: '🛠️ همه خدمات', to: '/services' },
   { label: '📞 پشتیبانی و تماس', to: '/contact' },
-  { label: '❓ سوالات متداول', to: '/faq' }
+  { label: '🧭 راهنمای گام‌به‌گام', event: 'open-tour' }
 ];
 
 function cleanQueryText(raw) {
@@ -215,19 +215,15 @@ export default function Chatbot() {
       };
     }
 
-    // ۳. راهنمایی کار با بخش‌های سامانه
-    if (q.includes('راهنمای') || q.includes('چطور کار') || q.includes('آموزش')) {
+    // ۳. راهنمای تصویری گام‌به‌گام سامانه
+    if (q.includes('راهنمای') || q.includes('تور') || q.includes('آموزش')) {
+      setTimeout(() => {
+        setOpen(false);
+        window.dispatchEvent(new CustomEvent('open-tour'));
+      }, 200);
       return {
-        content:
-          'کار با سامانه بسیار ساده است:\n' +
-          '• برای خرید یک یا چند باتری با ارسال و نصب رایگان به «فروشگاه باتری» یا «صندوق باتری» بروید.\n' +
-          '• برای اعزام فوری تکنسین در محل از دکمه قرمز «درخواست امداد» استفاده کنید.\n' +
-          '• برای مشاهده گاراژ من و امتیاز باشگاه مشتریان وارد «حساب من» شوید.',
-        actions: [
-          { label: '🔋 فروشگاه باتری', to: '/batteries' },
-          { label: '⚡ درخواست امداد فوری', to: '/emergency' },
-          { label: '🧰 صندوق باتری', event: 'open-cart' }
-        ]
+        content: 'با کمال میل! الان راهنمای گام‌به‌گام ۱۲ مرحله‌ای سامانه را برایتان باز می‌کنم تا همه بخش‌ها را با تمرکز روی صفحه ببینید. 🧭',
+        actions: []
       };
     }
 
@@ -431,6 +427,11 @@ export default function Chatbot() {
     if (act.event === 'open-cart') {
       setOpen(false);
       setCartOpen(true);
+      return;
+    }
+    if (act.event === 'open-tour') {
+      setOpen(false);
+      window.dispatchEvent(new CustomEvent('open-tour'));
       return;
     }
     if (act.to) {

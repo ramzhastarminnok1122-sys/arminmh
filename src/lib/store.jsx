@@ -134,7 +134,34 @@ function migrate(s) {
     state.offers = base.offers;
   }
 
-  state.__v = 8;
+  if (ver < 9) {
+    if (!state.homeContent) state.homeContent = base.homeContent;
+    const curBg = state.homeContent.hero?.bgDesktop;
+    if (!curBg || curBg === '/assets/images/hero-main-sign.webp' || curBg === '/assets/hero-main-sign.webp') {
+      state.homeContent.hero = {
+        ...base.homeContent.hero,
+        ...(state.homeContent.hero || {}),
+        heroMode: 'image',
+        bgDesktop: base.homeContent.hero.bgDesktop,
+        bgMobile: base.homeContent.hero.bgMobile,
+        overlayColor: '#060e24',
+        overlayOpacity: 32,
+        overlayBlur: 0,
+        cta2: base.homeContent.hero.cta2
+      };
+    }
+    state.homeContent.offers = {
+      ...base.homeContent.offers,
+      ...(state.homeContent.offers || {}),
+      enabled: true
+    };
+    state.slides = base.slides;
+    if (Array.isArray(state.banners)) {
+      state.banners = state.banners.map((b) => ({ ...b, discount: '' }));
+    }
+  }
+
+  state.__v = 9;
 
   if (Array.isArray(state.batteries)) {
     state.batteries = state.batteries.map((b) => ({ ...b, image: fixImgPath(b.image) }));

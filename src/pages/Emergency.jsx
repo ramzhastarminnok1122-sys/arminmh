@@ -21,26 +21,36 @@ export default function Emergency() {
   const nav = useNavigate();
   const [sp] = useSearchParams();
 
-  const [step, setStep] = useState(0);
+  const isTourMode = sp.get('tour') === '1';
+  const tourStepParam = Number(sp.get('tstep') || 0);
+
+  const [step, setStep] = useState(() => (isTourMode ? Math.min(2, Math.max(0, tourStepParam)) : 0));
   const [touched, setTouched] = useState(false);
   const [ai, setAi] = useState(null);
   const [modelOverride, setModelOverride] = useState(false);
   const [customModel, setCustomModel] = useState(false);
   const [f, setF] = useState(() => ({
-    problem: sp.get('problem') || '',
-    brand: '',
-    model: '',
+    problem: sp.get('problem') || (isTourMode ? 'باتری خوابیده' : ''),
+    brand: isTourMode ? 'پژو' : '',
+    model: isTourMode ? 'پارس' : '',
     garageId: null,
     loc: { lat: null, lng: null, x: null, y: null, desc: '' },
     decl: ''
   }));
   const set = (part) => setF((p) => ({ ...p, ...part }));
 
-  const acct = useMemo(() => {
+  useEffect(() => {
+    if (isTourMode) {
+      setStep(Math.min(2, Math.max(0, tourStepParam)));
+    }
+  }, [isTourMode, tourStepParam]);
+
+  const rawAcct = useMemo(() => {
     try { return JSON.parse(localStorage.getItem(CUST_KEY)) || null; } catch { return null; }
   }, []);
 
-  if (!acct) return <Navigate to="/auth?next=/emergency" replace />;
+  if (!rawAcct && !isTourMode) return <Navigate to="/auth?next=/emergency" replace />;
+  const acct = rawAcct || { id: 'tour', name: 'مهمان راهنما', phone: '09150000000' };
 
   const myGarage = (state.garage || []).filter((g) => g.phone === acct.phone);
   const lastReq = (state.requests || []).filter((r) => r.phone === acct.phone).sort((a, b) => b.createdAt - a.createdAt)[0];
@@ -72,7 +82,7 @@ export default function Emergency() {
   const activeCount = myReqs.filter((r) => r.status !== 'done').length;
   const todayCount = myReqs.filter((r) => new Date(r.createdAt).toDateString() === new Date().toDateString()).length;
   const lim = s.limits || { maxActive: 3, maxDaily: 5 };
-  const limitBlocked = activeCount >= (lim.maxActive || 3) || todayCount >= (lim.maxDaily || 5);
+  const limitBlocked = !isTourMode && (activeCount >= (lim.maxActive || 3) || todayCount >= (lim.maxDaily || 5));
 
   const next = () => { if (!valid[step]) { setTouched(true); return; } setTouched(false); setStep((x) => Math.min(2, x + 1)); };
   const back = () => { setTouched(false); setStep((x) => Math.max(0, x - 1)); };

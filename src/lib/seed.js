@@ -2,6 +2,7 @@
 const H = 3600 * 1000, D = 24 * H;
 const now = Date.now();
 
+const IMG_HERO_ROYAL_BG = '/assets/images/hero-royal-bg.webp';
 const IMG_HERO_MAIN_SIGN = '/assets/images/hero-main-sign.webp';
 const IMG_SLIDE_AZAR_CARPILE = '/assets/images/slide-azar-carpile.webp';
 const IMG_SLIDE_GERAN = '/assets/images/slide-geran-nakharid.webp';
@@ -22,7 +23,7 @@ export const ICON_CHOICES = [
 
 export function seed() {
   return {
-    __v: 8,
+    __v: 9,
     // ---------- تنظیمات کسب‌وکار ----------
     settings: {
       brandName: 'امداد باطری شبانه‌روزی چابهار',
@@ -67,11 +68,11 @@ export function seed() {
         title: 'باتری خوابیده؟ ما راه می‌افتیم. ⚡',
         subtitle: 'امداد باتری شبانه‌روزی ایرانیان؛ اعزام فوری تکنسین، ارسال، نصب و تست دیجیتال دینام رایگان و عرضه مستقیم باتری‌های کارپیل (اشجع)، آذر، کومهو و ای‌پلاس با گارانتی معتبر.',
         cta1: 'درخواست امداد فوری',
-        cta2: 'مشاهده لیست قیمت باتری‌ها',
-        bgDesktop: IMG_HERO_MAIN_SIGN,
-        bgMobile: IMG_HERO_MAIN_SIGN,
-        overlayColor: '#050d24',
-        overlayOpacity: 58,
+        cta2: 'فروشگاه باتری با تخفیف',
+        bgDesktop: IMG_HERO_ROYAL_BG,
+        bgMobile: IMG_HERO_ROYAL_BG,
+        overlayColor: '#060e24',
+        overlayOpacity: 32,
         overlayBlur: 0
       },
       stats: {
@@ -93,7 +94,7 @@ export function seed() {
         ]
       },
       services: { enabled: true, title: 'خدمات تخصصی ما', desc: 'هر مشکلی که پای باتری و برق خودرو در میان باشد، ما راه‌حلش را داریم — سرپایی، در محل شما.' },
-      offers: { enabled: false, title: 'خدمات ویژه و مزایای خرید', desc: 'قبل از خرید باتری، قیمت روز و خدمات رایگان ما را بررسی کنید.' },
+      offers: { enabled: true, title: 'طرح‌های ویژه و مزایای خرید مستقیم', desc: 'ارسال، نصب و تست دیجیتال دینام رایگان برای انواع خودروهای سواری و سنگین در چابهار و مرز ریمدان.' },
       reviews: { enabled: true, title: 'مشتریان چه می‌گویند', desc: 'نظرهای واقعی رانندگانی که نیمه‌شب در جاده یا شهر همراهشان بودیم.' },
       cta: {
         enabled: true,
@@ -295,6 +296,17 @@ export function seed() {
         link: '/batteries',
         fullGraphic: true,
         order: 2,
+        active: true
+      },
+      {
+        id: 'sl3',
+        image: IMG_HERO_MAIN_SIGN,
+        title: 'امداد باتری شبانه‌روزی چابهار — خدمات ۲۴ ساعته',
+        subtitle: 'ارسال و نصب رایگان انواع باتری سبک و سنگین با گارانتی معتبر',
+        badge: 'شعبه مرکزی',
+        link: '/contact',
+        fullGraphic: true,
+        order: 3,
         active: true
       }
     ],

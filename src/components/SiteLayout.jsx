@@ -8,6 +8,7 @@ import Preloader from './Preloader';
 import VpnBanner from './VpnBanner';
 import CartDrawer from './CartDrawer';
 import ScrollToTopBtn from './ScrollToTopBtn';
+import TourGuide from './TourGuide';
 
 const NAV = [
   { to: '/', label: 'خانه' },
@@ -49,6 +50,7 @@ function SpeedDial({ phone, onMenu }) {
   const items = [
     { icon: 'sparkle', label: 'پشتیبان هوشمند آنلاین', action: () => window.dispatchEvent(new CustomEvent('open-chatbot')), cls: 'sd-amber' },
     { icon: 'box', label: `صندوق باتری${cartCount > 0 ? ` (${toFa(cartCount)})` : ''}`, action: () => setCartOpen(true), cls: 'sd-blue' },
+    { icon: 'globe', label: 'راهنمای گام‌به‌گام سامانه', action: () => window.dispatchEvent(new CustomEvent('open-tour')), cls: 'sd-blue' },
     { icon: 'phone', label: 'تماس فوری با امداد', href: `tel:${(phone || '').replace(/\s/g, '')}`, cls: 'sd-green' },
     { icon: 'menu', label: 'فهرست کامل بخش‌ها', action: onMenu, cls: 'sd-navy' }
   ];
@@ -165,6 +167,13 @@ export default function SiteLayout() {
           >
             🧰 صندوق باتری {cartCount > 0 ? `(${toFa(cartCount)} عدد)` : ''}
           </button>
+          <button
+            type="button"
+            onClick={() => { setOpen(false); window.dispatchEvent(new CustomEvent('open-tour')); }}
+            className="drawer-action-btn tour"
+          >
+            🧭 راهنمای گام‌به‌گام سامانه
+          </button>
           <div style={{ marginTop: 'auto', display: 'flex', flexDirection: 'column', gap: 10, paddingTop: 18 }}>
             <a className="phone-chip" style={{ justifyContent: 'center', display: 'inline-flex' }} href={`tel:${s.emergencyPhone.replace(/\s/g, '')}`}>
               <Icon name="phone" size={16} />{toFa(s.emergencyPhone)}
@@ -206,9 +215,10 @@ export default function SiteLayout() {
       {/* منوی دایره‌ای شناور موبایل */}
       <SpeedDial phone={s.emergencyPhone} onMenu={() => setOpen(true)} />
 
-      {/* صندوق باتری، پشتیبان هوشمند و دکمه بازگشت به بالا */}
+      {/* صندوق باتری، پشتیبان هوشمند، راهنمای ۱۲ مرحله‌ای و دکمه بازگشت به بالا */}
       <CartDrawer />
       <Chatbot />
+      <TourGuide />
       <ScrollToTopBtn />
     </div>
   );
@@ -287,6 +297,13 @@ function Footer() {
               <Link to="/account">حساب کاربری و گاراژ من</Link>
               <Link to="/terms">قوانین و مقررات حقوقی</Link>
               <Link to="/faq">سوالات متداول</Link>
+              <button
+                type="button"
+                onClick={() => window.dispatchEvent(new CustomEvent('open-tour'))}
+                className="footer-action-link highlight"
+              >
+                🧭 راهنمای گام‌به‌گام سامانه
+              </button>
             </div>
           </div>
           <div>

@@ -152,7 +152,7 @@ export default function ReviewsPage() {
           </div>
 
           {submittedSuccess && (
-            <div className="note-box" style={{ marginBottom: 16, background: 'rgba(16,185,129,.14)', borderColor: 'rgba(52,211,153,.35)', color: '#6ee7b7' }}>
+            <div className="note-box" style={{ marginBottom: 16, background: 'rgba(23,178,106,.09)', borderColor: 'rgba(23,178,106,.35)', color: '#0e7a48' }}>
               <Icon name="check" size={18} />
               <span>
                 سپاسگزاریم! دیدگاه شما با موفقیت ثبت شد و با وضعیت <b>«در انتظار تایید»</b> برای مدیریت ارسال گردید.

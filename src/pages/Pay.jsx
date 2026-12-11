@@ -521,7 +521,7 @@ try {
                   <Icon name="check" size={36} />
                 </div>
                 <span className="badge badge-green" style={{ marginBottom: 10 }}>تراکنش موفق • کد رهگیری: {lastRefCode}</span>
-                <h3 style={{ fontSize: '1.38rem', marginBottom: 8, color: 'var(--green)' }}>پرداخت موفقیت‌آمیز بود</h3>
+                <h3 style={{ fontSize: '1.38rem', marginBottom: 8, color: '#0e7a48' }}>پرداخت موفقیت‌آمیز بود</h3>
                 <p style={{ color: 'var(--muted)', fontSize: '0.92rem', marginBottom: 20 }}>
                   مبلغ <b>{fmtToman(amount)}</b> با موفقیت پرداخت شد و وضعیت سفارش شما به <b>تایید شده (Approved)</b> تغییر یافت.
                 </p>

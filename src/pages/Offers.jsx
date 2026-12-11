@@ -41,7 +41,6 @@ export default function Offers() {
               <Reveal key={b.id} delay={i * 60} style={{ marginBottom: 22 }}>
                 <div className="banner-hero">
                   <img src={b.imageDesktop} alt={b.title} />
-                  <span className="discount-chip">{b.discount}</span>
                   <div className="banner-ov">
                     <div>
                       <h3>{b.title}</h3>

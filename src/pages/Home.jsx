@@ -4,7 +4,16 @@ import { useStore, RANK } from '../lib/store';
 import { Btn, Icon, Reveal, SectionHead, Stars, Badge, LiveCountdown } from '../components/ui';
 import { toFa, fmtToman, cn } from '../lib/utils';
 
-const HERO_SIGN_DEFAULT = '/assets/images/hero-main-sign.webp';
+const HERO_ROYAL_DEFAULT = '/assets/images/hero-royal-bg.webp';
+const SVC_PHOTOS = [
+  '/assets/images/offer-free-install.webp',
+  '/assets/images/hero-van.webp',
+  '/assets/images/gallery-counter-shelves.webp',
+  '/assets/images/offer-heavy-rimdan.webp',
+  '/assets/images/offer-boxes-lineup.webp',
+  '/assets/images/gallery-warehouse-stacks.webp',
+  '/assets/images/battery-product.webp'
+];
 
 /* نبض زنده امداد — آمار واقعی همین لحظه، خودکار به‌روز می‌شود */
 function LivePulse() {
@@ -114,46 +123,38 @@ export default function Home() {
   const galleryTop = (state.galleryItems || []).slice(0, 5);
   const AV = ['#1e6bff', '#17b26a', '#ffb800', '#8b5cf6', '#ee3a2c', '#0a94c8'];
 
+  const heroImg = (!hc.hero.bgDesktop || hc.hero.bgDesktop.includes('hero-main-sign'))
+    ? HERO_ROYAL_DEFAULT
+    : hc.hero.bgDesktop;
+
   return (
     <>
-      {/* ---------- Hero (تابلوی سه‌بعدی رسمی امداد باتری چابهار — فیت کامل و بدون لگ) ---------- */}
-      <section className="hero hero-sign-fit">
-        <style dangerouslySetInnerHTML={{ __html: `
-          .hero.hero-sign-fit {
-            background: radial-gradient(circle at 50% 45%, #0a1938 0%, #050b18 100%);
-          }
-          .hero.hero-sign-fit .hero-bg img {
-            width: 100%; height: 100%;
-            object-fit: contain;
-            object-position: center center;
-            filter: blur(${hc.hero.overlayBlur || 0}px);
-          }
-          .hero.hero-sign-fit .hero-overlay {
-            position: absolute; inset: 0; z-index: -1;
-            background: linear-gradient(90deg, rgba(4, 11, 28, 0.42) 0%, ${hc.hero.overlayColor || '#050b18'} 72%);
-            opacity: ${(hc.hero.overlayOpacity !== undefined ? hc.hero.overlayOpacity : 58) / 100};
-          }
-          @media (max-width: 768px) {
-            .hero-bg img.desktop { display: ${hc.hero.bgMobile ? 'none' : 'block'}; }
-            .hero-bg img.mobile { display: ${hc.hero.bgMobile ? 'block' : 'none'}; }
-          }
-          @media (min-width: 769px) {
-            .hero-bg img.mobile { display: none; }
-          }
-        `}} />
+      {/* ---------- Hero (بدون باکس اضافه دور متن — پس‌زمینه مستقیم تصویری با ترکیب‌بندی کلاسیک و حرفه‌ای) ---------- */}
+      <section className="hero hero-royal">
         <div className="hero-bg">
-          <img src={hc.hero.bgDesktop || HERO_SIGN_DEFAULT} alt="امداد باتری شبانه‌روزی چابهار" className="desktop" />
-          {hc.hero.bgMobile && <img src={hc.hero.bgMobile} alt="امداد باتری شبانه‌روزی چابهار" className="mobile" />}
+          <img
+            src={heroImg}
+            alt="امداد باتری شبانه‌روزی چابهار"
+            className="desktop"
+            style={hc.hero.overlayBlur ? { filter: `blur(${hc.hero.overlayBlur}px)` } : undefined}
+          />
         </div>
-        <div className="hero-overlay" />
-        <div className="container hero-in hero-in-clean">
-          <div className="hero-text-glass">
+        <div className="hero-royal-veil" />
+        <div className="container hero-in hero-in-royal">
+          <div className="hero-floating-copy">
             <span className="hero-badge"><i className="dot" /> {hc.hero.badge}</span>
             <h1>{hc.hero.title}</h1>
             <p className="hero-sub">{hc.hero.subtitle}</p>
             <div className="hero-cta">
               <Btn to="/emergency" variant="red" size="lg" icon="bolt">{hc.hero.cta1}</Btn>
               <Btn to="/batteries" variant="outline-light" size="lg" iconEnd="chevron">{hc.hero.cta2}</Btn>
+              <button
+                type="button"
+                className="hero-tour-pill"
+                onClick={() => window.dispatchEvent(new CustomEvent('open-tour'))}
+              >
+                <Icon name="globe" size={17} /> راهنمای گام‌به‌گام
+              </button>
             </div>
           </div>
         </div>
@@ -205,15 +206,20 @@ export default function Home() {
             <div className="cards-grid">
               {services.map((sv, i) => (
                 <Reveal key={sv.id} delay={i * 40}>
-                  <div className="card" style={{ height: '100%' }}>
-                    <span className="svc-ic"><Icon name={sv.icon} size={25} /></span>
-                    <h3>{sv.title}</h3>
-                    <p>{sv.desc}</p>
-                    <div className="card-meta">
-                      <span className="svc-duration"><Icon name="clock" size={14} /> {sv.duration}</span>
-                      <Link className="card-link" to={`/emergency?problem=${encodeURIComponent(sv.title)}`}>
-                        درخواست <Icon name="chevron" size={15} style={{ transform: 'rotate(180deg)' }} />
-                      </Link>
+                  <div className="card card-sculpted" style={{ height: '100%' }}>
+                    <div className="svc-visual-head">
+                      <img src={sv.image || SVC_PHOTOS[i % SVC_PHOTOS.length]} alt={sv.title} loading="lazy" />
+                      <span className="svc-ic svc-ic-crest"><Icon name={sv.icon} size={23} /></span>
+                    </div>
+                    <div className="svc-card-body">
+                      <h3>{sv.title}</h3>
+                      <p>{sv.desc}</p>
+                      <div className="card-meta">
+                        <span className="svc-duration"><Icon name="clock" size={14} /> {sv.duration}</span>
+                        <Link className="card-link" to={`/emergency?problem=${encodeURIComponent(sv.title)}`}>
+                          درخواست <Icon name="chevron" size={15} style={{ transform: 'rotate(180deg)' }} />
+                        </Link>
+                      </div>
                     </div>
                   </div>
                 </Reveal>
@@ -236,7 +242,6 @@ export default function Home() {
             {banner && (
               <Reveal className="banner-hero" style={{ marginBottom: 26 }}>
                 <img src={banner.imageDesktop} alt={banner.title} loading="lazy" />
-                <span className="discount-chip">{banner.discount}</span>
                 <div className="banner-ov">
                   <div><h3>{banner.title}</h3><p>{banner.subtitle}</p></div>
                   <Btn to={banner.link} variant="yellow" iconEnd="chevron">مشاهده فروشگاه</Btn>

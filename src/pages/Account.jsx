@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Link, Navigate } from 'react-router-dom';
+import { Link, Navigate, useSearchParams } from 'react-router-dom';
 import { useStore } from '../lib/store';
 import { Btn, Icon, Field, Badge, StatusBadge, Empty } from '../components/ui';
 import { cn, toFa, fmtToman, dt, uid, loyaltyOf } from '../lib/utils';
@@ -8,6 +8,8 @@ const ACCT_KEY = 'chb_customer';
 
 export default function Account() {
   const { state, update, toast } = useStore();
+  const [sp] = useSearchParams();
+  const isTourMode = sp.get('tour') === '1';
 
   const [acct, setAcct] = useState(() => {
     try { return JSON.parse(localStorage.getItem(ACCT_KEY)) || null; } catch { return null; }
@@ -23,11 +25,11 @@ export default function Account() {
     toast('از حساب خارج شدید.');
   };
 
-  if (!acct) {
+  if (!acct && !isTourMode) {
     return <Navigate to="/auth" replace />;
   }
 
-  const activeAcct = acct;
+  const activeAcct = acct || { id: 'tour', name: 'کاربر نمونه (نمایش راهنما)', phone: '09150000000' };
   const myReqs = (state.requests || []).filter((r) => r.phone === activeAcct.phone);
   const myOrders = (state.orders || []).filter((o) => o.phone === activeAcct.phone);
   const myPays = (state.payments || []).filter((p) => p.phone === activeAcct.phone);
@@ -47,7 +49,7 @@ export default function Account() {
 
   return (
     <div className="page">
-      <div className="container" style={{ maxWidth: 920 }}>
+      <div className="container tour-account-preview" style={{ maxWidth: 920 }}>
         <div className="page-head" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', flexWrap: 'wrap', gap: 12 }}>
           <div style={{ display: 'flex', gap: 15, alignItems: 'center' }}>
             <span className="avatar" style={{ width: 64, height: 64, background: 'var(--brand)', fontSize: '1.5rem', boxShadow: '0 10px 26px -8px rgba(30,107,255,.6)' }}>{activeAcct.name[0]}</span>
