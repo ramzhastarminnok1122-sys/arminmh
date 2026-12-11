@@ -169,7 +169,7 @@ h3 { font-size: 1.16rem; margin-bottom: 6px; }
   border-bottom: 1px solid rgba(255, 255, 255, 0.1);
   box-shadow: 0 8px 32px -12px rgba(2, 8, 26, 0.45);
 }
-.header-in { display: flex; align-items: center; gap: 26px; height: 74px; }
+.header-in { display: flex; align-items: center; gap: 26px; height: 90px; }
 .logo { display: inline-flex; align-items: center; gap: 11px; color: #fff; flex: none; }
 .logo-mark { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 14px; background: linear-gradient(135deg, var(--yellow-2), var(--yellow)); color: var(--navy); box-shadow: 0 6px 18px -4px rgba(255, 184, 0, 0.5); flex: none; }
 .logo-text { display: flex; flex-direction: column; line-height: 1.45; }
@@ -263,7 +263,7 @@ h3 { font-size: 1.16rem; margin-bottom: 6px; }
 .hero-sub { font-size: 1.12rem; color: rgba(255, 255, 255, 0.78); max-width: 560px; margin-bottom: 30px; }
 .hero-cta { display: flex; gap: 13px; flex-wrap: wrap; align-items: center; }
 .hero-visual { display: grid; place-items: center; position: relative; }
-.battery-hero { position: relative; width: 200px; height: 200px; display: grid; place-items: center; border-radius: 44px; background: linear-gradient(150deg, rgba(255, 255, 255, 0.1), rgba(255, 255, 255, 0.02)); border: 1px solid rgba(255, 255, 255, 0.14); backdrop-filter: blur(8px); color: var(--yellow-2); }
+.battery-hero { position: relative; width: 200px; height: 200px; display: grid; place-items: center; border-radius: 44px; background: linear-gradient(150deg, rgba(255, 255, 255, 0.1), rgba(255, 255, 255, 0.02)); border: none; backdrop-filter: blur(8px); color: var(--yellow-2); }
 .battery-hero::before, .battery-hero::after { content: ''; position: absolute; inset: 0; border-radius: inherit; border: 2px solid rgba(255, 184, 0, 0.4); animation: ringPulse 2.6s ease-out infinite; }
 .battery-hero::after { animation-delay: 1.3s; }
 @keyframes ringPulse { from { transform: scale(1); opacity: 0.9; } to { transform: scale(1.55); opacity: 0; } }
@@ -419,7 +419,7 @@ textarea.input { resize: vertical; min-height: 96px; }
 .tl-body b { display: block; font-size: 0.97rem; }
 .tl-body span { font-size: 0.8rem; color: var(--muted-2); }
 .eta-card { background: linear-gradient(135deg, var(--navy), var(--navy-3)); border-radius: 20px; color: #fff; padding: 24px; display: flex; align-items: center; gap: 18px; box-shadow: var(--shadow-dark); }
-.eta-ring { width: 74px; height: 74px; border-radius: 99px; display: grid; place-items: center; background: rgba(255, 255, 255, 0.08); border: 2.5px dashed rgba(255, 184, 0, 0.55); color: var(--yellow-2); flex: none; }
+.eta-ring { width: 74px; height: 90px; border-radius: 99px; display: grid; place-items: center; background: rgba(255, 255, 255, 0.08); border: 2.5px dashed rgba(255, 184, 0, 0.55); color: var(--yellow-2); flex: none; }
 .eta-card b { font-size: 1.7rem; display: block; color: var(--yellow-2); }
 .eta-card span { color: rgba(255, 255, 255, 0.72); font-size: 0.9rem; }
 
@@ -648,13 +648,13 @@ table.tbl { width: 100%; border-collapse: collapse; font-size: 0.9rem; min-width
 .slide-ov h3 { font-size: 1.6rem; margin-bottom: 4px; }
 .slide-ov p { color: rgba(255,255,255,.82); max-width: 520px; margin-bottom: 14px; }
 .slide-badge { display: inline-block; background: linear-gradient(135deg, var(--yellow-2), var(--yellow)); color: #231a00; font-weight: 800; font-size: .8rem; padding: 3px 14px; border-radius: 99px; margin-bottom: 10px; }
-.car-btn { position: absolute; top: 50%; transform: translateY(-50%); width: 44px; height: 44px; border-radius: 99px; background: rgba(10,18,38,.55); color: #fff; display: grid; place-items: center; backdrop-filter: blur(6px); transition: .18s; z-index: 3; }
+.car-btn { position: absolute; top: 50%; transform: translateY(-50%); width: 44px; height: 44px; border-radius: 99px; background: rgba(10,18,38,.55); color: #fff; display: grid; place-items: center; backdrop-filter: none; transition: .18s; z-index: 3; }
 .car-btn:hover { background: var(--brand); }
 .car-prev { inset-inline-start: 14px; }
 .car-next { inset-inline-end: 14px; }
 /* نوار آلبوم */
 .album-strip { display: flex; gap: 10px; margin-top: 14px; }
-.album-cell { position: relative; flex: 1; height: 74px; border-radius: 14px; overflow: hidden; border: 2.5px solid transparent; opacity: .6; transition: .25s; padding: 0; }
+.album-cell { position: relative; flex: 1; height: 90px; border-radius: 14px; overflow: hidden; border: 2.5px solid transparent; opacity: .6; transition: .25s; padding: 0; }
 .album-cell img { width: 100%; height: 100%; object-fit: cover; }
 .album-cell.on { border-color: var(--brand); opacity: 1; box-shadow: 0 8px 20px -8px rgba(30,107,255,.5); }
 .album-fill { position: absolute; bottom: 0; inset-inline-start: 0; height: 4px; width: 0; background: var(--yellow); z-index: 2; }
@@ -1070,7 +1070,7 @@ table.tbl { width: 100%; border-collapse: collapse; font-size: 0.9rem; min-width
   min-width: 48px;
   background: linear-gradient(145deg, #0e1936, #182b5c);
   color: #ffffff;
-  border: 1px solid rgba(255, 255, 255, 0.14);
+  border: none;
   border-radius: 12px;
   padding: 7px 6px;
   display: flex;
@@ -1133,7 +1133,7 @@ table.tbl { width: 100%; border-collapse: collapse; font-size: 0.9rem; min-width
   justify-content: space-between;
   gap: 24px;
   flex-wrap: wrap;
-  border: 1px solid rgba(255, 255, 255, 0.14);
+  border: none;
   box-shadow: 0 20px 50px -16px rgba(10, 18, 38, 0.55);
 }
 .sob-info {
@@ -1152,7 +1152,7 @@ table.tbl { width: 100%; border-collapse: collapse; font-size: 0.9rem; min-width
   flex: 0 1 280px;
   background: rgba(255, 255, 255, 0.07);
   backdrop-filter: blur(10px);
-  border: 1px solid rgba(255, 255, 255, 0.14);
+  border: none;
   border-radius: 16px;
   padding: 14px 16px;
   text-align: center;
@@ -1858,7 +1858,7 @@ html, body, #root, .site-root {
   align-items: center;
   justify-content: space-between;
   gap: 10px;
-  height: 70px;
+  height: 85px;
   width: 100%;
   min-width: 0;
 }
@@ -2085,7 +2085,7 @@ html, body, #root, .site-root {
 }
 .preloader-bolt-ring {
   width: 74px;
-  height: 74px;
+  height: 90px;
   border-radius: 24px;
   background: linear-gradient(145deg, #ffb800, #f59e0b);
   color: #0a1226;
@@ -2534,7 +2534,7 @@ html, body, #root, .site-root {
   position: fixed;
   inset: 0;
   background: rgba(8, 13, 30, 0.58);
-  backdrop-filter: blur(6px);
+  backdrop-filter: none;
 }
 .cart-drawer-panel {
   position: relative;
@@ -2899,8 +2899,8 @@ html, body, #root, .site-root {
 .tour-blur-pane {
   position: fixed;
   background: rgba(8, 14, 30, 0.62);
-  backdrop-filter: blur(6px);
-  -webkit-backdrop-filter: blur(6px);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
   pointer-events: auto;
   z-index: 100000;
   transition: all 0.25s ease;
@@ -3107,13 +3107,13 @@ html, body, #root, .site-root {
 }
 .hero-text-glass {
   max-width: 590px;
-  background: rgba(5, 13, 36, 0.56);
-  backdrop-filter: blur(6px);
-  -webkit-backdrop-filter: blur(6px);
-  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: transparent;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  border: none;
   border-radius: 22px;
   padding: 22px 26px;
-  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.38);
+  box-shadow: none;
 }
 .hero-text-glass h1 {
   font-size: clamp(1.45rem, 3vw, 2.2rem);
@@ -3139,7 +3139,7 @@ html, body, #root, .site-root {
   }
   .hero-text-glass {
     padding: 16px 16px;
-    background: rgba(5, 13, 36, 0.84);
+    background: transparent;
   }
 }
 
@@ -3174,7 +3174,7 @@ html, body, #root, .site-root {
   padding: 5px 13px;
   font-size: 0.76rem;
   font-weight: 800;
-  backdrop-filter: blur(6px);
+  backdrop-filter: none;
   box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35);
 }
 @media (max-width: 720px) {
@@ -3337,7 +3337,7 @@ html, body, #root, .site-root {
 }
 .preloader-logo-wrap {
   width: 70px;
-  height: 70px;
+  height: 85px;
   animation: pulseLogo 1.5s ease-in-out infinite;
 }
 .preloader-bolt-svg {
@@ -3626,5 +3626,19 @@ body {
 a, button, input, select, textarea, .btn, .icon-btn, .sd-btn {
   touch-action: manipulation !important;
   -webkit-tap-highlight-color: transparent;
+}
+
+
+.hero-text-glass h1, .hero-text-glass .hero-sub, .hero-text-glass .hero-badge {
+  text-shadow: 0 2px 4px rgba(0,0,0,0.8), 0 4px 12px rgba(0,0,0,0.6);
+}
+
+
+.site-header { padding-top: 8px; padding-bottom: 8px; }
+@media (max-width: 760px) {
+  .site-header { padding-top: 4px; padding-bottom: 4px; }
+  .hero-text-glass {
+    padding-top: 100px !important;
+  }
 }
 

@@ -1,4 +1,4 @@
-import heroVan from '../assets/images/hero-van.webp';
+import heroVan from '../assets/images/hero-main-sign.webp';
 import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useStore, RANK } from '../lib/store';
@@ -129,7 +129,8 @@ export default function Home() {
             }
             .hero.hero-sign-fit .hero-bg img {
               width: 100%; height: 100%;
-              object-fit: contain;
+              object-fit: cover;
+              object-position: center;
               object-position: center center;
               filter: blur(${hc.hero.overlayBlur || 0}px);
             }
