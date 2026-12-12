@@ -199,18 +199,36 @@ export function Logo({ dark = false, small = false, brand }) {
         </span>
       )}
       <span className="logo-text">
-        <b>{s.brandShort || 'امداد باتری چابهار'}</b>
+        <b>{s.brandShort || 'امداد باتری ایرانیان'}</b>
         {!small && <small>{s.tagline || 'شبانه‌روزی، در محل شما'}</small>}
       </span>
     </span>
   );
 }
 
+/* ---------------- Smart Link Helpers (Internal / vs External http/https) ---------------- */
+export function isExternalUrl(raw) {
+  if (!raw || typeof raw !== 'string') return false;
+  const t = raw.trim();
+  return /^(https?:\/\/|\/\/|www\.|mailto:|tel:)/i.test(t);
+}
+
+export function normalizeExternalUrl(raw) {
+  const t = String(raw || '').trim();
+  if (/^www\./i.test(t)) return `https://${t}`;
+  return t;
+}
+
 /* ---------------- Buttons ---------------- */
 export function Btn({ to, href, variant = 'primary', size = '', icon, iconEnd, children, className, ...p }) {
   const cls = cn('btn', `btn-${variant}`, size && `btn-${size}`, className);
   const inner = (<>{icon && <Icon name={icon} size={size === 'sm' ? 15 : 18} />}{children}{iconEnd && <Icon name={iconEnd} size={size === 'sm' ? 15 : 18} />}</>);
-  if (to) return <Link to={to} className={cls} {...p}>{inner}</Link>;
+  if (to) {
+    if (isExternalUrl(to)) {
+      return <a href={normalizeExternalUrl(to)} target="_blank" rel="noopener noreferrer" className={cls} {...p}>{inner}</a>;
+    }
+    return <Link to={to} className={cls} {...p}>{inner}</Link>;
+  }
   if (href) return <a href={href} className={cls} {...p}>{inner}</a>;
   return <button type="button" className={cls} {...p}>{inner}</button>;
 }

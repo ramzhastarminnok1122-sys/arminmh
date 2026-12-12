@@ -78,7 +78,7 @@ export default function HomeContent() {
         
         <h3 style={{ marginBottom: 16 }}>حالت نمایش بالای صفحه اول (Hero)</h3>
         <div className="form-grid" style={{ marginBottom: 24 }}>
-          <Field label="نوع نمایش بخش آغازین" className="span2" hint="تصویر اصلی تابلوی سه‌بعدی رسمی امداد باتری چابهار با تنظیم تاریکی و Blur نمایش داده می‌شود.">
+          <Field label="نوع نمایش بخش آغازین" className="span2" hint="تصویر اصلی تابلوی سه‌بعدی رسمی امداد باتری ایرانیان با تنظیم تاریکی و Blur نمایش داده می‌شود.">
             <select
               className="input"
               value="image"

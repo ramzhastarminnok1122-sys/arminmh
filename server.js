@@ -181,7 +181,7 @@ function checkProfanity(text) {
 
 /* ---------- API سلامت، پروکسی نقشه بدون وی‌پی‌ان و تشخیص شبکه ---------- */
 app.get('/api/health', function (req, res) {
-  res.json({ ok: true, app: 'emdad-battery', version: '16.0.0', ts: Date.now() });
+  res.json({ ok: true, app: 'emdad-battery', version: '18.0.0', ts: Date.now() });
 });
 
 const TILE_CACHE_DIR = path.join(DATA_DIR, 'tile-cache');
@@ -193,7 +193,7 @@ function fetchBufferHttps(targetUrl, timeoutMs) {
   return new Promise(function (resolve, reject) {
     const reqUp = https.get(targetUrl, {
       headers: {
-        'User-Agent': 'EmdadBatteryChabahar/16.0 (https://emdadbatteryiranian.ir)',
+        'User-Agent': 'EmdadBatteryChabahar/17.0 (https://emdadbatteryiranian.ir)',
         'Accept': 'image/png,image/*;q=0.9,*/*;q=0.8'
       },
       timeout: timeoutMs || 6500
@@ -409,24 +409,55 @@ const V14_CLEAN_OFFERS = [
 function upgradeServerDbIfNeeded(db) {
   if (!db || typeof db !== 'object') return { db: db, upgraded: false };
   const ver = Number(db.__v) || 0;
-  if (ver >= 16) return { db: db, upgraded: false };
+  if (ver >= 18) return { db: db, upgraded: false };
 
   const out = Object.assign({}, db);
-  out.__v = 16;
-  if (!out.homeContent || typeof out.homeContent !== 'object') out.homeContent = {};
-  const prevHero = (out.homeContent && out.homeContent.hero) ? out.homeContent.hero : {};
-  out.homeContent.hero = Object.assign({}, prevHero, {
-    heroMode: 'image',
-    bgDesktop: '/assets/images/hero-sign-desktop.webp?v=16',
-    bgMobile: '/assets/images/hero-sign-mobile.webp?v=16',
-    overlayColor: '#011542',
-    overlayOpacity: 24,
-    overlayBlur: 0,
-    cta1: prevHero.cta1 || 'درخواست امداد فوری',
-    cta2: 'مشاهده لیست قیمت باتری‌ها'
-  });
-  out.slides = V14_CLEAN_SLIDES;
-  out.offers = V14_CLEAN_OFFERS;
+  if (ver < 16) {
+    if (!out.homeContent || typeof out.homeContent !== 'object') out.homeContent = {};
+    const prevHero = (out.homeContent && out.homeContent.hero) ? out.homeContent.hero : {};
+    out.homeContent.hero = Object.assign({}, prevHero, {
+      heroMode: 'image',
+      bgDesktop: '/assets/images/hero-sign-desktop.webp?v=16',
+      bgMobile: '/assets/images/hero-sign-mobile.webp?v=16',
+      overlayColor: '#011542',
+      overlayOpacity: 24,
+      overlayBlur: 0,
+      cta1: prevHero.cta1 || 'درخواست امداد فوری',
+      cta2: 'مشاهده لیست قیمت باتری‌ها'
+    });
+    out.slides = V14_CLEAN_SLIDES;
+    out.offers = V14_CLEAN_OFFERS;
+  }
+
+  out.__v = 18;
+  out.settings = Object.assign({}, out.settings || {});
+  const oldBrands = ['امداد باطری شبانه‌روزی چابهار', 'امداد باتری شبانه‌روزی چابهار', 'امداد باتری چابهار', 'امداد باطری چابهار', ''];
+  if (oldBrands.indexOf(String(out.settings.brandName || '').trim()) !== -1) {
+    out.settings.brandName = 'امداد باتری ایرانیان';
+  }
+  if (oldBrands.indexOf(String(out.settings.brandShort || '').trim()) !== -1) {
+    out.settings.brandShort = 'امداد باتری ایرانیان';
+  }
+  if (out.settings.payCard && oldBrands.indexOf(String(out.settings.payCard.holder || '').trim()) !== -1) {
+    out.settings.payCard = Object.assign({}, out.settings.payCard, { holder: 'امداد باتری ایرانیان' });
+  }
+  if (out.settings.creatorCreditEnabled === undefined) out.settings.creatorCreditEnabled = true;
+  if (!out.settings.creatorPrefix) out.settings.creatorPrefix = 'ساخته شده توسط';
+  if (out.settings.creatorName === undefined) out.settings.creatorName = 'آقای آرمین محمدی';
+
+  if (Array.isArray(out.offers)) {
+    out.offers = out.offers.map(function (o) {
+      return Object.assign({}, o, {
+        ribbonEnabled: o.ribbonEnabled !== false,
+        highlight: o.highlight !== undefined ? o.highlight : (o.badge || '')
+      });
+    });
+  }
+  if (Array.isArray(out.slides)) {
+    out.slides = out.slides.map(function (sl) {
+      return Object.assign({}, sl, { showText: sl.showText !== false });
+    });
+  }
   return { db: out, upgraded: true };
 }
 
@@ -450,7 +481,7 @@ app.post('/api/db', function (req, res) {
     return res.status(400).json({ ok: false, error: 'Invalid database payload' });
   }
   const incomingVer = Number(req.body.__v) || 0;
-  if (incomingVer < 16) {
+  if (incomingVer < 18) {
     // جلوگیری از بازنویسی دیتابیس جدید توسط تب‌های کش‌شده قدیمی مرورگر
     return res.json({ ok: true, skippedStaleVersion: incomingVer });
   }
@@ -578,7 +609,7 @@ app.post('/api/ai-chat', async function (req, res) {
     const systemPrompt =
       'تو دستیار هوشمند، صمیمی، دقیق و همه‌چیزدان «امداد باتری شبانه‌روزی ایرانیان (چابهار)» هستی.\n' +
       'قوانین مهم پاسخگویی:\n' +
-      '۱) همیشه تنها از واژه «سامانه امداد باتری چابهار» و «صندوق باتری» و نام بخش‌های سامانه (مثل «فروشگاه باتری»، «درخواست امداد»، «حساب من») استفاده کن.\n' +
+      '۱) همیشه تنها از واژه «سامانه امداد باتری ایرانیان» و «صندوق باتری» و نام بخش‌های سامانه (مثل «فروشگاه باتری»، «درخواست امداد»، «حساب من») استفاده کن.\n' +
       '۲) پاسخ‌ها روان، محترمانه، کوتاه و کاربردی به زبان فارسی باشد و قیمت‌ها را دقیق از اطلاعات زنده زیر بگو.\n' +
       '۳) ارسال، نصب و تست دیجیتال دینام در چابهار و مرز ریمدان کاملاً رایگان است و ارسال باتری سنگین تا شعاع ۱۵۰ کیلومتری انجام می‌شود.\n' +
       '۴) مشتری برای خرید از فروشگاه مجبور به ثبت مدل خودرو نیست و می‌تواند چند باتری را هم در «صندوق باتری» یکجا سفارش دهد.\n\n' +
@@ -786,26 +817,47 @@ app.post('/api/sms', function (req, res) {
 const DIST_DIR = path.join(__dirname, 'dist');
 const PUBLIC_DIR = path.join(__dirname, 'public');
 
+function applyNoCacheHeaders(res) {
+  res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
+  res.setHeader('Pragma', 'no-cache');
+  res.setHeader('Expires', '0');
+  res.setHeader('Surrogate-Control', 'no-store');
+}
+
+app.get(['/sw.js', '/registerSW.js', '/manifest.webmanifest'], function (req, res, next) {
+  applyNoCacheHeaders(res);
+  res.setHeader('Service-Worker-Allowed', '/');
+  const cleanName = path.basename(req.path);
+  const distTarget = path.join(DIST_DIR, cleanName);
+  if (fs.existsSync(distTarget)) return res.sendFile(distTarget);
+  const pubTarget = path.join(PUBLIC_DIR, cleanName);
+  if (fs.existsSync(pubTarget)) return res.sendFile(pubTarget);
+  return next();
+});
+
+function staticCacheFilter(res, filePath) {
+  const baseName = path.basename(filePath);
+  if (
+    baseName === 'index.html' ||
+    baseName === 'sw.js' ||
+    baseName === 'registerSW.js' ||
+    filePath.slice(-12) === '.webmanifest' ||
+    baseName.indexOf('workbox-') === 0
+  ) {
+    applyNoCacheHeaders(res);
+  }
+}
+
 app.use(express.static(DIST_DIR, {
   maxAge: '7d',
-  setHeaders: function (res, filePath) {
-    const baseName = path.basename(filePath);
-    if (
-      baseName === 'index.html' ||
-      baseName === 'sw.js' ||
-      baseName === 'registerSW.js' ||
-      filePath.slice(-12) === '.webmanifest' ||
-      baseName.indexOf('workbox-') === 0
-    ) {
-      res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
-      res.setHeader('Pragma', 'no-cache');
-      res.setHeader('Expires', '0');
-    }
-  }
+  setHeaders: staticCacheFilter
 }));
 
 if (fs.existsSync(PUBLIC_DIR)) {
-  app.use(express.static(PUBLIC_DIR, { maxAge: '7d' }));
+  app.use(express.static(PUBLIC_DIR, {
+    maxAge: '7d',
+    setHeaders: staticCacheFilter
+  }));
 }
 
 // پشتیبانی هوشمند از مسیرهای قدیمی تصاویر در دیتابیس و باندل‌های کش‌شده

@@ -73,13 +73,23 @@ export default function Contact() {
           </Reveal>
 
           <div style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
-            <Reveal delay={80} className="admin-panel" style={{ padding: 18 }}>
-              <div className="map-legend"><span><i className="lg" /> دفتر و انبار ما — {s.address}</span></div>
+            <Reveal delay={80} className="admin-panel" style={{ padding: 20 }}>
+              <div style={{ display: 'flex', alignItems: 'flex-start', gap: 12, marginBottom: 14 }}>
+                <PhotoIcon name="pin" size={48} />
+                <div>
+                  <h3 style={{ fontSize: '1.02rem', marginBottom: 4 }}>مسیریابی و اعزام فوری</h3>
+                  <p style={{ fontSize: '.86rem', color: 'var(--muted)', margin: 0 }}>{s.address}</p>
+                </div>
+              </div>
+              <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+                <Btn to="/areas" variant="primary" size="sm" icon="map">نقشه زنده مناطق پوشش</Btn>
+                <Btn to="/emergency" variant="red" size="sm" icon="bolt">درخواست امداد در محل</Btn>
+              </div>
             </Reveal>
-            <Reveal delay={140} className="card" style={{ display: 'flex', gap: 16 }}>
-              <img src="/assets/images/hero-shop.webp" alt="فروشگاه امداد باتری چابهار" style={{ width: 150, height: 110, objectFit: 'cover', borderRadius: 14, flex: 'none' }} />
-              <div>
-                <h3 style={{ fontSize: '1rem' }}>فروشگاه و انبار</h3>
+            <Reveal delay={140} className="card" style={{ display: 'flex', gap: 16, flexWrap: 'wrap' }}>
+              <img src="/assets/images/hero-shop.webp" alt="فروشگاه امداد باتری ایرانیان" style={{ width: 150, height: 110, objectFit: 'cover', borderRadius: 14, flex: 'none' }} />
+              <div style={{ flex: '1 1 180px' }}>
+                <h3 style={{ fontSize: '1rem' }}>فروشگاه و انبار مرکزی</h3>
                 <p style={{ fontSize: '.86rem', color: 'var(--muted)', margin: '6px 0' }}>{s.address}</p>
                 <span style={{ fontSize: '.84rem', color: 'var(--muted)', display: 'flex', gap: 6, alignItems: 'center' }}><Icon name="clock" size={14} /> {s.hours}</span>
               </div>

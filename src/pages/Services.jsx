@@ -40,7 +40,7 @@ export default function Services() {
                 <div className="card card-sculpted" style={{ height: '100%', display: 'flex', flexDirection: 'column' }}>
                   <div className="svc-visual-head">
                     <img src={sv.image || SVC_PHOTOS[i % SVC_PHOTOS.length]} alt={sv.title} loading="lazy" />
-                    <PhotoIcon name={sv.icon} size={54} className="svc-jewel-float" />
+                    <PhotoIcon name={sv.icon} size={42} className="svc-jewel-float" />
                   </div>
                   <div className="svc-card-body" style={{ flex: 1, display: 'flex', flexDirection: 'column' }}>
                     <h3>{sv.title}</h3>

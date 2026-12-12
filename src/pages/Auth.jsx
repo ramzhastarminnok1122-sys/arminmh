@@ -98,7 +98,7 @@ export default function Auth() {
         body: JSON.stringify({
           to: p,
           hp: f.hp,
-          message: `کد تایید ورود به امداد باتری چابهار:\n${generatedCode}`,
+          message: `کد تایید ورود به امداد باتری ایرانیان:\n${generatedCode}`,
           template: 'chabahar-auth',
           token: generatedCode
         })
@@ -236,7 +236,7 @@ export default function Auth() {
                     <input
                       type="text"
                       className="input"
-                      placeholder="مثلاً: علی بلوچ"
+                      placeholder="مثلاً: محمد آرمین محمدی"
                       value={f.name}
                       onChange={(e) => set({ name: e.target.value })}
                     />

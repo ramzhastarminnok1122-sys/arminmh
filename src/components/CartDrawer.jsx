@@ -208,7 +208,7 @@ export default function CartDrawer() {
                     className={cn('input', touched && form.name.trim().length < 3 && 'err')}
                     value={form.name}
                     onChange={(e) => setForm({ ...form, name: e.target.value })}
-                    placeholder="نام و نام خانوادگی"
+                    placeholder="مثلاً: محمد آرمین محمدی"
                   />
                 </Field>
                 <Field label="شماره موبایل معتبر" error={touched && !isMobile(form.phone) && 'شماره موبایل معتبر وارد کنید'}>

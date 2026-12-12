@@ -95,6 +95,11 @@ export default function SiteLayout() {
   useEffect(() => { setOpen(false); }, [loc.pathname]);
 
   useEffect(() => {
+    const brandTitle = s.brandName || 'امداد باتری ایرانیان';
+    document.title = `${brandTitle} | شبانه‌روزی، ارسال و نصب رایگان در محل`;
+  }, [s.brandName, loc.pathname]);
+
+  useEffect(() => {
     let sx = 0, sy = 0, t0 = Date.now();
     const start = (e) => { const t = e.touches[0]; sx = t.clientX; sy = t.clientY; t0 = Date.now(); };
     const end = (e) => {
@@ -124,7 +129,7 @@ export default function SiteLayout() {
 
       <header className="site-header">
         <div className="container header-in">
-          <Link to="/" className="header-logo-link" aria-label={s.brandName}><Logo small brand={s} /></Link>
+          <Link to="/" className="header-logo-link" aria-label={s.brandName}><Logo brand={s} /></Link>
           <nav className="main-nav" aria-label="ناوبری اصلی">
             {NAV.map((n) => <NavLink key={n.to} to={n.to} end={n.to === '/'}>{n.label}</NavLink>)}
           </nav>
@@ -147,8 +152,8 @@ export default function SiteLayout() {
 
             <AccountBtn />
             
-            <Link to="/tech" className="tech-entry-link" title="ورود تکنسین / همکاران" style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', width: '38px', height: '38px', borderRadius: '12px', background: 'rgba(255,255,255,0.05)', color: '#94a3b8', border: '1px solid rgba(255,255,255,0.1)' }}>
-              <Icon name="wrench" size={16} />
+            <Link to="/tech" className="tech-entry-link" title="ورود تکنسین / همکاران" aria-label="ورود تکنسین / همکاران">
+              <Icon name="wrench" size={17} />
             </Link>
             <Btn to="/emergency" variant="red" icon="bolt" size="sm" className="header-em-btn">درخواست امداد</Btn>
 
@@ -166,9 +171,13 @@ export default function SiteLayout() {
             <Logo small brand={s} />
             <button type="button" className="icon-btn" onClick={() => setOpen(false)} aria-label="بستن"><Icon name="x" size={20} /></button>
           </div>
-          {ALL_DRAWER_LINKS.map((n) => <NavLink key={n.to} to={n.to} end={n.to === '/'}>{n.label}</NavLink>)}
-          <NavLink to="/track"><Icon name="pin" size={17} /> پیگیری وضعیت امداد</NavLink>
-          <NavLink to="/account"><Icon name="user" size={17} /> حساب کاربری و گاراژ من</NavLink>
+          {ALL_DRAWER_LINKS.map((n) => (
+            <NavLink key={n.to} to={n.to} end={n.to === '/'} onClick={() => setOpen(false)}>
+              {n.label}
+            </NavLink>
+          ))}
+          <NavLink to="/track" onClick={() => setOpen(false)}><Icon name="pin" size={17} /> پیگیری وضعیت امداد</NavLink>
+          <NavLink to="/account" onClick={() => setOpen(false)}><Icon name="user" size={17} /> حساب کاربری و گاراژ من</NavLink>
           <button
             type="button"
             onClick={() => { setOpen(false); setCartOpen(true); }}
@@ -187,11 +196,11 @@ export default function SiteLayout() {
             <a className="phone-chip" style={{ justifyContent: 'center', display: 'inline-flex' }} href={`tel:${s.emergencyPhone.replace(/\s/g, '')}`}>
               <Icon name="phone" size={16} />{toFa(s.emergencyPhone)}
             </a>
-            <Btn to="/emergency" variant="red" icon="bolt">درخواست امداد فوری</Btn>
-            <div style={{ display: 'flex', gap: 8, opacity: 0.85 }}>
-              <Link to="/tech/login" className="btn btn-outline-light btn-sm" style={{ flex: 1, justifyContent: 'center', fontSize: '.72rem' }}>ورود امدادگر</Link>
-              <Link to="/owner" className="btn btn-outline-light btn-sm" style={{ flex: 1, justifyContent: 'center', fontSize: '.72rem' }}>پنل مدیر</Link>
-              <Link to="/admin/login" className="btn btn-outline-light btn-sm" style={{ flex: 1, justifyContent: 'center', fontSize: '.72rem' }}>پنل ادمین</Link>
+            <Btn to="/emergency" variant="red" icon="bolt" onClick={() => setOpen(false)}>درخواست امداد فوری</Btn>
+            <div style={{ display: 'flex', gap: 8 }}>
+              <Link to="/tech/login" onClick={() => setOpen(false)} className="btn btn-outline-light btn-sm" style={{ flex: 1, justifyContent: 'center', fontSize: '.74rem' }}>ورود امدادگر</Link>
+              <Link to="/owner" onClick={() => setOpen(false)} className="btn btn-outline-light btn-sm" style={{ flex: 1, justifyContent: 'center', fontSize: '.74rem' }}>پنل مدیر</Link>
+              <Link to="/admin/login" onClick={() => setOpen(false)} className="btn btn-outline-light btn-sm" style={{ flex: 1, justifyContent: 'center', fontSize: '.74rem' }}>پنل ادمین</Link>
             </div>
           </div>
         </div>
@@ -368,8 +377,18 @@ function Footer() {
             }}
           />
         </div>
+        {s.creatorCreditEnabled !== false && String(s.creatorName || '').trim() && (
+          <div className="footer-creator-bar">
+            <span className="footer-creator-pill">
+              <Icon name="sparkle" size={15} />
+              <span>{s.creatorPrefix || 'ساخته شده توسط'}</span>
+              <b>{s.creatorName}</b>
+            </span>
+          </div>
+        )}
+
         <div className="footer-bottom">
-          <span>© تمامی حقوق مادی و معنوی متعلق به «{s.brandName}» بوده و تحت حفاظت قوانین جرایم رایانه‌ای است.</span>
+          <span>© تمامی حقوق مادی و معنوی متعلق به «{s.brandName || 'امداد باتری ایرانیان'}» بوده و تحت حفاظت قوانین جرایم رایانه‌ای است.</span>
           <span>ارسال، نصب و تست دینام رایگان در چابهار و مرز ریمدان • امداد سنگین تا ۱۵۰ کیلومتر</span>
         </div>
       </div>

@@ -74,7 +74,7 @@ export default function Account() {
             <div className="mc-face mc-front">
               <span className="mc-shine" />
               <div className="mc-brand">
-                <span>باشگاه مشتریان — امداد باتری چابهار</span>
+                <span>باشگاه مشتریان — {state.settings?.brandShort || 'امداد باتری ایرانیان'}</span>
                 <span className="tier-badge" style={{ background: loy.tier.bg, border: `1.5px solid ${loy.tier.color}` }}><Icon name="star" size={13} /> {loy.tier.name}</span>
               </div>
               <div className="mc-chip" />
