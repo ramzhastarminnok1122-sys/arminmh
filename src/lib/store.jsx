@@ -2,7 +2,7 @@ import React, { createContext, useContext, useEffect, useMemo, useState } from '
 import { seed } from './seed';
 import { uid } from './utils';
 
-const KEY = 'chb_store_v16';
+const KEY = 'chb_store_v18';
 const CART_KEY = 'chb_battery_box_v1';
 const Ctx = createContext(null);
 
@@ -214,7 +214,36 @@ function migrate(s) {
     }
   }
 
-  state.__v = 16;
+  if (ver < 18) {
+    if (!state.settings) state.settings = { ...base.settings };
+    const oldBrands = new Set([
+      '',
+      'امداد باطری شبانه‌روزی چابهار',
+      'امداد باتری شبانه‌روزی چابهار',
+      'امداد باتری چابهار',
+      'امداد باطری چابهار'
+    ]);
+    if (oldBrands.has((state.settings.brandName || '').trim())) {
+      state.settings.brandName = 'امداد باتری ایرانیان';
+    }
+    if (oldBrands.has((state.settings.brandShort || '').trim())) {
+      state.settings.brandShort = 'امداد باتری ایرانیان';
+    }
+    if (state.settings.payCard && oldBrands.has((state.settings.payCard.holder || '').trim())) {
+      state.settings.payCard = { ...state.settings.payCard, holder: 'امداد باتری ایرانیان' };
+    }
+    if (state.settings.creatorCreditEnabled === undefined) {
+      state.settings.creatorCreditEnabled = true;
+    }
+    if (!state.settings.creatorPrefix) {
+      state.settings.creatorPrefix = 'ساخته شده توسط';
+    }
+    if (state.settings.creatorName === undefined) {
+      state.settings.creatorName = 'آقای آرمین محمدی';
+    }
+  }
+
+  state.__v = 18;
 
   if (Array.isArray(state.batteries)) {
     state.batteries = state.batteries.map((b) => ({ ...b, image: fixImgPath(b.image) }));
@@ -223,9 +252,18 @@ function migrate(s) {
     state.offers = state.offers.map((o) => ({
       ...o,
       image: fixImgPath(o.image),
+      ribbonEnabled: o.ribbonEnabled !== false,
+      highlight: o.highlight !== undefined ? o.highlight : (o.badge || ''),
       code: o.code ? String(o.code).trim().toUpperCase() : '',
       discountPercent: Number(o.discountPercent ?? 0),
       end: o.end || Date.now() + 30 * 86400000
+    }));
+  }
+  if (Array.isArray(state.slides)) {
+    state.slides = state.slides.map((sl) => ({
+      ...sl,
+      image: fixImgPath(sl.image),
+      showText: sl.showText !== false
     }));
   }
   if (Array.isArray(state.galleryItems)) {

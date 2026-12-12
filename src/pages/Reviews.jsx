@@ -176,7 +176,7 @@ export default function ReviewsPage() {
                 className={cn('input', touched && nErr && 'err')}
                 value={form.name}
                 onChange={(e) => setForm({ ...form, name: e.target.value })}
-                placeholder="مثلاً: محمد رییسی"
+                placeholder="مثلاً: محمد آرمین محمدی"
               />
             </Field>
 

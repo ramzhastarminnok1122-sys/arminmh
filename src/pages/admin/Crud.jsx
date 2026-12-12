@@ -31,26 +31,30 @@ const MODULES = {
   },
   offers: {
     coll: 'offers',
-    title: 'آفرها، کدهای تخفیف و تایمر معکوس',
-    desc: 'تخفیف‌های هوشمند با کد تخفیف اختصاصی و تایمر معکوس زنده تا تاریخ انقضا',
+    title: 'آفرها، مزایای خرید و لیبل‌های روی عکس',
+    desc: 'مدیریت کارت‌های آفر و مزایای خرید به همراه قابلیت فعال/غیرفعال‌سازی و تغییر متن لیبل گوشه بالای عکس',
     defaults: {
       title: '',
       desc: '',
-      code: 'CHB20',
-      discountPercent: 15,
+      ribbonEnabled: true,
+      highlight: 'ارسال رایگان',
+      code: '',
+      discountPercent: 0,
       image: '',
       oldPrice: null,
       newPrice: null,
       start: Date.now(),
-      end: Date.now() + 7 * 86400000,
+      end: Date.now() + 30 * 86400000,
       active: true
     },
     schema: [
       { key: 'title', label: 'عنوان طرح / آفر', type: 'text', required: true },
+      { key: 'ribbonEnabled', label: 'نمایش لیبل گوشه بالا سمت راست عکس', type: 'switch' },
+      { key: 'highlight', label: 'متن لیبل گوشه بالا سمت راست عکس', type: 'text', hint: 'مثلاً: ارسال رایگان یا پوشش ۱۵۰ کیلومتری (کادر دقیقاً هم‌اندازه متنی که بنویسید تنظیم می‌شود؛ اگر خالی باشد یا کلید بالا خاموش شود، نمایش داده نمی‌شود)' },
       { key: 'code', label: 'کد تخفیف (اختیاری)', type: 'text', required: false, hint: 'در صورت خالی گذاشتن، طرح بدون کد تخفیف نمایش داده می‌شود' },
       { key: 'discountPercent', label: 'درصد تخفیف (٪)', type: 'number', hint: 'مثلاً: ۱۰' },
       { key: 'desc', label: 'توضیح', type: 'textarea', full: true },
-      { key: 'image', label: 'تصویر', type: 'image', full: true, hint: 'پیشنهاد: مربع 600x600 پیکسل' },
+      { key: 'image', label: 'تصویر', type: 'image', full: true, hint: 'پیشنهاد: 800x600 پیکسل' },
       { key: 'oldPrice', label: 'قیمت اصلی قبل از تخفیف (خط‌خورده)', type: 'number' },
       { key: 'newPrice', label: 'قیمت پس از تخفیف (تومان)', type: 'number' },
       { key: 'start', label: 'تاریخ شروع', type: 'datetime' },
@@ -59,9 +63,9 @@ const MODULES = {
     ],
     columns: [
       { key: 'title', label: 'عنوان آفر', bold: true },
+      { key: 'highlight', label: 'لیبل روی عکس' },
       { key: 'code', label: 'کد تخفیف', type: 'code' },
       { key: 'end', label: 'تایمر معکوس تا انقضا', type: 'countdown' },
-      { key: 'end', label: 'وضعیت زمانی', type: 'expiring' },
       { key: 'active', label: 'فعال', type: 'active' }
     ]
   },
@@ -136,21 +140,23 @@ const MODULES = {
     ]
   },
   slides: {
-    coll: 'slides', title: 'اسلایدشو صفحه اصلی', desc: 'اسلایدهای کاروسل بزرگ صفحه اصلی — نوار آلبوم زیرش به‌صورت خودکار پر می‌شود',
-    defaults: { image: '', title: '', subtitle: '', badge: '', link: '/offers', order: 99, active: true },
+    coll: 'slides', title: 'اسلایدشو صفحه اصلی', desc: 'اسلایدهای صفحه اصلی — پشتیبانی از لینک داخلی (با /) و لینک خارجی (با http/https مثل اینستاگرام یا سایت دیگر)',
+    defaults: { image: '', title: '', subtitle: '', badge: '', ctaText: '', link: '/batteries', showText: true, order: 99, active: true },
     schema: [
-      { key: 'title', label: 'عنوان اسلاید', type: 'text', required: true },
-      { key: 'subtitle', label: 'زیرتیتر', type: 'text' },
-      { key: 'badge', label: 'برچسب کوچک', type: 'text', hint: 'مثلاً: تخفیف هفته' },
-      { key: 'link', label: 'لینک مقصد', type: 'text', hint: 'مثلاً: /batteries' },
-      { key: 'image', label: 'تصویر اسلاید', type: 'image', full: true, hint: 'پیشنهاد: 1920x800 پیکسل' },
+      { key: 'showText', label: 'نمایش متن و عنوان روی اسلاید (روشن / خاموش)', type: 'switch' },
+      { key: 'title', label: 'عنوان اسلاید (اختیاری)', type: 'text' },
+      { key: 'subtitle', label: 'زیرتیتر کوتاه (اختیاری)', type: 'text' },
+      { key: 'badge', label: 'برچسب کوچک بالای عنوان', type: 'text', hint: 'مثلاً: امداد شبانه‌روزی' },
+      { key: 'ctaText', label: 'متن دکمه روی اسلاید (اختیاری)', type: 'text', hint: 'مثلاً: مشاهده ویدیو یا ثبت درخواست' },
+      { key: 'link', label: 'لینک مقصد (داخلی با / یا لینک خارجی با https://)', type: 'text', full: true, hint: 'برای بخش‌های داخل سایت با / بنویسید (مثل /batteries) و برای ویدیو اینستاگرام یا سایت دیگر لینک کامل (مثل https://instagram.com/...) وارد کنید' },
+      { key: 'image', label: 'تصویر اسلاید', type: 'image', full: true, hint: 'پیشنهاد: 1920x1080 پیکسل (نسبت ۱۶:۹)' },
       { key: 'order', label: 'ترتیب نمایش', type: 'number' },
       { key: 'active', label: 'فعال', type: 'switch' }
     ],
     columns: [
       { key: 'image', label: 'پیش‌نمایش', type: 'thumb' },
       { key: 'title', label: 'عنوان', bold: true },
-      { key: 'badge', label: 'برچسب' },
+      { key: 'link', label: 'لینک مقصد' },
       { key: 'order', label: 'ترتیب' },
       { key: 'active', label: 'فعال', type: 'active' }
     ]

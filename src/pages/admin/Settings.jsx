@@ -41,6 +41,43 @@ export default function Settings() {
       </div>
 
       <div className="admin-panel">
+        <div className="panel-head">
+          <div>
+            <h2>امضای سازنده / طراح در انتهای سایت (فوتر)</h2>
+            <p>نمایش و ویرایش عبارت «ساخته شده توسط ...» در بخش پایینی صفحات سایت</p>
+          </div>
+        </div>
+        <div className="form-grid">
+          <Field label="وضعیت نمایش در فوتر">
+            <button
+              type="button"
+              className={cn('chip', s.creatorCreditEnabled !== false && 'on')}
+              onClick={() => set('creatorCreditEnabled', s.creatorCreditEnabled === false)}
+            >
+              <Icon name="sparkle" size={16} />
+              {s.creatorCreditEnabled !== false ? 'نمایش در پایین سایت فعال است' : 'مخفی (غیرفعال)'}
+            </button>
+          </Field>
+          <Field label="عنوان پیشوند" hint="مثلاً: ساخته شده توسط">
+            <input
+              className="input"
+              value={s.creatorPrefix ?? 'ساخته شده توسط'}
+              onChange={(e) => set('creatorPrefix', e.target.value)}
+              placeholder="ساخته شده توسط"
+            />
+          </Field>
+          <Field label="نام سازنده (قابل تغییر به هر نام دلخواه)" className="span2" hint="مثلاً: آقای آرمین محمدی">
+            <input
+              className="input"
+              value={s.creatorName ?? 'آقای آرمین محمدی'}
+              onChange={(e) => set('creatorName', e.target.value)}
+              placeholder="مثلاً: آقای آرمین محمدی"
+            />
+          </Field>
+        </div>
+      </div>
+
+      <div className="admin-panel">
         <div className="panel-head"><div><h2>لوگو و آیکون‌ها</h2><p>تصاویر اصلی سامانه و دکمه‌های شناور (پیشنهاد: مربع بدون پس‌زمینه (PNG))</p></div></div>
         <div className="form-grid">
           <Field label="لوگوی سامانه (هدر و فوتر)" hint="پیشنهاد: حداقل 200x200 پیکسل">

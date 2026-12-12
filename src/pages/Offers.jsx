@@ -57,13 +57,15 @@ export default function Offers() {
             <div className="cards-grid g3" data-bg-zone="2">
               {offers.map((o, i) => {
                 const perks = Array.isArray(o.perks) && o.perks.length ? o.perks : DEFAULT_PERKS[i % DEFAULT_PERKS.length];
+                const ribbonText = String(o.highlight ?? '').trim();
+                const showRibbon = o.ribbonEnabled !== false && Boolean(ribbonText);
                 return (
                   <Reveal key={o.id} delay={i * 60}>
                     <div className="card advantage-card" style={{ height: '100%' }}>
                       <div className="adv-media">
                         {o.image ? <img src={o.image} alt={o.title} loading="lazy" /> : null}
-                        <span className="adv-ribbon">{o.highlight || 'تعهد رسمی خدمات'}</span>
-                        <PhotoIcon name={o.icon || (i === 0 ? 'clock' : i === 1 ? 'shield' : 'truck')} size={52} className="adv-jewel" />
+                        {showRibbon && <span className="adv-ribbon">{ribbonText}</span>}
+                        <PhotoIcon name={o.icon || (i === 0 ? 'clock' : i === 1 ? 'shield' : 'truck')} size={44} className="adv-jewel" />
                       </div>
                       <div className="adv-body">
                         <h3>{o.title}</h3>

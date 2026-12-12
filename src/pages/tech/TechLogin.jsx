@@ -39,7 +39,7 @@ export default function TechLogin() {
   return (
     <div className="login-wrap">
       <div className="login-visual">
-        <img src={heroVan} alt="ون امداد باتری چابهار" />
+        <img src={heroVan} alt="ون امداد باتری ایرانیان" />
         <div>
           <span className="hero-badge"><i className="dot" /> پنل عملیات میدانی</span>
           <h1 style={{ fontSize: '2rem', marginBottom: 10 }}>پنل امدادگر</h1>

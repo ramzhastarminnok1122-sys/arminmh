@@ -81,7 +81,7 @@ export default function OwnerPanel() {
 
   useEffect(() => {
     document.title = alerts.length ? `(${toFa(alerts.length)}) 🔔 پنل مدیر` : 'پنل مدیر';
-    return () => { document.title = 'امداد باتری چابهار'; };
+    return () => { document.title = 'امداد باتری ایرانیان'; };
   }, [alerts.length]);
 
   /* ---- عملیات واقعی: تایید/رد فیش ---- */
@@ -255,7 +255,7 @@ export default function OwnerPanel() {
       <header className="owner-top">
         <div>
           <b>پنل مدیر</b>
-          <small>امداد باتری چابهار — {dOnly(Date.now())}</small>
+          <small>{state.settings?.brandShort || 'امداد باتری ایرانیان'} — {dOnly(Date.now())}</small>
         </div>
         <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
           <Link to="/" className="btn btn-primary btn-sm">برگشت به سامانه</Link>

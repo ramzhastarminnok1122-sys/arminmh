@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useStore, RANK } from '../lib/store';
-import { Btn, Icon, PhotoIcon, Reveal, SectionHead, Stars, Badge } from '../components/ui';
+import { Btn, Icon, PhotoIcon, Reveal, SectionHead, Stars, Badge, isExternalUrl, normalizeExternalUrl } from '../components/ui';
 import { toFa, cn } from '../lib/utils';
 
 const DEFAULT_HERO_DESKTOP = '/assets/images/hero-sign-desktop.webp?v=16';
@@ -98,15 +98,55 @@ function PhotoOnlySlider({ slides }) {
         >
           {slides.map((sl, i) => {
             const active = i === idx;
+            const rawLink = (sl.link || '/emergency').trim();
+            const ext = isExternalUrl(rawLink);
+            const hasCaption = sl.showText !== false && Boolean((sl.title || sl.subtitle || sl.badge || '').trim());
+            const slideInner = (
+              <>
+                <img src={sl.image} alt={sl.title || 'اسلاید امداد باتری ایرانیان'} loading={i === 0 ? 'eager' : 'lazy'} />
+                {hasCaption && (
+                  <div className="pps-caption">
+                    <div className="pps-caption-text">
+                      {sl.badge && <span className="pps-badge">{sl.badge}</span>}
+                      {sl.title && <h3 className="pps-title">{sl.title}</h3>}
+                      {sl.subtitle && <p className="pps-sub">{sl.subtitle}</p>}
+                    </div>
+                    {sl.ctaText && (
+                      <span className="pps-cta">
+                        {sl.ctaText}
+                        <Icon name="chevron" size={14} style={{ transform: 'rotate(180deg)' }} />
+                      </span>
+                    )}
+                  </div>
+                )}
+              </>
+            );
+
+            if (ext) {
+              return (
+                <a
+                  key={sl.id}
+                  href={normalizeExternalUrl(rawLink)}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className={cn('pure-photo-slide', active && 'is-active')}
+                  aria-hidden={!active}
+                  tabIndex={active ? 0 : -1}
+                >
+                  {slideInner}
+                </a>
+              );
+            }
+
             return (
               <Link
                 key={sl.id}
-                to={sl.link || '/emergency'}
+                to={rawLink}
                 className={cn('pure-photo-slide', active && 'is-active')}
                 aria-hidden={!active}
                 tabIndex={active ? 0 : -1}
               >
-                <img src={sl.image} alt={sl.title || 'اسلاید امداد باتری چابهار'} loading={i === 0 ? 'eager' : 'lazy'} />
+                {slideInner}
               </Link>
             );
           })}
@@ -176,13 +216,13 @@ export default function Home() {
         <div className="hero-bg">
           <img
             src={desktopBg}
-            alt="امداد باتری شبانه‌روزی چابهار"
+            alt="امداد باتری ایرانیان"
             className="hero-media-desktop"
             style={blurStyle}
           />
           <img
             src={mobileBg}
-            alt="امداد باتری شبانه‌روزی چابهار"
+            alt="امداد باتری ایرانیان"
             className="hero-media-mobile"
             style={blurStyle}
           />
@@ -269,7 +309,7 @@ export default function Home() {
                   <div className="card card-sculpted" style={{ height: '100%' }}>
                     <div className="svc-visual-head">
                       <img src={sv.image || SVC_PHOTOS[i % SVC_PHOTOS.length]} alt={sv.title} loading="lazy" />
-                      <PhotoIcon name={sv.icon} size={48} className="svc-jewel-float" />
+                      <PhotoIcon name={sv.icon} size={42} className="svc-jewel-float" />
                     </div>
                     <div className="svc-card-body">
                       <h3>{sv.title}</h3>
@@ -314,13 +354,15 @@ export default function Home() {
             <div className="cards-grid g3">
               {offers.map((o, i) => {
                 const perks = Array.isArray(o.perks) && o.perks.length ? o.perks : DEFAULT_PERKS[i % DEFAULT_PERKS.length];
+                const ribbonText = String(o.highlight ?? '').trim();
+                const showRibbon = o.ribbonEnabled !== false && Boolean(ribbonText);
                 return (
                   <Reveal key={o.id}>
                     <div className="card advantage-card" style={{ height: '100%' }}>
                       <div className="adv-media">
                         {o.image ? <img src={o.image} alt={o.title} loading="lazy" /> : null}
-                        <span className="adv-ribbon">{o.highlight || 'تعهد رسمی خدمات'}</span>
-                        <PhotoIcon name={o.icon || (i === 0 ? 'clock' : i === 1 ? 'shield' : 'truck')} size={48} className="adv-jewel" />
+                        {showRibbon && <span className="adv-ribbon">{ribbonText}</span>}
+                        <PhotoIcon name={o.icon || (i === 0 ? 'clock' : i === 1 ? 'shield' : 'truck')} size={44} className="adv-jewel" />
                       </div>
                       <div className="adv-body">
                         <h3>{o.title}</h3>

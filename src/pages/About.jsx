@@ -36,7 +36,7 @@ export default function About() {
             </div>
           </Reveal>
           <Reveal delay={120} className="banner-hero" style={{ minHeight: 340 }}>
-            <img src={aboutTeam} alt="تیم امداد باتری چابهار" />
+            <img src={aboutTeam} alt="تیم امداد باتری ایرانیان" />
           </Reveal>
         </div>
 

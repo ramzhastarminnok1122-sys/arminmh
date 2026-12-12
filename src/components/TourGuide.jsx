@@ -142,24 +142,41 @@ export default function TourGuide() {
         setSpotRect(null);
         return;
       }
-      if (shouldScroll) {
-        const st = window.getComputedStyle(el);
-        const isFixed = st.position === 'fixed' || Boolean(el.closest('header, .bottom-nav, .speed-dial, .desktop-floating-tools'));
-        if (!isFixed) {
-          try { el.scrollIntoView({ behavior: 'smooth', block: 'center' }); } catch {}
-        }
+      const isMob = window.innerWidth <= 760;
+      const st = window.getComputedStyle(el);
+      const isFixed = st.position === 'fixed' || Boolean(el.closest('header, .bottom-nav, .speed-dial, .desktop-floating-tools, .chatbot-wrapper'));
+
+      if (shouldScroll && !isFixed) {
+        try {
+          if (isMob) {
+            const rawTop = el.getBoundingClientRect().top + window.scrollY;
+            const targetScroll = Math.max(0, rawTop - 82);
+            window.scrollTo({ top: targetScroll, behavior: 'smooth' });
+          } else {
+            el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          }
+        } catch {}
       }
+
       const r = el.getBoundingClientRect();
-      const pad = 10;
+      const pad = isMob ? 6 : 10;
       const top = Math.max(4, r.top - pad);
       const left = Math.max(4, r.left - pad);
       const width = Math.min(window.innerWidth - left - 4, r.width + pad * 2);
-      const height = Math.min(window.innerHeight - top - 4, r.height + pad * 2);
-      setSpotRect({ top, left, width, height, right: left + width, bottom: top + height });
+      let height = Math.min(window.innerHeight - top - 4, r.height + pad * 2);
+
+      if (isMob && !isFixed && top < window.innerHeight * 0.48) {
+        const maxBottomBeforeCard = window.innerHeight - 218;
+        if (top + height > maxBottomBeforeCard && maxBottomBeforeCard - top > 90) {
+          height = maxBottomBeforeCard - top;
+        }
+      }
+
+      setSpotRect({ top, left, width, height, right: left + width, bottom: top + height, isFixed });
     };
 
-    const t1 = setTimeout(() => measureTarget(true), 160);
-    const t2 = setTimeout(() => measureTarget(false), 480);
+    const t1 = setTimeout(() => measureTarget(true), 140);
+    const t2 = setTimeout(() => measureTarget(false), 460);
 
     const onViewportChange = () => {
       if (raf == null) {
@@ -195,7 +212,12 @@ export default function TourGuide() {
 
   const current = TOUR_STEPS[step];
   const isLast = step === TOUR_STEPS.length - 1;
-  const placeCardAtTop = spotRect && spotRect.bottom > window.innerHeight * 0.56 && spotRect.top > 180;
+  const placeCardAtTop = Boolean(
+    spotRect && (
+      spotRect.top > window.innerHeight * 0.48 ||
+      (!spotRect.isFixed && spotRect.bottom > window.innerHeight - 200 && spotRect.top > 210)
+    )
+  );
 
   return (
     <div className="tour-overlay" role="dialog" aria-modal="true" aria-label="راهنمای گام‌به‌گام سامانه">

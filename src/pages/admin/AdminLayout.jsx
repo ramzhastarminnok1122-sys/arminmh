@@ -53,14 +53,31 @@ export default function AdminLayout() {
 
   return (
     <div className="admin-shell">
+      {open && <div className="admin-side-ov" onClick={() => setOpen(false)} />}
       <aside className={cn('admin-side', open && 'open')}>
-        <Link to="/admin"><Logo small brand={state.settings} /></Link>
-        <small style={{ color: 'rgba(255,255,255,.4)', padding: '0 12px 14px', fontSize: '.75rem' }}>پنل مدیریت عملیات</small>
+        <div className="admin-side-head">
+          <Link to="/admin" onClick={() => setOpen(false)}><Logo brand={state.settings} /></Link>
+          <button
+            type="button"
+            className="icon-btn admin-side-close"
+            onClick={() => setOpen(false)}
+            aria-label="بستن منو"
+          >
+            <Icon name="x" size={19} />
+          </button>
+        </div>
+        <small style={{ color: 'rgba(255,255,255,.55)', padding: '0 12px 14px', fontSize: '.75rem' }}>پنل مدیریت عملیات</small>
         {MENU.map((g) => (
           <div key={g.label}>
             <div className="side-label">{g.label}</div>
             {g.items.map((it) => (
-              <NavLink key={it.to} to={it.to} end={it.end} className={({ isActive }) => cn('side-link', isActive && 'active')}>
+              <NavLink
+                key={it.to}
+                to={it.to}
+                end={it.end}
+                onClick={() => setOpen(false)}
+                className={({ isActive }) => cn('side-link', isActive && 'active')}
+              >
                 <Icon name={it.icon} size={18} /> {it.label}
               </NavLink>
             ))}
