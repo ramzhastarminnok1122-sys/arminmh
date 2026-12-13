@@ -1,9 +1,9 @@
 import React, { useMemo, useState } from 'react';
 import { Link, Navigate, useNavigate } from 'react-router-dom';
 import { useStore, RANK, ORDER, LABEL } from '../../lib/store';
-import { Btn, Icon, Field, StatusBadge, Stars, Badge } from '../../components/ui';
+import { Btn, Icon, Field, StatusBadge, Stars, Badge, Modal } from '../../components/ui';
 import RealChabaharMap from '../../components/RealChabaharMap';
-import { cn, toFa, dt, fmtToman, uid, isToday } from '../../lib/utils';
+import { cn, toFa, toEn, dt, fmtToman, uid, isToday, telHref } from '../../lib/utils';
 
 const TECH_KEY = 'chb_tech';
 const OLD_STATES = ['سالم — مشکلی نداشت', 'تخلیه کامل — قابل شارژ', 'سلول معیوب', 'کاملاً فرسوده — اسقاطی', 'در حال بررسی'];
@@ -47,8 +47,22 @@ export default function TechDashboard() {
     nav('/tech/login', { replace: true });
   };
 
-  const setStatus = (r, st) => {
+  const isDepositCleared = (r) => {
     const depSetting = state.settings?.deposit || { enabled: true, amount: 80000 };
+    if (!depSetting.enabled || Number(depSetting.amount || 0) <= 0) return true;
+    const st = r?.deposit?.status;
+    if (st === 'approved' || st === 'paid' || st === 'waived' || r?.deposit?.paid === true) return true;
+    return (state.payments || []).some(
+      (p) => p.kind === 'deposit' && p.refId === r?.code && (p.status === 'approved' || p.paid === true)
+    );
+  };
+
+  const setStatus = (r, st) => {
+    if (RANK[st] >= 3 && !isDepositCleared(r)) {
+      toast('بیعانه حضور این پرونده هنوز پرداخت یا معاف نشده است؛ تا پیش از تایید بیعانه امکان اعزام نیست.', 'error');
+      return;
+    }
+    const nowTs = Date.now();
     update((s) => ({
       ...s,
       requests: s.requests.map((x) =>
@@ -58,14 +72,11 @@ export default function TechDashboard() {
               technicianId: me.id,
               status: st,
               manualHold: true,
-              enrouteAt: st === 'enroute' ? Date.now() : x.enrouteAt,
-              arrivedAt: st === 'arrived' ? Date.now() : x.arrivedAt,
-              doneAt: st === 'done' ? Date.now() : x.doneAt,
-              deposit:
-                RANK[st] >= 3 && depSetting.enabled && x.deposit?.status !== 'waived'
-                  ? { ...(x.deposit || {}), status: 'approved', paid: true, amount: depSetting.amount || 80000 }
-                  : x.deposit,
-              timeline: [...(x.timeline || []).filter((t) => t.status !== st), { status: st, at: Date.now() }]
+              updatedAt: nowTs,
+              enrouteAt: st === 'enroute' ? nowTs : x.enrouteAt,
+              arrivedAt: st === 'arrived' ? nowTs : x.arrivedAt,
+              doneAt: st === 'done' ? nowTs : x.doneAt,
+              timeline: [...(x.timeline || []).filter((t) => t.status !== st), { status: st, at: nowTs }]
             }
           : x
       )
@@ -90,9 +101,27 @@ export default function TechDashboard() {
 
   const submitReport = () => {
     const r = reportFor;
+    if (!isDepositCleared(r)) {
+      toast('بیعانه این پرونده هنوز تسویه یا معاف نشده است؛ ابتدا وضعیت بیعانه باید تایید شود.', 'error');
+      return;
+    }
     const bat = (state.batteries || []).find((b) => b.id === rep.batteryId);
-    const depSetting = state.settings?.deposit || { enabled: true, amount: 80000 };
-    const finalPrice = Number(rep.price) || (bat ? bat.price : 0);
+    const rawStr = toEn(String(rep.price ?? '')).trim();
+    if (rawStr === '') {
+      toast('لطفاً مبلغ نهایی صورت‌حساب (حتی ۰ تومان در صورت رایگان بودن) را وارد کنید.', 'error');
+      return;
+    }
+    const parsedPrice = Number(rawStr);
+    if (!Number.isFinite(parsedPrice) || parsedPrice < 0) {
+      toast('مبلغ صورت‌حساب نمی‌تواند منفی یا نامعتبر باشد.', 'error');
+      return;
+    }
+    if (bat && parsedPrice <= 0) {
+      toast('برای باتری تعویض‌شده مبلغ معتبر وارد کنید.', 'error');
+      return;
+    }
+    const finalPrice = Math.round(parsedPrice);
+    const nowTs = Date.now();
 
     update((s) => ({
       ...s,
@@ -102,19 +131,16 @@ export default function TechDashboard() {
               ...x,
               technicianId: me.id,
               status: 'done',
-              doneAt: Date.now(),
+              doneAt: nowTs,
+              updatedAt: nowTs,
               manualHold: true,
-              deposit:
-                depSetting.enabled && x.deposit?.status !== 'waived'
-                  ? { ...(x.deposit || {}), status: 'approved', paid: true, amount: depSetting.amount || 80000 }
-                  : x.deposit,
-              timeline: [...(x.timeline || []).filter((t) => t.status !== 'done'), { status: 'done', at: Date.now() }],
+              timeline: [...(x.timeline || []).filter((t) => t.status !== 'done'), { status: 'done', at: nowTs }],
               report: {
-                battery: bat ? `${bat.brand} ${bat.model}` : 'سرویس و تست تخصصی در محل',
+                battery: bat ? `${bat.brand} ${bat.model}` : 'سرویس و تست تخصصی در محل (بدون تعویض باتری)',
                 oldState: rep.oldState,
                 price: finalPrice,
                 note: rep.note.trim() || 'نصب و تست دینام با موفقیت انجام شد.',
-                at: Date.now()
+                at: nowTs
               }
             }
           : x
@@ -126,7 +152,7 @@ export default function TechDashboard() {
           : s.batteries
     }));
     setReportFor(null);
-    setRep({ batteryId: '', oldState: OLD_STATES[1], price: 4150000, note: '' });
+    setRep({ batteryId: '', oldState: OLD_STATES[1], price: '', note: '' });
     toast(`گزارش عملیات و قیمت نهایی (${fmtToman(finalPrice)}) ثبت شد! 🙌`);
   };
 
@@ -187,7 +213,7 @@ export default function TechDashboard() {
               </div>
             </div>
             <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
-              <Btn href={`tel:${(r.phone || '').replace(/\s/g, '')}`} variant="green" size="sm" icon="phone">تماس</Btn>
+              <Btn href={telHref(r.phone)} variant="green" size="sm" icon="phone">تماس</Btn>
               {r.status !== 'enroute' && RANK[r.status] < 4 && (
                 <Btn variant="primary" size="sm" icon="truck" onClick={() => setStatus(r, 'enroute')}>
                   تغییر وضعیت به «در مسیر»
@@ -204,8 +230,18 @@ export default function TechDashboard() {
                   size="sm"
                   icon="check"
                   onClick={() => {
+                    if (!isDepositCleared(r)) {
+                      toast('تا پیش از تایید یا معافیت بیعانه حضور، امکان ثبت پایان کار نیست.', 'error');
+                      return;
+                    }
+                    const firstActive = (state.batteries || []).find((b) => b.active !== false && b.stock !== 'out');
                     setReportFor(r);
-                    setRep({ batteryId: 'bt1', oldState: OLD_STATES[2], price: 4150000, note: '' });
+                    setRep({
+                      batteryId: firstActive ? firstActive.id : '',
+                      oldState: OLD_STATES[2],
+                      price: firstActive ? firstActive.price : 350000,
+                      note: ''
+                    });
                   }}
                 >
                   ثبت قیمت نهایی و پایان کار
@@ -223,6 +259,7 @@ export default function TechDashboard() {
             <div className="sum-row"><span>مشکل اعلامی</span><b>{r.problem}</b></div>
             <div className="sum-row"><span>خودرو</span><b>{r.vehicle?.brand} {r.vehicle?.model} {r.vehicle?.year && `— ${toFa(r.vehicle.year)}`}</b></div>
             <div className="sum-row"><span>موقعیت مشتری</span><b style={{ textAlign: 'left' }}>{r.location?.desc}</b></div>
+            {r.location?.note && <div className="sum-row"><span>نشانه محل / توضیحات مکان</span><b style={{ textAlign: 'left', color: 'var(--brand)' }}>{r.location.note}</b></div>}
             {r.declaration && <div className="sum-row"><span>شرح مشتری</span><b style={{ textAlign: 'left' }}>{r.declaration}</b></div>}
             {r.report && (
               <div className="sum-row">
@@ -270,67 +307,70 @@ export default function TechDashboard() {
       )}
 
       {/* مودال ثبت گزارش عملیات و قیمت نهایی */}
-      {reportFor && (
-        <div className="modal-ov" onMouseDown={(e) => e.target === e.currentTarget && setReportFor(null)}>
-          <div className="modal" style={{ maxWidth: 560 }}>
-            <div className="modal-head">
-              <h3>ثبت قیمت نهایی و گزارش عملیات — {reportFor.code}</h3>
-              <button className="icon-btn" onClick={() => setReportFor(null)} aria-label="بستن"><Icon name="x" size={18} /></button>
+      <Modal
+        open={!!reportFor}
+        onClose={() => setReportFor(null)}
+        width={560}
+        title={reportFor ? `ثبت قیمت نهایی و گزارش عملیات — ${reportFor.code}` : ''}
+        footer={
+          <>
+            <Btn variant="ghost" onClick={() => setReportFor(null)}>انصراف</Btn>
+            <Btn variant="green" icon="check" onClick={submitReport}>ثبت نهایی قیمت و بستن پرونده</Btn>
+          </>
+        }
+      >
+        {reportFor && (
+          <>
+            <div className="note-box" style={{ marginBottom: 16 }}>
+              <Icon name="info" size={17} />
+              <span>مبلغ دقیق قابل پرداخت را ثبت نمایید تا لینک تسویه آنلاین برای مشتری فعال شود.</span>
             </div>
-            <div className="modal-body">
-              <div className="note-box" style={{ marginBottom: 16 }}>
-                <Icon name="info" size={17} />
-                <span>مبلغ دقیق قابل پرداخت را ثبت نمایید تا لینک تسویه آنلاین برای مشتری فعال شود.</span>
-              </div>
-              <div className="form-grid">
-                <Field label="باتری تعویض‌شده (از انبار)">
-                  <select
-                    className="input"
-                    value={rep.batteryId}
-                    onChange={(e) => {
-                      const bId = e.target.value;
-                      const found = (state.batteries || []).find((x) => x.id === bId);
-                      setRep({ ...rep, batteryId: bId, price: found ? found.price : rep.price });
-                    }}
-                  >
-                    <option value="">بدون تعویض (فقط سرویس راه‌اندازی)</option>
-                    {(state.batteries || []).filter((b) => b.active).map((b) => (
-                      <option key={b.id} value={b.id}>{b.brand} {b.model} — {fmtToman(b.price)}</option>
-                    ))}
-                  </select>
-                </Field>
-                <Field label="وضعیت باتری قبلی">
-                  <select className="input" value={rep.oldState} onChange={(e) => setRep({ ...rep, oldState: e.target.value })}>
-                    {OLD_STATES.map((o) => <option key={o}>{o}</option>)}
-                  </select>
-                </Field>
-                <Field label="مبلغ نهایی صورت‌حساب (تومان)" className="span2">
-                  <input
-                    className="input"
-                    type="number"
-                    value={rep.price}
-                    onChange={(e) => setRep({ ...rep, price: e.target.value })}
-                    placeholder="مثلاً: 4150000"
-                  />
-                </Field>
-                <Field label="یادداشت فنی امدادگر" className="span2">
-                  <textarea
-                    className="input"
-                    rows={2}
-                    value={rep.note}
-                    onChange={(e) => setRep({ ...rep, note: e.target.value })}
-                    placeholder="مثلاً: باتری نصب و دینام تست شد، ولتاژ شارژ ۱۴.۲ ولت سالم بود."
-                  />
-                </Field>
-              </div>
+            <div className="form-grid">
+              <Field label="باتری تعویض‌شده (از انبار)">
+                <select
+                  className="input"
+                  value={rep.batteryId}
+                  onChange={(e) => {
+                    const bId = e.target.value;
+                    const found = (state.batteries || []).find((x) => x.id === bId);
+                    setRep({ ...rep, batteryId: bId, price: found ? found.price : 350000 });
+                  }}
+                >
+                  <option value="">بدون تعویض (فقط سرویس راه‌اندازی)</option>
+                  {(state.batteries || []).filter((b) => b.active !== false).map((b) => (
+                    <option key={b.id} value={b.id}>{b.brand} {b.model} — {fmtToman(b.price)}</option>
+                  ))}
+                </select>
+              </Field>
+              <Field label="وضعیت باتری قبلی">
+                <select className="input" value={rep.oldState} onChange={(e) => setRep({ ...rep, oldState: e.target.value })}>
+                  {OLD_STATES.map((o) => <option key={o}>{o}</option>)}
+                </select>
+              </Field>
+              <Field label="مبلغ نهایی صورت‌حساب (تومان)" className="span2">
+                <input
+                  className="input"
+                  type="number"
+                  min={0}
+                  step={10000}
+                  value={rep.price}
+                  onChange={(e) => setRep({ ...rep, price: e.target.value })}
+                  placeholder={rep.batteryId ? 'مثلاً: 4150000' : 'مثلاً: 350000 (اجرت راه‌اندازی)'}
+                />
+              </Field>
+              <Field label="یادداشت فنی امدادگر" className="span2">
+                <textarea
+                  className="input"
+                  rows={2}
+                  value={rep.note}
+                  onChange={(e) => setRep({ ...rep, note: e.target.value })}
+                  placeholder="مثلاً: باتری نصب و دینام تست شد، ولتاژ شارژ ۱۴.۲ ولت سالم بود."
+                />
+              </Field>
             </div>
-            <div className="modal-foot">
-              <Btn variant="ghost" onClick={() => setReportFor(null)}>انصراف</Btn>
-              <Btn variant="green" icon="check" onClick={submitReport}>ثبت نهایی قیمت و بستن پرونده</Btn>
-            </div>
-          </div>
-        </div>
-      )}
+          </>
+        )}
+      </Modal>
     </div>
   );
 }

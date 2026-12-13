@@ -102,15 +102,34 @@ export default function Payments() {
       )}
 
       {/* مودال مشاهده فیش */}
-      <Modal open={!!viewing} onClose={() => setViewing(null)} width={520} title="بررسی فیش واریز"
-        footer={viewing && <>
-          {viewing.status !== 'rejected' && <Btn variant="ghost" onClick={() => { setRejectNote(''); setViewing(null); }}>بستن</Btn>}
-          <Btn variant="green" icon="check" onClick={() => approve(viewing)}>تایید پرداخت</Btn>
-          <span style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
-            <input className="input" style={{ width: 170 }} value={rejectNote} onChange={(e) => setRejectNote(e.target.value)} placeholder="دلیل رد (اختیاری)" />
-            <Btn variant="red" icon="x" onClick={() => reject(viewing)}>رد</Btn>
-          </span>
-        </>}>
+      <Modal
+        open={!!viewing}
+        onClose={() => setViewing(null)}
+        width={520}
+        title="بررسی فیش واریز"
+        footer={
+          viewing && (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 10, width: '100%' }}>
+              <div style={{ display: 'flex', gap: 8, width: '100%', flexWrap: 'wrap' }}>
+                <input
+                  className="input"
+                  style={{ flex: '1 1 170px', minWidth: 0 }}
+                  value={rejectNote}
+                  onChange={(e) => setRejectNote(e.target.value)}
+                  placeholder="دلیل رد (اختیاری)"
+                />
+                <Btn variant="red" icon="x" onClick={() => reject(viewing)}>رد</Btn>
+              </div>
+              <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end', flexWrap: 'wrap', width: '100%' }}>
+                {viewing.status !== 'rejected' && (
+                  <Btn variant="ghost" onClick={() => { setRejectNote(''); setViewing(null); }}>بستن</Btn>
+                )}
+                <Btn variant="green" icon="check" onClick={() => approve(viewing)}>تایید پرداخت</Btn>
+              </div>
+            </div>
+          )
+        }
+      >
         {viewing && (
           <>
             <div className="summary-box" style={{ marginBottom: 14 }}>
@@ -119,7 +138,13 @@ export default function Payments() {
               <div className="sum-row"><span>مبلغ</span><b>{fmtToman(viewing.amount)}</b></div>
               <div className="sum-row"><span>زمان ثبت</span><b>{dt(viewing.at)}</b></div>
             </div>
-            <img src={viewing.receipt} alt="فیش واریز" style={{ width: '100%', borderRadius: 14, border: '1px solid var(--line)' }} />
+            {(viewing.receipt || viewing.receiptDataUrl) ? (
+              <img src={viewing.receipt || viewing.receiptDataUrl} alt="فیش واریز" style={{ width: '100%', borderRadius: 14, border: '1px solid var(--line)' }} />
+            ) : (
+              <div className="note-box" style={{ justifyContent: 'center', color: 'var(--muted)' }}>
+                تصویر فیش برای این تراکنش پیوست نشده است (شماره پیگیری: <b dir="ltr">{viewing.refCode || '—'}</b>)
+              </div>
+            )}
           </>
         )}
       </Modal>

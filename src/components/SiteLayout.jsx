@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { NavLink, Link, Outlet, useLocation } from 'react-router-dom';
 import { useStore } from '../lib/store';
 import { Icon, Logo, Btn } from './ui';
-import { toFa, cn } from '../lib/utils';
+import { toFa, cn, telHref, waHref } from '../lib/utils';
 import Chatbot from './Chatbot';
 import Preloader from './Preloader';
 import VpnBanner from './VpnBanner';
@@ -58,7 +58,7 @@ function SpeedDial({ phone, onMenu }) {
     { icon: 'sparkle', label: 'پشتیبان هوشمند آنلاین', action: () => window.dispatchEvent(new CustomEvent('open-chatbot')), cls: 'sd-amber' },
     { icon: 'box', label: `صندوق باتری${cartCount > 0 ? ` (${toFa(cartCount)})` : ''}`, action: () => setCartOpen(true), cls: 'sd-blue' },
     { icon: 'globe', label: 'راهنمای گام‌به‌گام سامانه', action: () => window.dispatchEvent(new CustomEvent('open-tour')), cls: 'sd-blue' },
-    { icon: 'phone', label: 'تماس فوری با امداد', href: `tel:${(phone || '').replace(/\s/g, '')}`, cls: 'sd-green' },
+    { icon: 'phone', label: 'تماس فوری با امداد', href: telHref(phone), cls: 'sd-green' },
     { icon: 'menu', label: 'فهرست کامل بخش‌ها', action: onMenu, cls: 'sd-navy' }
   ];
   return (
@@ -134,7 +134,7 @@ export default function SiteLayout() {
             {NAV.map((n) => <NavLink key={n.to} to={n.to} end={n.to === '/'}>{n.label}</NavLink>)}
           </nav>
           <div className="header-cta">
-            <a className="phone-chip" href={`tel:${s.emergencyPhone.replace(/\s/g, '')}`} title="تماس مستقیم با امداد">
+            <a className="phone-chip" href={telHref(s.emergencyPhone)} title="تماس مستقیم با امداد">
               <Icon name="phone" size={15} /><span>{toFa(s.emergencyPhone)}</span>
             </a>
 
@@ -193,7 +193,7 @@ export default function SiteLayout() {
             🧭 راهنمای گام‌به‌گام سامانه
           </button>
           <div style={{ marginTop: 'auto', display: 'flex', flexDirection: 'column', gap: 10, paddingTop: 18 }}>
-            <a className="phone-chip" style={{ justifyContent: 'center', display: 'inline-flex' }} href={`tel:${s.emergencyPhone.replace(/\s/g, '')}`}>
+            <a className="phone-chip" style={{ justifyContent: 'center', display: 'inline-flex' }} href={telHref(s.emergencyPhone)}>
               <Icon name="phone" size={16} />{toFa(s.emergencyPhone)}
             </a>
             <Btn to="/emergency" variant="red" icon="bolt" onClick={() => setOpen(false)}>درخواست امداد فوری</Btn>
@@ -317,8 +317,8 @@ function Footer() {
             <div className="socials">
               <a href={`https://instagram.com/${(s.instagram || '').replace(/^@/, '')}`} target="_blank" rel="noreferrer" aria-label="اینستاگرام"><Icon name="instagram" size={19} /></a>
               <a href={`https://t.me/${(s.telegram || '').replace(/^@/, '')}`} target="_blank" rel="noreferrer" aria-label="تلگرام"><Icon name="telegram" size={19} /></a>
-              <a href={`https://wa.me/98${(s.whatsapp || '').replace(/\D/g, '').replace(/^0/, '')}`} target="_blank" rel="noreferrer" aria-label="واتساپ"><Icon name="whatsapp" size={19} /></a>
-              <a href={`tel:${(s.officePhone || '').replace(/\s/g, '')}`} aria-label="تلفن دفتر"><Icon name="phone" size={19} /></a>
+              <a href={waHref(s.whatsapp)} target="_blank" rel="noreferrer" aria-label="واتساپ"><Icon name="whatsapp" size={19} /></a>
+              <a href={telHref(s.officePhone)} aria-label="تلفن دفتر"><Icon name="phone" size={19} /></a>
             </div>
           </div>
           <div>

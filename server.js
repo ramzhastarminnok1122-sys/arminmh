@@ -159,9 +159,12 @@ function normalizeObfuscatedPersian(text) {
     .replace(/(.)\1{2,}/g, '$1');
 }
 
+const SAFE_HARBOUR_RE = /اسکله(?:‌?ها|‌?ای)?/g;
+
 function checkProfanity(text) {
   const raw = String(text || '').trim();
-  const squashed = normalizeObfuscatedPersian(raw);
+  const sanitizedRaw = raw.replace(SAFE_HARBOUR_RE, ' ');
+  const squashed = normalizeObfuscatedPersian(sanitizedRaw);
   for (let i = 0; i < BAD_PATTERNS_FA.length; i++) {
     const cleanW = normalizeObfuscatedPersian(BAD_PATTERNS_FA[i]);
     if (cleanW && squashed.indexOf(cleanW) !== -1) {
@@ -181,7 +184,7 @@ function checkProfanity(text) {
 
 /* ---------- API سلامت، پروکسی نقشه بدون وی‌پی‌ان و تشخیص شبکه ---------- */
 app.get('/api/health', function (req, res) {
-  res.json({ ok: true, app: 'emdad-battery', version: '18.0.0', ts: Date.now() });
+  res.json({ ok: true, app: 'emdad-battery', version: '18.1.0', ts: Date.now() });
 });
 
 const TILE_CACHE_DIR = path.join(DATA_DIR, 'tile-cache');
@@ -476,6 +479,225 @@ app.get('/api/db', function (req, res) {
   res.json(null);
 });
 
+const STATUS_RANK_SRV = { new: 0, reviewing: 1, assigned: 2, enroute: 3, arrived: 4, done: 5 };
+const TX_COLLECTIONS = ['requests', 'orders', 'payments', 'users', 'garage', 'messages', 'reviews'];
+
+function itemTs(x) {
+  if (!x || typeof x !== 'object') return 0;
+  return Number(x.updatedAt || x.doneAt || x.arrivedAt || x.enrouteAt || x.paidAt || x.createdAt || x.at || 0);
+}
+
+function mergeUniqueArrayByKey(a, b, keyFn, sortFn) {
+  const map = new Map();
+  const listA = Array.isArray(a) ? a : [];
+  const listB = Array.isArray(b) ? b : [];
+  for (let i = 0; i < listA.length; i++) {
+    const it = listA[i];
+    if (it && typeof it === 'object') map.set(keyFn(it, 'a' + i), it);
+  }
+  for (let j = 0; j < listB.length; j++) {
+    const it2 = listB[j];
+    if (it2 && typeof it2 === 'object') {
+      const k = keyFn(it2, 'b' + j);
+      const prev = map.get(k);
+      map.set(k, prev ? Object.assign({}, prev, it2) : it2);
+    }
+  }
+  const out = Array.from(map.values());
+  if (sortFn) out.sort(sortFn);
+  return out;
+}
+
+function mergeRequestRecord(diskReq, incReq, isStaleBase) {
+  const dTs = itemTs(diskReq);
+  const iTs = itemTs(incReq);
+  const incNewer = iTs > dTs || (!isStaleBase && iTs === dTs);
+  const merged = incNewer ? Object.assign({}, diskReq, incReq) : Object.assign({}, incReq, diskReq);
+
+  merged.chat = mergeUniqueArrayByKey(
+    diskReq.chat,
+    incReq.chat,
+    function (m, fb) { return String(m.id || (m.at + ':' + (m.text || '')) || fb); },
+    function (x, y) { return Number(x.at || 0) - Number(y.at || 0); }
+  );
+  merged.timeline = mergeUniqueArrayByKey(
+    diskReq.timeline,
+    incReq.timeline,
+    function (t, fb) { return String(t.status || fb); },
+    function (x, y) { return Number(x.at || 0) - Number(y.at || 0); }
+  );
+  if (Array.isArray(diskReq.internalNotes) || Array.isArray(incReq.internalNotes)) {
+    merged.internalNotes = mergeUniqueArrayByKey(
+      diskReq.internalNotes,
+      incReq.internalNotes,
+      function (n, fb) { return String(n.id || (n.at + ':' + (n.text || '')) || fb); },
+      function (x, y) { return Number(x.at || 0) - Number(y.at || 0); }
+    );
+  }
+
+  if (diskReq.report && !incReq.report && !incReq.__clearReport) {
+    merged.report = diskReq.report;
+  } else if (diskReq.report && incReq.report) {
+    merged.report = Number(incReq.report.at || 0) >= Number(diskReq.report.at || 0) ? incReq.report : diskReq.report;
+  }
+
+  const dDep = diskReq.deposit || {};
+  const iDep = incReq.deposit || {};
+  const dDepSettled = Boolean(dDep.paid || dDep.status === 'approved' || dDep.status === 'waived');
+  const iDepSettled = Boolean(iDep.paid || iDep.status === 'approved' || iDep.status === 'waived');
+  if (dDepSettled && !iDepSettled && !incNewer) {
+    merged.deposit = dDep;
+  } else if (dDepSettled && iDep.status === 'pending') {
+    merged.deposit = dDep;
+  }
+
+  if ((diskReq.invoicePaid || incReq.invoicePaid) && !(incNewer && incReq.invoiceRejected)) {
+    merged.invoicePaid = true;
+    merged.paymentRef = incReq.paymentRef || diskReq.paymentRef;
+    merged.paidAt = incReq.paidAt || diskReq.paidAt;
+  }
+
+  if (isStaleBase && !incNewer) {
+    const dRank = STATUS_RANK_SRV[diskReq.status] != null ? STATUS_RANK_SRV[diskReq.status] : 0;
+    const iRank = STATUS_RANK_SRV[incReq.status] != null ? STATUS_RANK_SRV[incReq.status] : 0;
+    if (dRank >= iRank) {
+      merged.status = diskReq.status;
+      merged.technicianId = diskReq.technicianId !== undefined ? diskReq.technicianId : merged.technicianId;
+      merged.enrouteAt = diskReq.enrouteAt || merged.enrouteAt;
+      merged.arrivedAt = diskReq.arrivedAt || merged.arrivedAt;
+      merged.doneAt = diskReq.doneAt || merged.doneAt;
+    }
+  }
+  merged.updatedAt = Math.max(dTs, iTs, Number(merged.updatedAt || 0));
+  return merged;
+}
+
+function isOrderPaid(o) {
+  if (!o) return false;
+  const st = String(o.status || '');
+  return Boolean(o.paid || o.paymentRef || o.paidAt || st.indexOf('پرداخت شد') === 0 || st === 'ارسال شد' || st === 'تحویل و نصب شد');
+}
+
+function mergeOrderRecord(diskOrd, incOrd, isStaleBase) {
+  const dTs = itemTs(diskOrd);
+  const iTs = itemTs(incOrd);
+  const incNewer = iTs > dTs || (!isStaleBase && iTs === dTs);
+  const merged = incNewer ? Object.assign({}, diskOrd, incOrd) : Object.assign({}, incOrd, diskOrd);
+  if (isOrderPaid(diskOrd) && !isOrderPaid(incOrd) && incOrd.status === 'در انتظار پرداخت') {
+    merged.paid = diskOrd.paid || true;
+    merged.status = diskOrd.status;
+    merged.paymentRef = diskOrd.paymentRef;
+    merged.paidAt = diskOrd.paidAt;
+  }
+  merged.updatedAt = Math.max(dTs, iTs, Number(merged.updatedAt || 0));
+  return merged;
+}
+
+function mergeCollection(collName, diskArr, incArr, deletedSet, isStaleBase) {
+  const dList = Array.isArray(diskArr) ? diskArr : [];
+  const iList = Array.isArray(incArr) ? incArr : [];
+  const dMap = new Map();
+  for (let i = 0; i < dList.length; i++) {
+    const it = dList[i];
+    if (it && it.id && !deletedSet.has(collName + ':' + it.id)) dMap.set(it.id, it);
+  }
+  const seenIds = new Set();
+  const seenPayRefs = new Set();
+  const out = [];
+
+  function pushItem(rec) {
+    if (!rec || !rec.id || deletedSet.has(collName + ':' + rec.id) || seenIds.has(rec.id)) return;
+    if (collName === 'payments' && (rec.trackId || rec.refNumber)) {
+      const pKey = String(rec.kind || '') + ':' + String(rec.refId || '') + ':' + String(rec.trackId || rec.refNumber);
+      if (seenPayRefs.has(pKey)) return;
+      seenPayRefs.add(pKey);
+    }
+    seenIds.add(rec.id);
+    out.push(rec);
+  }
+
+  for (let j = 0; j < iList.length; j++) {
+    const inc = iList[j];
+    if (!inc || !inc.id || deletedSet.has(collName + ':' + inc.id)) continue;
+    const disk = dMap.get(inc.id);
+    if (!disk) {
+      pushItem(inc);
+    } else if (collName === 'requests') {
+      pushItem(mergeRequestRecord(disk, inc, isStaleBase));
+    } else if (collName === 'orders') {
+      pushItem(mergeOrderRecord(disk, inc, isStaleBase));
+    } else {
+      const incNewer = itemTs(inc) > itemTs(disk) || (!isStaleBase && itemTs(inc) === itemTs(disk));
+      pushItem(incNewer ? Object.assign({}, disk, inc) : Object.assign({}, inc, disk));
+    }
+  }
+  dMap.forEach(function (diskItem, id) {
+    if (!seenIds.has(id)) pushItem(diskItem);
+  });
+  return out;
+}
+
+function mergeDbPayloads(diskDb, incomingRaw) {
+  const now = Date.now();
+  const incoming = Object.assign({}, incomingRaw);
+  const changedKeys = Array.isArray(incoming.__changedKeys) ? incoming.__changedKeys : null;
+  const baseRev = Number(incoming.__baseRev) || 0;
+  const forceReset = Boolean(incoming.__forceReset);
+  delete incoming.__changedKeys;
+  delete incoming.__baseRev;
+  delete incoming.__forceReset;
+
+  if (!diskDb || typeof diskDb !== 'object' || forceReset) {
+    incoming.__rev = (diskDb && Number(diskDb.__rev) ? Number(diskDb.__rev) : 0) + 1;
+    incoming.__deleted = [];
+    return incoming;
+  }
+
+  const diskRev = Number(diskDb.__rev) || 0;
+  const isStaleBase = diskRev > 0 && baseRev < diskRev;
+  const changedSet = changedKeys ? new Set(changedKeys) : null;
+
+  const delCombined = []
+    .concat(Array.isArray(diskDb.__deleted) ? diskDb.__deleted : [])
+    .concat(Array.isArray(incoming.__deleted) ? incoming.__deleted : [])
+    .filter(function (d) { return d && d.coll && d.id && (now - Number(d.at || now)) < 24 * 3600 * 1000; });
+  const delMap = new Map();
+  for (let i = 0; i < delCombined.length; i++) {
+    const entry = delCombined[i];
+    delMap.set(entry.coll + ':' + entry.id, entry);
+  }
+  const deletedList = Array.from(delMap.values()).slice(-300);
+  const deletedSet = new Set(deletedList.map(function (d) { return d.coll + ':' + d.id; }));
+
+  const out = Object.assign({}, diskDb);
+  const allKeys = new Set(Object.keys(diskDb).concat(Object.keys(incoming)));
+  allKeys.forEach(function (k) {
+    if (k === '__rev' || k === '__deleted') return;
+    if (TX_COLLECTIONS.indexOf(k) !== -1) {
+      out[k] = mergeCollection(k, diskDb[k], incoming[k], deletedSet, isStaleBase);
+      return;
+    }
+    if (isStaleBase && changedSet && !changedSet.has(k) && diskDb[k] !== undefined) {
+      out[k] = diskDb[k];
+      return;
+    }
+    if (incoming[k] !== undefined) {
+      if (Array.isArray(incoming[k])) {
+        out[k] = incoming[k].filter(function (it) {
+          return !(it && it.id && deletedSet.has(k + ':' + it.id));
+        });
+      } else {
+        out[k] = incoming[k];
+      }
+    }
+  });
+
+  out.__v = Math.max(Number(diskDb.__v) || 18, Number(incoming.__v) || 18);
+  out.__rev = diskRev + 1;
+  out.__deleted = deletedList;
+  return out;
+}
+
 app.post('/api/db', function (req, res) {
   if (!req.body || typeof req.body !== 'object') {
     return res.status(400).json({ ok: false, error: 'Invalid database payload' });
@@ -485,15 +707,35 @@ app.post('/api/db', function (req, res) {
     // جلوگیری از بازنویسی دیتابیس جدید توسط تب‌های کش‌شده قدیمی مرورگر
     return res.json({ ok: true, skippedStaleVersion: incomingVer });
   }
-  let payload = '';
-  try {
-    payload = JSON.stringify(req.body);
-  } catch (e) {
-    return res.status(400).json({ ok: false, error: 'Serialization failed' });
-  }
-  writeDbAtomic(payload)
-    .then(function () {
-      res.json({ ok: true });
+  dbWriteChain = dbWriteChain.catch(function () {}).then(function () {
+    const diskDb = readDbSync();
+    const merged = mergeDbPayloads(diskDb, req.body);
+    const payload = JSON.stringify(merged);
+    return new Promise(function (resolve, reject) {
+      const tempFile = DB_FILE + '.tmp';
+      fs.writeFile(tempFile, payload, 'utf8', function (err) {
+        if (err) {
+          return fs.writeFile(DB_FILE, payload, 'utf8', function (errFallback) {
+            if (errFallback) return reject(errFallback);
+            resolve(merged);
+          });
+        }
+        fs.rename(tempFile, DB_FILE, function (errRename) {
+          if (errRename) {
+            return fs.writeFile(DB_FILE, payload, 'utf8', function (errFallback2) {
+              if (errFallback2) return reject(errFallback2);
+              resolve(merged);
+            });
+          }
+          resolve(merged);
+        });
+      });
+    });
+  });
+
+  dbWriteChain
+    .then(function (merged) {
+      res.json({ ok: true, rev: merged.__rev, db: merged });
     })
     .catch(function (err) {
       res.status(500).json({ ok: false, error: err && err.message ? err.message : 'Write failed' });

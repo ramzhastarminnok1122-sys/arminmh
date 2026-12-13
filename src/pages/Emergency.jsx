@@ -1,9 +1,9 @@
-import React, { useEffect, useMemo, useState } from 'react';
-import { useNavigate, useSearchParams, Navigate } from 'react-router-dom';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { useNavigate, useSearchParams, useLocation, Navigate } from 'react-router-dom';
 import { useStore } from '../lib/store';
 import { Btn, Icon, Field } from '../components/ui';
 import RealChabaharMap from '../components/RealChabaharMap';
-import { cn, toFa, uid, reqCode, addrError, declError, aiCheckLocation, aiCheckVehicle, BRAND_GROUPS, VEHICLE_DB, getBestTech } from '../lib/utils';
+import { cn, toFa, uid, reqCode, addrError, declError, aiCheckLocation, aiCheckVehicle, BRAND_GROUPS, VEHICLE_DB, getBestTech, telHref } from '../lib/utils';
 import { notifyOwner } from '../lib/notify';
 
 const PROBLEMS = [
@@ -16,13 +16,28 @@ const PROBLEMS = [
 const STEPS = ['مشکل و خودرو', 'نقشه آنلاین و تأیید آدرس', 'بیعانه و اعزام فوری'];
 const CUST_KEY = 'chb_customer';
 
+function resolveInitialProblem(raw) {
+  const s = String(raw || '').trim();
+  if (!s) return '';
+  if (PROBLEMS.some((p) => p.key === s)) return s;
+  if (/تعویض|نصب|خرید|سنگین|تریلی|لنج/.test(s)) return 'نیاز به تعویض باتری';
+  if (/تست|دینام|بررسی|عیب/.test(s)) return 'تست باتری و دینام';
+  if (/روشن|استارت/.test(s)) return 'روشن نمی‌شود';
+  if (/خوابیده|امداد|باتری|کمکی/.test(s)) return 'باتری خوابیده';
+  return 'سایر موارد برق';
+}
+
 export default function Emergency() {
   const { state, update, toast } = useStore();
   const nav = useNavigate();
+  const locRoute = useLocation();
   const [sp] = useSearchParams();
+  const wizardRef = useRef(null);
+  const didMountRef = useRef(false);
 
   const isTourMode = sp.get('tour') === '1';
   const tourStepParam = Number(sp.get('tstep') || 0);
+  const rawServiceParam = sp.get('problem') || sp.get('service') || '';
 
   const [step, setStep] = useState(() => (isTourMode ? Math.min(2, Math.max(0, tourStepParam)) : 0));
   const [touched, setTouched] = useState(false);
@@ -45,11 +60,12 @@ export default function Emergency() {
       }
     } catch {}
     return {
-      problem: sp.get('problem') || (isTourMode ? 'باتری خوابیده' : ''),
+      problem: resolveInitialProblem(rawServiceParam) || (isTourMode ? 'باتری خوابیده' : ''),
       brand: isTourMode ? 'پژو' : '',
       model: isTourMode ? 'پارس' : '',
       garageId: null,
       loc: preLoc,
+      note: '',
       decl: ''
     };
   });
@@ -61,17 +77,38 @@ export default function Emergency() {
     }
   }, [isTourMode, tourStepParam]);
 
+  useEffect(() => {
+    if (!rawServiceParam) return;
+    const mapped = resolveInitialProblem(rawServiceParam);
+    if (mapped) setF((prev) => (prev.problem ? prev : { ...prev, problem: mapped }));
+  }, [rawServiceParam]);
+
+  useEffect(() => {
+    if (!didMountRef.current) {
+      didMountRef.current = true;
+      return;
+    }
+    if (wizardRef.current) {
+      const y = wizardRef.current.getBoundingClientRect().top + window.scrollY - 84;
+      window.scrollTo({ top: Math.max(0, y), behavior: 'smooth' });
+    } else {
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+  }, [step]);
+
   const rawAcct = useMemo(() => {
     try { return JSON.parse(localStorage.getItem(CUST_KEY)) || null; } catch { return null; }
   }, []);
 
-  if (!rawAcct && !isTourMode) return <Navigate to="/auth?next=/emergency" replace />;
+  const authNextTarget = encodeURIComponent(locRoute.pathname + (locRoute.search || ''));
+  if (!rawAcct && !isTourMode) return <Navigate to={`/auth?next=${authNextTarget}`} replace />;
   const acct = rawAcct || { id: 'tour', name: 'مهمان راهنما', phone: '09150000000' };
 
   const myGarage = (state.garage || []).filter((g) => g.phone === acct.phone);
   const lastReq = (state.requests || []).filter((r) => r.phone === acct.phone).sort((a, b) => b.createdAt - a.createdAt)[0];
 
-  const picked = Boolean((f.loc.lat && f.loc.lng) || (f.loc.x && f.loc.y));
+  const hasExactCoords = Boolean(f.loc.lat != null && f.loc.lng != null);
+  const picked = Boolean(hasExactCoords || (f.loc.x && f.loc.y));
   const locErr = addrError(f.loc.desc, picked);
   const declT = f.decl.trim();
   const declErrV = declT.length > 0 ? declError(declT) : null;
@@ -82,13 +119,13 @@ export default function Emergency() {
   );
   const modelUnknown = veh?.modelState === 'unknown';
   const modelBad = veh?.modelState === 'bad';
-  const vehOk = !!f.garageId || (!!f.brand && !!f.model && !modelBad && (!modelUnknown || modelOverride));
+  const vehOk = !!f.garageId || (!!f.brand && !!f.model.trim() && !modelBad && (!modelUnknown || modelOverride));
 
   const valid = useMemo(() => [
     !!f.problem && vehOk,
     !locErr && (picked || f.loc.desc.trim().length >= 10),
     !declErrV
-  ], [f, locErr, declErrV, picked, vehOk]);
+  ], [f.problem, f.loc.desc, locErr, declErrV, picked, vehOk]);
 
   const s = state.settings;
   const offline = s.status === 'offline';
@@ -100,7 +137,19 @@ export default function Emergency() {
   const lim = s.limits || { maxActive: 3, maxDaily: 5 };
   const limitBlocked = !isTourMode && (activeCount >= (lim.maxActive || 3) || todayCount >= (lim.maxDaily || 5));
 
-  const next = () => { if (!valid[step]) { setTouched(true); return; } setTouched(false); setStep((x) => Math.min(2, x + 1)); };
+  const next = () => {
+    if (!valid[step]) {
+      setTouched(true);
+      if (step === 0 && modelUnknown && !modelOverride && f.model.trim()) {
+        toast('لطفاً تیک تأیید مدل سفارشی خودرو را فعال کنید.', 'error');
+      } else if (step === 1 && locErr) {
+        toast(locErr, 'error');
+      }
+      return;
+    }
+    setTouched(false);
+    setStep((x) => Math.min(2, x + 1));
+  };
   const back = () => { setTouched(false); setStep((x) => Math.max(0, x - 1)); };
 
   const likeLast = () => {
@@ -109,12 +158,13 @@ export default function Emergency() {
       problem: lastReq.problem || 'باتری خوابیده',
       brand: lastReq.vehicle?.brand || '', model: lastReq.vehicle?.model || '', garageId: null,
       loc: {
-        lat: lastReq.location?.lat ?? null,
-        lng: lastReq.location?.lng ?? null,
-        x: lastReq.location?.x ?? 445,
-        y: lastReq.location?.y ?? 300,
+        lat: lastReq.location?.approximate ? null : (lastReq.location?.lat ?? null),
+        lng: lastReq.location?.approximate ? null : (lastReq.location?.lng ?? null),
+        x: lastReq.location?.approximate ? null : (lastReq.location?.x ?? null),
+        y: lastReq.location?.approximate ? null : (lastReq.location?.y ?? null),
         desc: lastReq.location?.desc || ''
       },
+      note: lastReq.location?.note || '',
       decl: ''
     });
     setModelOverride(true); setCustomModel(false);
@@ -125,55 +175,76 @@ export default function Emergency() {
   const runAi = (loc = f.loc) => {
     const result = aiCheckLocation({
       desc: loc.desc,
-      point: loc.lat && loc.lng ? { lat: loc.lat, lng: loc.lng } : null
+      point: loc.lat != null && loc.lng != null ? { lat: loc.lat, lng: loc.lng } : null
     });
     setAi({ running: false, result });
   };
 
   const submit = () => {
     if (!rawAcct) {
-      nav('/auth?next=/emergency');
+      nav(`/auth?next=${authNextTarget}`);
       return;
     }
     if (navigator.onLine === false) { toast('شما آفلاین هستید. لطفاً اینترنت خود را بررسی کنید.', 'error'); return; }
     if (offline) { toast('در حال حاضر امکان ثبت آنلاین نیست؛ با شماره امداد تماس بگیرید.', 'error'); return; }
     if (limitBlocked) { toast('سقف درخواست‌های شما پر است؛ برای موارد فوری تماس بگیرید.', 'error'); return; }
-    if (!valid[0] || !valid[1] || !valid[2]) { setTouched(true); return; }
+    if (!valid[0]) {
+      setStep(0);
+      setTouched(true);
+      toast('لطفاً نوع مشکل و مشخصات خودرو را تکمیل کنید.', 'error');
+      return;
+    }
+    if (!valid[1]) {
+      setStep(1);
+      setTouched(true);
+      toast(locErr || 'لطفاً نشانی محل توقف خودرو را کامل‌تر بنویسید.', 'error');
+      return;
+    }
+    if (!valid[2]) {
+      setTouched(true);
+      toast(declErrV || 'لطفاً متن توضیحات را بررسی کنید.', 'error');
+      return;
+    }
 
     const g = (state.garage || []).find((x) => x.id === f.garageId);
-    const vehicle = g ? { brand: g.brand, model: g.model, year: g.year || '' } : { brand: f.brand, model: f.model, year: '' };
+    const vehicle = g ? { brand: g.brand, model: g.model, year: g.year || '' } : { brand: f.brand, model: f.model.trim(), year: '' };
     const code = reqCode();
     const check = ai?.result || aiCheckLocation({
       desc: f.loc.desc,
-      point: f.loc.lat && f.loc.lng ? { lat: f.loc.lat, lng: f.loc.lng } : null
+      point: hasExactCoords ? { lat: f.loc.lat, lng: f.loc.lng } : null
     });
     const defaultTech = getBestTech(state);
+    const nowTs = Date.now();
 
     const req = {
       id: uid(), code, name: acct.name, phone: acct.phone,
       problem: f.problem, vehicle,
       location: {
-        desc: f.loc.desc,
-        lat: f.loc.lat || 25.2919,
-        lng: f.loc.lng || 60.6430,
-        x: f.loc.x || 445,
-        y: f.loc.y || 300,
-        note: f.note
+        desc: f.loc.desc.trim(),
+        lat: hasExactCoords ? f.loc.lat : null,
+        lng: hasExactCoords ? f.loc.lng : null,
+        x: picked ? (f.loc.x || 445) : null,
+        y: picked ? (f.loc.y || 300) : null,
+        approximate: !hasExactCoords,
+        note: (f.note || '').trim()
       },
       declaration: declT,
       aiCheck: { confidence: check.confidence, area: check.area, flags: check.flags },
       vehCheck: veh ? { modelState: veh.modelState, suggestion: veh.suggestion, override: modelOverride } : null,
       deposit: dep.enabled && dep.amount > 0 ? { status: 'pending', amount: dep.amount } : { status: 'waived', amount: 0 },
-      status: 'new', createdAt: Date.now(),
-      timeline: [{ status: 'new', at: Date.now() }],
-      technicianId: defaultTech ? defaultTech.id : 'tc1', travel: 150 + Math.floor(Math.random() * 90),
+      status: 'new',
+      createdAt: nowTs,
+      updatedAt: nowTs,
+      timeline: [{ status: 'new', at: nowTs }],
+      technicianId: defaultTech ? defaultTech.id : null,
+      travel: 150 + Math.floor(Math.random() * 90),
       manualHold: false, internalNotes: [], report: null, chat: []
     };
 
     update((st) => {
       const exists = (st.garage || []).some((x) => x.phone === acct.phone && x.brand === vehicle.brand && x.model === vehicle.model);
       const garage = exists ? st.garage : [...(st.garage || []), { id: uid(), phone: acct.phone, brand: vehicle.brand, model: vehicle.model, year: '' }];
-      return { ...st, requests: [req, ...st.requests], garage };
+      return { ...st, requests: [req, ...(st.requests || [])], garage };
     });
 
     const isDepositPending = dep.enabled && dep.amount > 0;
@@ -192,7 +263,7 @@ export default function Emergency() {
     }
     notifyOwner(state, {
       title: '🚨 درخواست امداد جدید — ' + code,
-      body: `${acct.name} — ${acct.phone}\n${f.problem} — ${vehicle.brand} ${vehicle.model}\nموقعیت: ${req.location.desc}`
+      body: `${acct.name} — ${acct.phone}\n${f.problem} — ${vehicle.brand} ${vehicle.model}\nموقعیت: ${req.location.desc}${req.location.note ? ` (${req.location.note})` : ''}`
     });
     try { sessionStorage.removeItem('chb_prefill_loc'); } catch {}
     if (isDepositPending) {
@@ -204,7 +275,6 @@ export default function Emergency() {
     }
   };
 
-  const err = (ok) => touched && !ok;
   const modelList = VEHICLE_DB[f.brand] || [];
 
   return (
@@ -238,7 +308,7 @@ export default function Emergency() {
           </button>
         )}
 
-        <div className="wizard">
+        <div className="wizard" ref={wizardRef}>
           <div className="progress-steps" aria-label="مراحل درخواست">
             {STEPS.map((label, i) => (
               <div key={label} className={cn('pstep', i === step && 'active', i < step && 'done')}>
@@ -262,7 +332,7 @@ export default function Emergency() {
                     </button>
                   ))}
                 </div>
-                {err(!f.problem) && <p className="field-error" style={{ marginTop: 14 }}><Icon name="alert" size={14} /> لطفاً نوع مشکل را انتخاب کنید.</p>}
+                {touched && !f.problem && <p className="field-error" style={{ marginTop: 14 }}><Icon name="alert" size={14} /> لطفاً نوع مشکل را انتخاب کنید.</p>}
 
                 <div style={{ height: 1, background: 'var(--line)', margin: '20px 0' }} />
                 <div className="wiz-title" style={{ marginBottom: 14 }}><span className="svc-ic"><Icon name="car" size={22} /></span><div><h2>خودروی شما چیست؟</h2><p style={{ color: 'var(--muted)', fontSize: '.9rem' }}>از گاراژ من یا فهرست دکمه‌ای انتخاب کنید</p></div></div>
@@ -300,22 +370,55 @@ export default function Emergency() {
                           {modelList.map((mm) => (
                             <button key={mm} type="button" className={cn('chip', f.model === mm && !customModel && 'on')} onClick={() => { set({ model: mm }); setModelOverride(false); setCustomModel(false); }}>{mm}</button>
                           ))}
-                          <button type="button" className={cn('chip', customModel && 'on')} onClick={() => { setCustomModel(true); set({ model: '' }); }}><Icon name="edit" size={15} /> مدل دیگر</button>
+                          <button type="button" className={cn('chip', customModel && 'on')} onClick={() => { setCustomModel(true); set({ model: '' }); setModelOverride(false); }}><Icon name="edit" size={15} /> مدل دیگر</button>
                         </div>
                         {customModel && (
-                          <Field label="مدل خودرو را بنویسید" className="span2" error={modelBad && 'مدل معتبر وارد کنید'}>
-                            <input className={cn('input', modelBad && 'err')} value={f.model} onChange={(e) => { set({ model: e.target.value }); setModelOverride(false); }} placeholder="مثلاً: ۲۰۶ تیپ ۵" autoFocus />
-                          </Field>
+                          <div style={{ marginTop: 10 }}>
+                            <Field label="مدل خودرو را بنویسید" className="span2" error={modelBad && 'مدل معتبر وارد کنید'}>
+                              <input className={cn('input', modelBad && 'err')} value={f.model} onChange={(e) => { set({ model: e.target.value }); setModelOverride(false); }} placeholder="مثلاً: ۲۰۶ تیپ ۵" autoFocus />
+                            </Field>
+                            {modelUnknown && !modelBad && f.model.trim() && (
+                              <label
+                                style={{
+                                  display: 'inline-flex',
+                                  alignItems: 'center',
+                                  gap: 8,
+                                  marginTop: 10,
+                                  padding: '8px 12px',
+                                  borderRadius: 10,
+                                  background: 'var(--brand-soft)',
+                                  color: 'var(--brand)',
+                                  fontWeight: 700,
+                                  fontSize: '.86rem',
+                                  cursor: 'pointer'
+                                }}
+                              >
+                                <input
+                                  type="checkbox"
+                                  checked={modelOverride}
+                                  onChange={(e) => setModelOverride(e.target.checked)}
+                                />
+                                <span>تأیید می‌کنم مدل خودرو «{f.model.trim()}» صحیح است</span>
+                              </label>
+                            )}
+                          </div>
                         )}
                       </>
                     ) : (
-                      <Field label={`مدل / نوع ${f.brand}`} error={err(!f.model) && 'مدل را بنویسید'}>
-                        <input className={cn('input', err(!f.model) && 'err')} value={f.model} onChange={(e) => { set({ model: e.target.value }); setModelOverride(true); }} placeholder="مثلاً: کشنده، لنج، ژنراتور…" />
+                      <Field label={`مدل / نوع ${f.brand}`} error={touched && !f.model.trim() && 'مدل را بنویسید'}>
+                        <input className={cn('input', touched && !f.model.trim() && 'err')} value={f.model} onChange={(e) => { set({ model: e.target.value }); setModelOverride(true); }} placeholder="مثلاً: کشنده، لنج، ژنراتور…" />
                       </Field>
                     )}
                   </div>
                 )}
-                {err(f.problem && !vehOk) && <p className="field-error" style={{ marginTop: 12 }}><Icon name="alert" size={14} /> لطفاً مدل خودرو را نیز مشخص کنید.</p>}
+                {touched && !vehOk && (
+                  <p className="field-error" style={{ marginTop: 12 }}>
+                    <Icon name="alert" size={14} />{' '}
+                    {modelUnknown && !modelOverride && f.model.trim()
+                      ? 'لطفاً تیک تأیید مدل سفارشی خودرو را در بالا فعال کنید.'
+                      : 'لطفاً برند و مدل خودرو را نیز مشخص کنید.'}
+                  </p>
+                )}
               </>
             )}
 
@@ -344,20 +447,28 @@ export default function Emergency() {
                     runAi({ ...f.loc, lat: confirmed.lat, lng: confirmed.lng, desc: f.loc.desc || confirmed.addr });
                   }}
                   onAddressApproved={(approved) => {
+                    const finalDesc = (approved.desc || '').trim();
+                    const checkErr = addrError(finalDesc, true);
                     const merged = {
                       ...f.loc,
                       lat: approved.lat,
                       lng: approved.lng,
                       x: approved.x,
                       y: approved.y,
-                      desc: approved.desc,
-                      confirmed: true
+                      desc: finalDesc,
+                      confirmed: !checkErr
                     };
                     set({ loc: merged });
                     runAi(merged);
+                    if (checkErr) {
+                      setTouched(true);
+                      toast(checkErr, 'error');
+                      return false;
+                    }
                     toast('آدرس دقیق شما تأیید شد — انتقال به مرحله بیعانه و اعزام ✔');
                     setTouched(false);
                     setStep(2);
+                    return true;
                   }}
                 />
 
@@ -413,9 +524,15 @@ export default function Emergency() {
                     <span>موقعیت ثبت‌شده</span>
                     <b style={{ textAlign: 'left' }}>
                       {f.loc.desc || 'ثبت‌شده روی نقشه'}
-                      {f.loc.lat && f.loc.lng ? ` (${f.loc.lat.toFixed(4)}, ${f.loc.lng.toFixed(4)})` : ''}
+                      {hasExactCoords ? ` (${Number(f.loc.lat).toFixed(4)}, ${Number(f.loc.lng).toFixed(4)})` : ' (نشانی متنی بدون پین نقشه)'}
                     </b>
                   </div>
+                  {(f.note || '').trim() && (
+                    <div className="sum-row">
+                      <span>نشانه محل برای امدادگر</span>
+                      <b style={{ textAlign: 'left' }}>{f.note.trim()}</b>
+                    </div>
+                  )}
                   <div className="sum-row"><span>بیعانه حضور امدادگر</span><b>{dep.enabled ? `${toFa((dep.amount || 0).toLocaleString('en-US'))} تومان` : 'معاف'}</b></div>
                 </div>
                 <div style={{ marginTop: 14 }}>
@@ -440,7 +557,7 @@ export default function Emergency() {
           </div>
 
           <p style={{ textAlign: 'center', marginTop: 18, fontSize: '.88rem', color: 'var(--muted)' }}>
-            نیاز به هماهنگی تلفنی فوری دارید؟ <a href={`tel:${s.emergencyPhone.replace(/\s/g, '')}`} style={{ color: 'var(--red)', fontWeight: 800 }}>{toFa(s.emergencyPhone)}</a>
+            نیاز به هماهنگی تلفنی فوری دارید؟ <a href={telHref(s.emergencyPhone)} style={{ color: 'var(--red)', fontWeight: 800 }}>{toFa(s.emergencyPhone)}</a>
           </p>
         </div>
       </div>

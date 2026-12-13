@@ -1,4 +1,5 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { useStore } from '../lib/store';
 import { Icon, Empty, Reveal, Btn } from '../components/ui';
 import { cn, toFa, dOnly } from '../lib/utils';
@@ -13,6 +14,17 @@ export default function Gallery() {
   const list = useMemo(() => items
     .filter((i) => cat === 'all' || i.catId === cat)
     .sort((a, b) => b.at - a.at), [items, cat]);
+
+  useEffect(() => {
+    if (box == null) return;
+    const onKey = (e) => {
+      if (e.key === 'Escape') setBox(null);
+      else if (e.key === 'ArrowLeft' && list.length) setBox((b) => ((b ?? 0) + 1) % list.length);
+      else if (e.key === 'ArrowRight' && list.length) setBox((b) => ((b ?? 0) - 1 + list.length) % list.length);
+    };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [box, list.length]);
 
   const catName = (id) => cats.find((c) => c.id === id)?.name || 'عمومی';
 
@@ -51,10 +63,10 @@ export default function Gallery() {
       </div>
 
       {/* لایت‌باکس */}
-      {box != null && list[box] && (
-        <div className="lightbox" onClick={() => setBox(null)}>
-          <button className="lb-btn lb-close" aria-label="بستن"><Icon name="x" size={20} /></button>
-          <button className="lb-btn lb-prev" aria-label="قبلی" onClick={(e) => { e.stopPropagation(); setBox((box - 1 + list.length) % list.length); }}><Icon name="chevron" size={22} /></button>
+      {box != null && list[box] && createPortal(
+        <div className="lightbox" onClick={() => setBox(null)} role="dialog" aria-modal="true">
+          <button type="button" className="lb-btn lb-close" aria-label="بستن" onClick={(e) => { e.stopPropagation(); setBox(null); }}><Icon name="x" size={20} /></button>
+          <button type="button" className="lb-btn lb-prev" aria-label="قبلی" onClick={(e) => { e.stopPropagation(); setBox((box - 1 + list.length) % list.length); }}><Icon name="chevron" size={22} /></button>
           <figure onClick={(e) => e.stopPropagation()}>
             <img src={list[box].image} alt={list[box].title} />
             <figcaption>
@@ -62,8 +74,9 @@ export default function Gallery() {
               <span>{catName(list[box].catId)} — {dOnly(list[box].at)}</span>
             </figcaption>
           </figure>
-          <button className="lb-btn lb-next" aria-label="بعدی" onClick={(e) => { e.stopPropagation(); setBox((box + 1) % list.length); }}><Icon name="chevron" size={22} style={{ transform: 'scaleX(-1)' }} /></button>
-        </div>
+          <button type="button" className="lb-btn lb-next" aria-label="بعدی" onClick={(e) => { e.stopPropagation(); setBox((box + 1) % list.length); }}><Icon name="chevron" size={22} style={{ transform: 'scaleX(-1)' }} /></button>
+        </div>,
+        document.body
       )}
     </div>
   );

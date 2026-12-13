@@ -99,10 +99,15 @@ export default function RealChabaharMap({
   onApprovedRef.current = onAddressApproved;
 
   const [initLat, initLng] = resolveInitialLatLng(value);
-  const hasInitialPin = Boolean(
-    readOnly ||
-    (value && ((Number.isFinite(Number(value.lat)) && Number(value.lat) > 10) || value.desc))
+  const hasRealCoords = Boolean(
+    value &&
+    !value.approximate &&
+    Number.isFinite(Number(value.lat)) &&
+    Number(value.lat) > 10 &&
+    Number.isFinite(Number(value.lng)) &&
+    Number(value.lng) > 10
   );
+  const hasInitialPin = hasRealCoords;
 
   const [pinPlaced, setPinPlaced] = useState(hasInitialPin);
   const [coords, setCoords] = useState([initLat, initLng]);
@@ -113,6 +118,12 @@ export default function RealChabaharMap({
   const [tileMode, setTileMode] = useState('fast');
   const [resolvedAddress, setResolvedAddress] = useState(value?.desc || '');
   const [resolvingAddr, setResolvingAddr] = useState(false);
+
+  useEffect(() => {
+    if (typeof value?.desc === 'string' && value.desc !== resolvedAddress) {
+      setResolvedAddress(value.desc);
+    }
+  }, [value?.desc]);
 
   const curLat = coords[0];
   const curLng = coords[1];
@@ -314,9 +325,18 @@ export default function RealChabaharMap({
     if (!readOnly || !mapInstance.current) return;
     const [nLat, nLng] = resolveInitialLatLng(value);
     setCoords([nLat, nLng]);
-    ensureMarker(nLat, nLng);
-    try { mapInstance.current.setView([nLat, nLng], 15, { animate: false }); } catch {}
-  }, [readOnly, value?.lat, value?.lng, value?.x, value?.y]);
+    if (hasRealCoords) {
+      ensureMarker(nLat, nLng);
+      try { mapInstance.current.setView([nLat, nLng], 15, { animate: false }); } catch {}
+    } else {
+      if (markerInstance.current) {
+        try { markerInstance.current.remove(); } catch {}
+        markerInstance.current = null;
+      }
+      setPinPlaced(false);
+      try { mapInstance.current.setView([nLat, nLng], 13, { animate: false }); } catch {}
+    }
+  }, [readOnly, hasRealCoords, value?.lat, value?.lng, value?.x, value?.y]);
 
   const switchTileMode = (mode) => {
     setTileMode(mode);
@@ -387,8 +407,22 @@ export default function RealChabaharMap({
   };
 
   const handleFinalApprove = () => {
-    const finalDesc = (resolvedAddress || value?.desc || fallbackZoneLabel(curLat, curLng)).trim();
+    const rawDesc = typeof resolvedAddress === 'string' && resolvedAddress.trim()
+      ? resolvedAddress.trim()
+      : (typeof value?.desc === 'string' ? value.desc.trim() : '');
     const svgPt = latLngToLegacyXY(curLat, curLng);
+    if (onApprovedRef.current) {
+      const ok = onApprovedRef.current({
+        lat: curLat,
+        lng: curLng,
+        x: svgPt.x,
+        y: svgPt.y,
+        addr: rawDesc,
+        desc: rawDesc
+      });
+      if (ok === false) return;
+    }
+    const finalDesc = rawDesc || fallbackZoneLabel(curLat, curLng);
     setGpsStage('approved');
     if (onChangeRef.current) {
       onChangeRef.current({
@@ -402,16 +436,6 @@ export default function RealChabaharMap({
         confirmed: true
       });
     }
-    if (onApprovedRef.current) {
-      onApprovedRef.current({
-        lat: curLat,
-        lng: curLng,
-        x: svgPt.x,
-        y: svgPt.y,
-        addr: finalDesc,
-        desc: finalDesc
-      });
-    }
   };
 
   if (readOnly) {
@@ -420,19 +444,27 @@ export default function RealChabaharMap({
         <div className="rmap-canvas-wrap">
           <div ref={mapContainerRef} className="real-leaflet-canvas" style={{ height }} />
           <div className="rmap-live-links">
-            <span style={{ fontWeight: 800, color: 'var(--navy)', fontSize: '0.82rem' }}>
-              <Icon name="pin" size={14} /> موقعیت ثبت‌شده روی نقشه زنده چابهار
-            </span>
-            <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
-              <a href={googleMapsUrl} target="_blank" rel="noopener noreferrer" className="rmap-ext-link">
-                <Icon name="globe" size={13} />
-                <span>مسیریابی در Google Maps ↗</span>
-              </a>
-              <a href={osmUrl} target="_blank" rel="noopener noreferrer" className="rmap-ext-link">
-                <Icon name="map" size={13} />
-                <span>نقشه آنلاین ↗</span>
-              </a>
-            </div>
+            {hasRealCoords ? (
+              <>
+                <span style={{ fontWeight: 800, color: 'var(--navy)', fontSize: '0.82rem' }}>
+                  <Icon name="pin" size={14} /> موقعیت ثبت‌شده روی نقشه زنده چابهار
+                </span>
+                <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+                  <a href={googleMapsUrl} target="_blank" rel="noopener noreferrer" className="rmap-ext-link">
+                    <Icon name="globe" size={13} />
+                    <span>مسیریابی در Google Maps ↗</span>
+                  </a>
+                  <a href={osmUrl} target="_blank" rel="noopener noreferrer" className="rmap-ext-link">
+                    <Icon name="map" size={13} />
+                    <span>نقشه آنلاین ↗</span>
+                  </a>
+                </div>
+              </>
+            ) : (
+              <span style={{ fontWeight: 700, color: 'var(--muted)', fontSize: '0.8rem' }}>
+                <Icon name="pin" size={14} /> نشانی متنی ثبت‌شده توسط مشتری (پین دقیق روی نقشه انتخاب نشده است)
+              </span>
+            )}
           </div>
         </div>
       </div>
@@ -555,14 +587,22 @@ export default function RealChabaharMap({
           style={{ height }}
         />
         <div className="rmap-live-links">
-          <a href={googleMapsUrl} target="_blank" rel="noopener noreferrer" className="rmap-ext-link">
-            <Icon name="globe" size={13} />
-            <span>باز کردن در Google Maps ↗</span>
-          </a>
-          <span className="rmap-coord-readout" dir="ltr">
-            {curLat.toFixed(5)}, {curLng.toFixed(5)}
-            {gpsAccuracy ? ` (±${toFa(gpsAccuracy)}m)` : ''}
-          </span>
+          {readOnly && !hasRealCoords ? (
+            <span style={{ fontSize: '0.78rem', fontWeight: 700, color: 'var(--muted)' }}>
+              📍 نشانی متنی ثبت‌شده توسط مشتری (پین دقیق روی نقشه انتخاب نشده است)
+            </span>
+          ) : (
+            <>
+              <a href={googleMapsUrl} target="_blank" rel="noopener noreferrer" className="rmap-ext-link">
+                <Icon name="globe" size={13} />
+                <span>باز کردن در Google Maps ↗</span>
+              </a>
+              <span className="rmap-coord-readout" dir="ltr">
+                {curLat.toFixed(5)}, {curLng.toFixed(5)}
+                {gpsAccuracy ? ` (±${toFa(gpsAccuracy)}m)` : ''}
+              </span>
+            </>
+          )}
         </div>
       </div>
 
