@@ -167,7 +167,7 @@ export default function Account() {
                     <div style={{ fontSize: '.82rem', color: 'var(--muted)' }}>{dt(r.createdAt)} — {r.location.desc}</div>
                   </div>
                   <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
-                    {r.report && r.report.price > 0 && !r.invoicePaid && <Badge tone="amber">فاکتور پرداخت‌نشده</Badge>}
+                    {r.report && r.report.price > 0 && !r.invoicePaid && (() => { const dep = r.deposit || {}; const depPaid = dep.paid || dep.status === 'approved' || dep.status === 'paid'; const due = Math.max(0, Number(r.report.price || 0) - (depPaid ? Number(dep.amount || state.settings?.deposit?.amount || 0) : 0)); return due > 0 ? <Badge tone="amber">فاکتور پرداخت‌نشده — {fmtToman(due)}</Badge> : null; })()}
                     <StatusBadge status={r.status} />
                     <Link className="btn btn-ghost btn-sm" to={`/track/${r.code}`}>پیگیری</Link>
                   </div>
@@ -185,7 +185,8 @@ export default function Account() {
               myOrders.map((o) => {
                 const p = payStatus(o);
                 const isRejectedOrder = p?.status === 'rejected' || String(o.status || '').includes('رد شد');
-                const canPayOrder = o.status === 'در انتظار پرداخت' || isRejectedOrder;
+                const paidOrder = Boolean(o.paid || o.paymentRef || o.paidAt || p?.status === 'approved' || String(o.status || '').startsWith('پرداخت شد'));
+                const canPayOrder = !paidOrder && (o.status === 'در انتظار پرداخت' || isRejectedOrder);
                 return (
                   <div key={o.id} className="req-row">
                     <div>

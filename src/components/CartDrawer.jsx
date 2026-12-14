@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { useStore } from '../lib/store';
 import { Btn, Icon, Field, Badge } from './ui';
 import { cn, toFa, fmtToman, isMobile, normPhone, uid } from '../lib/utils';
@@ -13,6 +13,7 @@ export default function CartDrawer() {
     cart, cartOpen, setCartOpen, setCartQty, removeFromCart, clearCart, cartCount, cartTotal
   } = useStore();
   const nav = useNavigate();
+  const location = useLocation();
 
   const acct = (() => {
     try { return JSON.parse(localStorage.getItem(CUST_KEY)) || null; } catch { return null; }
@@ -28,24 +29,30 @@ export default function CartDrawer() {
   });
 
   React.useEffect(() => {
-    if (!cartOpen) return;
-    try {
-      const curAcct = JSON.parse(localStorage.getItem(CUST_KEY)) || null;
-      if (curAcct) {
-        setForm((prev) => ({
-          ...prev,
-          name: prev.name || curAcct.name || '',
-          phone: prev.phone || curAcct.phone || ''
-        }));
-      }
-    } catch { /* ignore */ }
-  }, [cartOpen]);
+    const syncCustomer = () => {
+      try {
+        const curAcct = JSON.parse(localStorage.getItem(CUST_KEY)) || null;
+        setForm(curAcct ? { name: curAcct.name || '', phone: curAcct.phone || '', address: '', note: '' } : { name: '', phone: '', address: '', note: '' });
+      } catch { setForm({ name: '', phone: '', address: '', note: '' }); }
+    };
+    window.addEventListener('customer_changed', syncCustomer);
+    window.addEventListener('storage', syncCustomer);
+    return () => { window.removeEventListener('customer_changed', syncCustomer); window.removeEventListener('storage', syncCustomer); };
+  }, []);
+
+  const routeKey = `${location.pathname}${location.search}${location.hash}`;
+  const previousRoute = React.useRef(routeKey);
+  React.useEffect(() => {
+    if (previousRoute.current !== routeKey) setCartOpen(false);
+    previousRoute.current = routeKey;
+  }, [routeKey, setCartOpen]);
 
   if (!cartOpen) return null;
 
   const finalPayable = cartTotal;
 
   const unavailableItems = cart.filter((it) => it.stock === 'out' || it.active === false);
+  const invalidPriceItems = cart.filter((it) => !Number.isFinite(Number(it.price)) || Number(it.price) <= 0);
   const validCart = cart.filter((it) => it.stock !== 'out' && it.active !== false);
   const validCount = validCart.reduce((s, it) => s + (it.qty || 1), 0);
   const totalAmps = validCart.reduce((s, it) => s + Number(it.capacity || 0) * (it.qty || 1), 0);
@@ -55,6 +62,15 @@ export default function CartDrawer() {
   const submitCartOrder = () => {
     if (!navigator.onLine) {
       toast('اتصال اینترنت برقرار نیست.', 'error');
+      return;
+    }
+    if (normPhone(form.phone) && (state.users || []).some((u) => normPhone(u.phone) === normPhone(form.phone) && u.blocked)) {
+      toast('امکان ثبت سفارش برای این شماره به‌دلیل محدودیت حساب وجود ندارد.', 'error');
+      return;
+    }
+    if (invalidPriceItems.length > 0) {
+      toast('قیمت یک یا چند باتری معتبر نیست؛ صندوق را به‌روزرسانی یا اقلام را حذف کنید.', 'error');
+      setStepCheckout(false);
       return;
     }
     if (unavailableItems.length > 0) {
@@ -264,7 +280,7 @@ export default function CartDrawer() {
                   className="cart-submit-btn"
                   style={{ flex: 1, justifyContent: 'center' }}
                   icon="check"
-                  disabled={unavailableItems.length > 0 || validCart.length === 0}
+                  disabled={unavailableItems.length > 0 || invalidPriceItems.length > 0 || validCart.length === 0}
                   onClick={() => setStepCheckout(true)}
                 >
                   ادامه و تکمیل آدرس ارسال
@@ -277,7 +293,7 @@ export default function CartDrawer() {
                 className="cart-submit-btn"
                 style={{ width: '100%', justifyContent: 'center' }}
                 icon="shield"
-                disabled={unavailableItems.length > 0 || validCart.length === 0}
+                disabled={unavailableItems.length > 0 || invalidPriceItems.length > 0 || validCart.length === 0}
                 onClick={submitCartOrder}
               >
                 ثبت نهایی و انتقال به درگاه زیبال

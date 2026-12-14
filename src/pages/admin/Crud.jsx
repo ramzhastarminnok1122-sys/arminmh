@@ -200,7 +200,8 @@ export default function Crud({ moduleKey }) {
 
   const savePriceInline = (it) => {
     const val = Number(priceEdit.val);
-    if (!val || val === it.price) { setPriceEdit(null); return; }
+    if (!Number.isFinite(val) || val <= 0) { toast('قیمت باتری باید عددی بزرگ‌تر از صفر باشد.', 'error'); return; }
+    if (val === Number(it.price)) { setPriceEdit(null); return; }
     upsert('batteries', { ...it, oldPrice: null, price: val });
     upsert('priceHistory', { id: uid(), batteryId: it.id, label: `${it.brand} ${it.model}`, at: Date.now(), old: it.price, price: val });
     setPriceEdit(null);
@@ -227,6 +228,9 @@ export default function Crud({ moduleKey }) {
       e.discount = '';
     }
     if (mod.coll === 'batteries') {
+      const positivePrice = Number(e.price);
+      if (!Number.isFinite(positivePrice) || positivePrice <= 0) { setTouched(true); toast('قیمت باتری باید عددی بزرگ‌تر از صفر باشد.', 'error'); return; }
+      e.price = positivePrice;
       e.oldPrice = null;
       const old = (state.batteries || []).find((b) => b.id === e.id);
       if (old && old.price !== e.price) {

@@ -12,6 +12,11 @@ export default function Pay() {
   const nav = useNavigate();
   const verifyHandledRef = useRef('');
 
+  useEffect(() => {
+    document.body.classList.add('pay-page-open');
+    return () => document.body.classList.remove('pay-page-open');
+  }, []);
+
   const rawSearch = typeof window !== 'undefined' ? new URLSearchParams(window.location.search) : new URLSearchParams();
   const cbKind = sp.get('kind') || rawSearch.get('kind');
   const cbOrderId = sp.get('orderId') || rawSearch.get('orderId');
@@ -252,10 +257,6 @@ export default function Pay() {
           });
 
           restoreCleanParams();
-          setTimeout(() => {
-            if (vKind === 'order' && orderId) nav('/account');
-            else if (orderId) nav('/track/' + String(orderId).toUpperCase());
-          }, 2000);
         } else {
           setGatewayModal(null);
           restoreCleanParams();
@@ -274,7 +275,7 @@ export default function Pay() {
       const p = (state.payments || []).find((x) => x.kind === 'order' && x.refId === order.id && x.status === 'approved');
       if (p) return p;
       const st = String(order.status || '');
-      if (order.paid || order.paymentRef || st.startsWith('پرداخت شد') || st === 'ارسال شد' || st === 'تحویل و نصب شد') {
+      if (order.paid || order.paymentRef || order.paidAt || st.startsWith('پرداخت شد')) {
         return {
           id: 'ord-' + order.id,
           kind: 'order',
@@ -330,7 +331,13 @@ export default function Pay() {
     return (state.payments || []).find((p) => p.kind === kind && p.refId === targetId && p.status === 'rejected') || null;
   }, [state.payments, order, req, kind]);
 
-  if (!isLoaded && (paramOrder || paramReq || isVerifyPending)) {
+  let activeCustomer = null;
+  try { activeCustomer = JSON.parse(localStorage.getItem('chb_customer') || 'null'); } catch { activeCustomer = null; }
+  const customerPhoneKey = String(activeCustomer?.phone || '').replace(/\D/g, '');
+  const openPayOrders = customerPhoneKey ? (state.orders || []).filter((o) => String(o.phone || '').replace(/\D/g, '') === customerPhoneKey && !o.paid && !o.paymentRef && !o.paidAt && !String(o.status || '').startsWith('پرداخت شد')) : [];
+  const openPayInvoices = customerPhoneKey ? (state.requests || []).filter((r) => { const paidDep = r.deposit?.paid || r.deposit?.status === 'approved' || r.deposit?.status === 'paid'; const due = Math.max(0, Number(r.report?.price || 0) - (paidDep ? Number(r.deposit?.amount || depStandardAmount) : 0)); return String(r.phone || '').replace(/\D/g, '') === customerPhoneKey && r.report && due > 0 && !r.invoicePaid && !((state.payments || []).some((p) => p.kind === 'service' && p.refId === r.code && p.status === 'approved')); }) : [];
+
+  if (!isLoaded && (paramOrder || paramReq || isVerifyPending || !kind)) {
     return (
       <div className="page">
         <div className="container" style={{ maxWidth: 640, textAlign: 'center', padding: '64px 20px' }}>
@@ -342,14 +349,17 @@ export default function Pay() {
 
   if (!kind) {
     return (
-      <div className="page">
-        <div className="container">
-          <Empty
-            icon="banknote"
-            title="صورت‌حسابی برای پرداخت یافت نشد"
-            desc="از حساب کاربری، فروشگاه باتری یا صفحه پیگیری، سفارش مورد نظر خود را انتخاب کنید."
-            action={<Btn to="/account" variant="primary" icon="user">حساب کاربری من</Btn>}
-          />
+      <div className="page pay-page">
+        <div className="container" style={{ maxWidth: 740 }}>
+          {(openPayOrders.length || openPayInvoices.length) ? (
+            <div className="admin-panel">
+              <div className="panel-head"><div><h2>پرداخت‌های باز شما</h2><p>سفارش‌ها و فاکتورهای پرداخت‌نشده مرتبط با حساب واردشده</p></div></div>
+              {openPayOrders.map((o) => <div className="req-row" key={o.id}><div><b>{o.batteryLabel || 'سفارش باتری'}</b><div style={{ color: 'var(--muted)', fontSize: '.84rem' }}>{fmtToman(o.price)}</div></div><Btn to={`/pay?order=${o.id}`} variant="yellow" size="sm" icon="banknote">پرداخت سفارش</Btn></div>)}
+              {openPayInvoices.map((r) => { const paidDep = r.deposit?.paid || r.deposit?.status === 'approved' || r.deposit?.status === 'paid'; const due = Math.max(0, Number(r.report.price || 0) - (paidDep ? Number(r.deposit?.amount || depStandardAmount) : 0)); return <div className="req-row" key={r.id}><div><b>فاکتور امداد — {r.code}</b><div style={{ color: 'var(--muted)', fontSize: '.84rem' }}>{fmtToman(due)}</div></div><Btn to={`/pay?req=${r.code}`} variant="yellow" size="sm" icon="banknote">پرداخت فاکتور</Btn></div>; })}
+            </div>
+          ) : (
+            <Empty icon="banknote" title="صورت‌حسابی برای پرداخت یافت نشد" desc="از حساب کاربری، فروشگاه باتری یا صفحه پیگیری، سفارش مورد نظر خود را انتخاب کنید." action={<Btn to="/account" variant="primary" icon="user">حساب کاربری من</Btn>} />
+          )}
         </div>
       </div>
     );
@@ -419,7 +429,7 @@ export default function Pay() {
   const assignedTechObj = req?.technicianId ? (state.technicians || []).find((t) => t.id === req.technicianId) : null;
 
   return (
-    <div className="page">
+    <div className="page pay-page">
       <div className="container" style={{ maxWidth: 740 }}>
         <div className="page-head" style={{ textAlign: 'center' }}>
           <span className="kicker">{kindChip} — درگاه امن شاپرک</span>
@@ -648,7 +658,7 @@ export default function Pay() {
             </div>
 
             {/* دکمه اصلی پرداخت زیبال */}
-            <div style={{ textAlign: 'center', marginTop: 10 }}>
+            <div className="pay-action-wrap" style={{ textAlign: 'center', marginTop: 10 }}>
               <Btn
                 variant="primary"
                 size="lg"

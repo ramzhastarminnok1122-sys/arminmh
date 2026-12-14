@@ -184,7 +184,7 @@ function checkProfanity(text) {
 
 /* ---------- API سلامت، پروکسی نقشه بدون وی‌پی‌ان و تشخیص شبکه ---------- */
 app.get('/api/health', function (req, res) {
-  res.json({ ok: true, app: 'emdad-battery', version: '18.2.0', ts: Date.now() });
+  res.json({ ok: true, app: 'emdad-battery', version: '18.3.0', ts: Date.now() });
 });
 
 const TILE_CACHE_DIR = path.join(DATA_DIR, 'tile-cache');
@@ -479,11 +479,16 @@ function sanitizeDbNoFakePricing(dbObj) {
   if (Array.isArray(dbObj.batteries)) {
     dbObj.batteries = dbObj.batteries.map(function (b) {
       if (!b || typeof b !== 'object') return b;
-      if (b.oldPrice !== null && b.oldPrice !== undefined) {
+      let clean = b;
+      if (!Number.isFinite(Number(b.price)) || Number(b.price) <= 0) {
+        clean = Object.assign({}, clean, { active: false, stock: 'out' });
         mutated = true;
-        return Object.assign({}, b, { oldPrice: null });
       }
-      return b;
+      if (clean.oldPrice !== null && clean.oldPrice !== undefined) {
+        clean = Object.assign({}, clean, { oldPrice: null });
+        mutated = true;
+      }
+      return clean;
     });
   }
   if (Array.isArray(dbObj.offers)) {
@@ -733,38 +738,43 @@ function mergeRequestRecord(diskReq, incReq, isStaleBase) {
     );
   }
 
-  if (diskReq.report && !incReq.report && !incReq.__clearReport) {
+  const clearReport = Boolean(incReq.__clearReport && Number(incReq.reportOverrideAt || 0) > dTs);
+  if (diskReq.report && !incReq.report && !clearReport) {
     merged.report = diskReq.report;
   } else if (diskReq.report && incReq.report) {
-    merged.report = Number(incReq.report.at || 0) >= Number(diskReq.report.at || 0) ? incReq.report : diskReq.report;
+    merged.report = Number(incReq.report.at || 0) > Number(diskReq.report.at || 0) ? incReq.report : diskReq.report;
   }
 
   const dDep = diskReq.deposit || {};
   const iDep = incReq.deposit || {};
   const dDepSettled = Boolean(dDep.paid || dDep.status === 'approved' || dDep.status === 'waived');
   const iDepSettled = Boolean(iDep.paid || iDep.status === 'approved' || iDep.status === 'waived');
-  if (dDepSettled && !iDepSettled && !incNewer) {
-    merged.deposit = dDep;
-  } else if (dDepSettled && iDep.status === 'pending') {
-    merged.deposit = dDep;
-  }
+  const depositOverride = Number(incReq.depositOverrideAt || 0) > dTs;
+  if (dDepSettled && !depositOverride) merged.deposit = dDep;
+  else if (dDepSettled && !iDepSettled) merged.deposit = dDep;
 
-  if ((diskReq.invoicePaid || incReq.invoicePaid) && !(incNewer && incReq.invoiceRejected)) {
+  const invoiceOverride = Number(incReq.invoiceOverrideAt || 0) > dTs && incReq.invoiceRejected === true;
+  if (diskReq.invoicePaid && !invoiceOverride) {
     merged.invoicePaid = true;
+    merged.invoiceRejected = false;
+    merged.paymentRef = incReq.paymentRef || diskReq.paymentRef;
+    merged.paidAt = incReq.paidAt || diskReq.paidAt;
+  } else if (incReq.invoicePaid) {
+    merged.invoicePaid = true;
+    merged.invoiceRejected = false;
     merged.paymentRef = incReq.paymentRef || diskReq.paymentRef;
     merged.paidAt = incReq.paidAt || diskReq.paidAt;
   }
 
-  if (isStaleBase && !incNewer) {
-    const dRank = STATUS_RANK_SRV[diskReq.status] != null ? STATUS_RANK_SRV[diskReq.status] : 0;
-    const iRank = STATUS_RANK_SRV[incReq.status] != null ? STATUS_RANK_SRV[incReq.status] : 0;
-    if (dRank >= iRank) {
-      merged.status = diskReq.status;
-      merged.technicianId = diskReq.technicianId !== undefined ? diskReq.technicianId : merged.technicianId;
-      merged.enrouteAt = diskReq.enrouteAt || merged.enrouteAt;
-      merged.arrivedAt = diskReq.arrivedAt || merged.arrivedAt;
-      merged.doneAt = diskReq.doneAt || merged.doneAt;
-    }
+  const dRank = STATUS_RANK_SRV[diskReq.status] != null ? STATUS_RANK_SRV[diskReq.status] : 0;
+  const iRank = STATUS_RANK_SRV[incReq.status] != null ? STATUS_RANK_SRV[incReq.status] : 0;
+  const statusOverride = Number(incReq.adminStatusOverrideAt || 0) > dTs && incReq.adminStatusOverride === incReq.status;
+  if (!statusOverride && dRank > iRank) {
+    merged.status = diskReq.status;
+    merged.technicianId = diskReq.technicianId !== undefined ? diskReq.technicianId : merged.technicianId;
+    merged.enrouteAt = diskReq.enrouteAt || merged.enrouteAt;
+    merged.arrivedAt = diskReq.arrivedAt || merged.arrivedAt;
+    merged.doneAt = diskReq.doneAt || merged.doneAt;
   }
   merged.updatedAt = Math.max(dTs, iTs, Number(merged.updatedAt || 0));
   return merged;
@@ -773,7 +783,7 @@ function mergeRequestRecord(diskReq, incReq, isStaleBase) {
 function isOrderPaid(o) {
   if (!o) return false;
   const st = String(o.status || '');
-  return Boolean(o.paid || o.paymentRef || o.paidAt || st.indexOf('پرداخت شد') === 0 || st === 'ارسال شد' || st === 'تحویل و نصب شد');
+  return Boolean(o.paid || o.paymentRef || o.paidAt || st.indexOf('پرداخت شد') === 0);
 }
 
 function mergeOrderRecord(diskOrd, incOrd, isStaleBase) {
@@ -781,11 +791,13 @@ function mergeOrderRecord(diskOrd, incOrd, isStaleBase) {
   const iTs = itemTs(incOrd);
   const incNewer = iTs > dTs || (!isStaleBase && iTs === dTs);
   const merged = incNewer ? Object.assign({}, diskOrd, incOrd) : Object.assign({}, incOrd, diskOrd);
-  if (isOrderPaid(diskOrd) && !isOrderPaid(incOrd) && incOrd.status === 'در انتظار پرداخت') {
-    merged.paid = diskOrd.paid || true;
-    merged.status = diskOrd.status;
-    merged.paymentRef = diskOrd.paymentRef;
-    merged.paidAt = diskOrd.paidAt;
+  if (isOrderPaid(diskOrd) && !isOrderPaid(incOrd)) {
+    merged.paid = true;
+    merged.paymentRef = incOrd.paymentRef || diskOrd.paymentRef;
+    merged.paidAt = incOrd.paidAt || diskOrd.paidAt;
+    if (!String(merged.status || '').startsWith('پرداخت شد') && !['ارسال شد', 'تحویل و نصب شد'].includes(merged.status)) {
+      merged.status = 'پرداخت شد — در حال آماده‌سازی';
+    }
   }
   merged.updatedAt = Math.max(dTs, iTs, Number(merged.updatedAt || 0));
   return merged;
@@ -848,6 +860,7 @@ function mergeDbPayloads(diskDb, incomingRaw) {
   if (!diskDb || typeof diskDb !== 'object' || forceReset) {
     incoming.__rev = (diskDb && Number(diskDb.__rev) ? Number(diskDb.__rev) : 0) + 1;
     incoming.__deleted = [];
+    sanitizeDbNoFakePricing(incoming);
     return incoming;
   }
 

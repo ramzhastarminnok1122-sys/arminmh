@@ -23,6 +23,7 @@ export default function Batteries() {
   const [q, setQ] = useState('');
   const [sort, setSort] = useState('cap');
   const [orderFor, setOrderFor] = useState(null);
+  const [priceNeedsConfirm, setPriceNeedsConfirm] = useState(false);
   const [form, setForm] = useState(() => ({
     name: acct?.name || '',
     phone: acct?.phone || '',
@@ -51,7 +52,7 @@ export default function Batteries() {
       if (cap && String(b.capacity) !== cap) return false;
       if (qClean) {
         const hay = toEn(`${b.brand} ${b.model} ${b.capacity} ${b.suitable || ''}`).toLowerCase();
-        if (!hay.includes(qClean)) return false;
+        if (!qClean.split(/\s+/).every((token) => /^\d+$/.test(token) ? hay.split(/\D+/).includes(token) : hay.includes(token))) return false;
       }
       return true;
     });
@@ -62,6 +63,8 @@ export default function Batteries() {
     return l;
   }, [all, category, brand, cap, q, sort]);
 
+  const liveOrderFor = orderFor ? (state.batteries || []).find((b) => b.id === orderFor.id) || orderFor : null;
+  const orderPriceChanged = Boolean(orderFor && liveOrderFor && Number(liveOrderFor.price) !== Number(orderFor.price));
   const orderValid = form.name.trim().length >= 3 && isMobile(form.phone) && form.address.trim().length >= 5;
 
   const submitOrder = () => {
@@ -75,8 +78,17 @@ export default function Batteries() {
       setOrderFor(null);
       return;
     }
+    const livePrice = Number(liveBat.price);
+    if (!Number.isFinite(livePrice) || livePrice <= 0) { toast('قیمت این باتری معتبر نیست و امکان ثبت سفارش وجود ندارد.', 'error'); return; }
+    if (livePrice !== Number(orderFor.price)) {
+      setOrderFor({ ...orderFor, price: livePrice });
+      setPriceNeedsConfirm(true);
+      toast('قیمت باتری تغییر کرده است؛ مبلغ جدید را بررسی و دوباره تایید کنید.', 'error');
+      return;
+    }
     if (!orderValid) { setTouched(true); return; }
-    const finalPrice = Number(liveBat.price || 0);
+    if (normPhone(form.phone) && (state.users || []).some((u) => normPhone(u.phone) === normPhone(form.phone) && u.blocked)) { toast('امکان ثبت سفارش برای این شماره به‌دلیل محدودیت حساب وجود ندارد.', 'error'); return; }
+    const finalPrice = livePrice;
     const label = `${liveBat.brand} — ${liveBat.model}`;
     const order = {
       id: uid(),
@@ -102,6 +114,7 @@ export default function Batteries() {
       body: `${order.name} — ${order.phone}\n${order.batteryLabel} — ${fmMoney(order.price)} تومان\n${order.address}`
     });
     setOrderFor(null);
+    setPriceNeedsConfirm(false);
     setTouched(false);
     toast('سفارش ثبت شد؛ در حال انتقال به درگاه پرداخت...');
     nav(`/pay?order=${order.id}`, { replace: true });
@@ -266,19 +279,20 @@ export default function Batteries() {
       {/* مودال خرید فوری تکی — باز شدن آنی بدون تاخیر */}
       <Modal
         open={!!orderFor}
-        onClose={() => setOrderFor(null)}
+        onClose={() => { setOrderFor(null); setPriceNeedsConfirm(false); }}
         title={orderFor ? `ثبت سریع سفارش — ${orderFor.brand} ${orderFor.model}` : ''}
         footer={
           <>
-            <Btn variant="ghost" onClick={() => setOrderFor(null)}>انصراف</Btn>
+            <Btn variant="ghost" onClick={() => { setOrderFor(null); setPriceNeedsConfirm(false); }}>انصراف</Btn>
             <Btn variant="primary" icon="check" onClick={submitOrder}>
-              ثبت سفارش و پرداخت — {orderFor ? fmtToman(orderFor.price) : ''}
+              {priceNeedsConfirm || orderPriceChanged ? 'تایید قیمت جدید و پرداخت' : 'ثبت سفارش و پرداخت'} — {liveOrderFor ? fmtToman(liveOrderFor.price) : ''}
             </Btn>
           </>
         }
       >
         {orderFor && (
           <>
+            {(priceNeedsConfirm || orderPriceChanged) && <div className="note-box" style={{ marginBottom: 14, borderColor: 'rgba(255,184,0,.5)' }}><Icon name="info" size={17} /><span>قیمت از زمان باز شدن فرم تغییر کرده؛ مبلغ جدید بالا را بازبینی و برای ادامه دوباره تایید کنید.</span></div>}
             <div className="summary-box" style={{ marginBottom: 16 }}>
               <div className="sum-row">
                 <span>باتری انتخابی</span>
@@ -290,7 +304,7 @@ export default function Batteries() {
               </div>
               <div className="sum-row">
                 <span>مبلغ قابل پرداخت</span>
-                <b style={{ color: 'var(--brand)', fontSize: '1.2rem' }}>{fmtToman(orderFor.price)}</b>
+                <b style={{ color: 'var(--brand)', fontSize: '1.2rem' }}>{fmtToman(liveOrderFor?.price || orderFor.price)}</b>
               </div>
             </div>
 

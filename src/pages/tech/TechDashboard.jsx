@@ -31,13 +31,13 @@ export default function TechDashboard() {
   const myOrders = useMemo(
     () =>
       (state.orders || [])
-        .filter((o) => o.technicianId === me.id && (o.status === 'پرداخت شد — در حال آماده‌سازی' || o.status === 'ارسال شد' || o.status === 'تحویل و نصب شد'))
+        .filter((o) => (!o.technicianId || o.technicianId === me.id) && (o.paid === true || !!o.paymentRef || !!o.paidAt || String(o.status || '').indexOf('پرداخت شد') === 0))
         .sort((a, b) => b.createdAt - a.createdAt),
     [state.orders, me.id]
   );
   
   const orderTasks = myOrders.filter(o => o.status !== 'تحویل و نصب شد');
-  const todayDoneOrders = myOrders.filter(o => o.status === 'تحویل و نصب شد' && o.paidAt && isToday(o.paidAt)); // or use some done date
+  const todayDoneOrders = myOrders.filter((o) => o.status === 'تحویل و نصب شد' && o.deliveredAt && isToday(o.deliveredAt));
   const tasks = myReqs.filter((r) => RANK[r.status] < 5);
   const todayDone = myReqs.filter((r) => r.doneAt && isToday(r.doneAt));
   const allDoneCount = todayDone.length + todayDoneOrders.length;
@@ -58,6 +58,14 @@ export default function TechDashboard() {
   };
 
   const setStatus = (r, st) => {
+    if (RANK[st] < RANK[r.status]) {
+      toast('وضعیت مأموریت فقط از مسیر مدیریتی قابل بازگشت است.', 'error');
+      return;
+    }
+    if (st === 'done' && r.status !== 'arrived') {
+      toast('ثبت پایان کار فقط پس از رسیدن امدادگر به محل فعال می‌شود.', 'error');
+      return;
+    }
     if (RANK[st] >= 3 && !isDepositCleared(r)) {
       toast('بیعانه حضور این پرونده هنوز پرداخت یا معاف نشده است؛ تا پیش از تایید بیعانه امکان اعزام نیست.', 'error');
       return;
@@ -101,11 +109,15 @@ export default function TechDashboard() {
 
   const submitReport = () => {
     const r = reportFor;
+    if (!r || r.status !== 'arrived') {
+      toast('پایان کار فقط پس از ثبت رسیدن به محل امکان‌پذیر است.', 'error');
+      return;
+    }
     if (!isDepositCleared(r)) {
       toast('بیعانه این پرونده هنوز تسویه یا معاف نشده است؛ ابتدا وضعیت بیعانه باید تایید شود.', 'error');
       return;
     }
-    const bat = (state.batteries || []).find((b) => b.id === rep.batteryId);
+    const bat = (state.batteries || []).find((b) => b.id === rep.batteryId && b.active !== false && b.stock !== 'out');
     const rawStr = toEn(String(rep.price ?? '')).trim();
     if (rawStr === '') {
       toast('لطفاً مبلغ نهایی صورت‌حساب (حتی ۰ تومان در صورت رایگان بودن) را وارد کنید.', 'error');
@@ -135,6 +147,8 @@ export default function TechDashboard() {
               updatedAt: nowTs,
               manualHold: true,
               timeline: [...(x.timeline || []).filter((t) => t.status !== 'done'), { status: 'done', at: nowTs }],
+              invoicePaid: finalPrice === 0 || (isDepositCleared(x) && (x.deposit?.status === 'approved' || x.deposit?.status === 'paid' || x.deposit?.paid === true) && finalPrice <= Number(x.deposit.amount || s.settings?.deposit?.amount || 0)),
+              invoiceRejected: false,
               report: {
                 battery: bat ? `${bat.brand} ${bat.model}` : 'سرویس و تست تخصصی در محل (بدون تعویض باتری)',
                 oldState: rep.oldState,
@@ -165,7 +179,10 @@ export default function TechDashboard() {
     return null;
   };
 
-  const list = tab === 'tasks' ? tasks : tab === 'today' ? todayDone : myReqs;
+  const list = tab === 'tasks' ? tasks : tab === 'today' ? todayDone : tab === 'orders' ? [] : myReqs;
+
+  const claimOrder = (order) => update((s) => ({ ...s, orders: (s.orders || []).map((o) => o.id === order.id ? { ...o, technicianId: me.id, updatedAt: Date.now() } : o) }));
+  const finishOrder = (order) => update((s) => ({ ...s, orders: (s.orders || []).map((o) => o.id === order.id ? { ...o, technicianId: me.id, status: 'تحویل و نصب شد', deliveredAt: Date.now(), updatedAt: Date.now() } : o) }));
 
   return (
     <div className="tech-shell">
@@ -194,10 +211,30 @@ export default function TechDashboard() {
       </header>
 
       <div className="tech-tabs">
-        {[['tasks', `ماموریت‌های فعال (${toFa(tasks.length)})`], ['today', `انجام‌شده امروز (${toFa(todayDone.length)})`], ['all', `همه درخواست‌ها (${toFa(myReqs.length)})`]].map(([k, l]) => (
+        {[['tasks', `ماموریت‌های فعال (${toFa(tasks.length)})`], ['orders', `سفارش‌های باتری (${toFa(orderTasks.length)})`], ['today', `انجام‌شده امروز (${toFa(todayDone.length)})`], ['all', `همه درخواست‌ها (${toFa(myReqs.length)})`]].map(([k, l]) => (
           <button key={k} className={cn('tab', tab === k && 'active')} onClick={() => setTab(k)}>{l}</button>
         ))}
       </div>
+
+      {tab === 'orders' && (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+          {myOrders.map((o) => (
+            <div key={o.id} className="card tech-task">
+              <div className="tech-task-head">
+                <div><b>{o.batteryLabel || 'سفارش باتری'}</b><div style={{ color: 'var(--muted)', marginTop: 4 }}>{o.name} — {toFa(o.phone)}</div></div>
+                <Badge tone={o.status === 'تحویل و نصب شد' ? 'green' : 'blue'} dot>{o.status || 'پرداخت‌شده'}</Badge>
+              </div>
+              <div className="summary-box" style={{ marginTop: 12 }}>
+                <div className="sum-row"><span>آدرس نصب</span><b>{o.address || '—'}</b></div>
+                <div className="sum-row"><span>مبلغ پرداخت‌شده</span><b>{fmtToman(o.price)}</b></div>
+                {o.note && <div className="sum-row"><span>یادداشت مشتری</span><b>{o.note}</b></div>}
+              </div>
+              {o.status !== 'تحویل و نصب شد' && <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 12 }}>{!o.technicianId && <Btn variant="primary" size="sm" icon="check" onClick={() => claimOrder(o)}>پذیرش و تخصیص به من</Btn>}<Btn variant="green" size="sm" icon="check" onClick={() => finishOrder(o)}>ثبت تحویل و نصب</Btn></div>}
+            </div>
+          ))}
+          {!myOrders.length && <div className="empty" style={{ background: 'var(--surface)', border: '1px solid var(--line)', borderRadius: 18 }}><span className="empty-ic"><Icon name="battery" size={26} /></span><h3>سفارش باتری پرداخت‌شده‌ای وجود ندارد</h3><p>پس از تایید پرداخت، سفارش‌های فروشگاه در این تب نمایش داده می‌شوند.</p></div>}
+        </div>
+      )}
 
       {list.map((r) => (
         <div key={r.id} className="card tech-task">
@@ -224,7 +261,7 @@ export default function TechDashboard() {
                   رسیدم به محل
                 </Btn>
               )}
-              {RANK[r.status] < 5 && (
+              {r.status === 'arrived' && (
                 <Btn
                   variant="red"
                   size="sm"
@@ -234,12 +271,11 @@ export default function TechDashboard() {
                       toast('تا پیش از تایید یا معافیت بیعانه حضور، امکان ثبت پایان کار نیست.', 'error');
                       return;
                     }
-                    const firstActive = (state.batteries || []).find((b) => b.active !== false && b.stock !== 'out');
                     setReportFor(r);
                     setRep({
-                      batteryId: firstActive ? firstActive.id : '',
+                      batteryId: '',
                       oldState: OLD_STATES[2],
-                      price: firstActive ? firstActive.price : 350000,
+                      price: 350000,
                       note: ''
                     });
                   }}
@@ -298,7 +334,7 @@ export default function TechDashboard() {
         </div>
       ))}
 
-      {list.length === 0 && (
+      {list.length === 0 && tab !== 'orders' && (
         <div className="empty" style={{ background: 'var(--surface)', border: '1px solid var(--line)', borderRadius: 18 }}>
           <span className="empty-ic"><Icon name="truck" size={26} /></span>
           <h3>ماموریتی در این تب وجود ندارد</h3>
@@ -337,7 +373,7 @@ export default function TechDashboard() {
                   }}
                 >
                   <option value="">بدون تعویض (فقط سرویس راه‌اندازی)</option>
-                  {(state.batteries || []).filter((b) => b.active !== false).map((b) => (
+                  {(state.batteries || []).filter((b) => b.active !== false && b.stock !== 'out').map((b) => (
                     <option key={b.id} value={b.id}>{b.brand} {b.model} — {fmtToman(b.price)}</option>
                   ))}
                 </select>

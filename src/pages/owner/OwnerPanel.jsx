@@ -88,9 +88,9 @@ export default function OwnerPanel() {
   const approvePay = (p) => {
     update((st) => {
       let next = { ...st, payments: st.payments.map((x) => x.id === p.id ? { ...x, status: 'approved' } : x) };
-      if (p.kind === 'order') next.orders = st.orders.map((o) => o.id === p.refId ? { ...o, status: 'پرداخت شد — در حال آماده‌سازی' } : o);
+      if (p.kind === 'order') next.orders = st.orders.map((o) => o.id === p.refId ? { ...o, paid: true, paidAt: o.paidAt || Date.now(), paymentRef: p.refCode || o.paymentRef, status: 'پرداخت شد — در حال آماده‌سازی' } : o);
       else if (p.kind === 'deposit') next.requests = st.requests.map((r) => r.code === p.refId ? { ...r, deposit: { ...(r.deposit || {}), status: 'approved', paid: true } } : r);
-      else next.requests = st.requests.map((r) => r.code === p.refId ? { ...r, invoicePaid: true } : r);
+      else next.requests = st.requests.map((r) => r.code === p.refId ? { ...r, invoicePaid: true, invoiceRejected: false, invoiceOverrideAt: Date.now() } : r);
       return next;
     });
     toast(p.kind === 'deposit' ? 'بیعانه تایید شد؛ اعزام فعال شد.' : 'پرداخت تایید شد.');
@@ -100,7 +100,7 @@ export default function OwnerPanel() {
       let next = { ...st, payments: st.payments.map((x) => x.id === p.id ? { ...x, status: 'rejected' } : x) };
       if (p.kind === 'order') next.orders = st.orders.map((o) => o.id === p.refId ? { ...o, status: 'رد شد — بازآپلود رسید' } : o);
       else if (p.kind === 'deposit') next.requests = st.requests.map((r) => r.code === p.refId ? { ...r, deposit: { ...(r.deposit || {}), status: 'rejected' } } : r);
-      else next.requests = st.requests.map((r) => r.code === p.refId ? { ...r, invoicePaid: false } : r);
+      else next.requests = st.requests.map((r) => r.code === p.refId ? { ...r, invoicePaid: false, invoiceRejected: true, invoiceOverrideAt: Date.now() } : r);
       return next;
     });
     toast('فیش رد شد؛ مشتری می‌تواند مجدد آپلود کند.');
@@ -109,6 +109,9 @@ export default function OwnerPanel() {
   /* ---- تخصیص امدادگر ---- */
   const assign = (r, techId) => {
     const nowTs = Date.now();
+    const depSetting = s.deposit || { enabled: true, amount: 80000 };
+    const depCleared = !depSetting.enabled || Number(depSetting.amount || 0) <= 0 || r.deposit?.status === 'approved' || r.deposit?.status === 'paid' || r.deposit?.status === 'waived' || r.deposit?.paid === true;
+    if (techId && !depCleared) { toast('ابتدا بیعانه را تایید یا مشتری را از پرداخت معاف کنید.', 'error'); return; }
     if (!techId) {
       update((st) => ({
         ...st,
@@ -119,6 +122,8 @@ export default function OwnerPanel() {
                 technicianId: null,
                 manualHold: true,
                 status: x.status === 'assigned' ? 'reviewing' : x.status,
+                adminStatusOverride: x.status === 'assigned' ? 'reviewing' : x.status,
+                adminStatusOverrideAt: nowTs,
                 timeline: x.status === 'assigned' ? (x.timeline || []).filter((tl) => tl.status !== 'assigned') : x.timeline
               }
             : x
@@ -237,6 +242,7 @@ export default function OwnerPanel() {
         <div className="own-item-head"><b>🛒 {o.batteryLabel}</b><small>{dt(o.createdAt)}</small></div>
         <p><Icon name="user" size={14} /> {o.name} — <a href={telHref(o.phone)} style={{ direction: 'ltr', color: 'var(--brand)', fontWeight: 700 }}>{toFa(o.phone)}</a></p>
         <p><Icon name="pin" size={14} /> {o.address} — {o.vehicle}</p>
+        {o.note && <p><Icon name="info" size={14} /> یادداشت سفارش: {o.note}</p>}
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 6 }}>
           <span className="own-pay amount">{toFa((o.price || 0).toLocaleString('en-US'))} تومان</span>
           <span className={cn('own-pay', o.status === 'پرداخت شد — در حال آماده‌سازی' ? 'approved' : o.status === 'رد شد — بازآپلود رسید' ? 'rejected' : 'pending')}>{o.status}</span>

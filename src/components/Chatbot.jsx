@@ -216,7 +216,7 @@ export default function Chatbot() {
     }
 
     // ۳. راهنمای تصویری گام‌به‌گام سامانه
-    if (q.includes('راهنمای') || q.includes('تور') || q.includes('آموزش')) {
+    if (q.includes('راهنمای') || /(^|[\s،,.!?؛:])تور(?=$|[\s،,.!?؛:])/u.test(q) || q.includes('آموزش')) {
       setTimeout(() => {
         setOpen(false);
         window.dispatchEvent(new CustomEvent('open-tour'));

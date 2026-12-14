@@ -341,13 +341,13 @@ export default function Home() {
             />
             {banner && (
               <Reveal className="banner-hero" style={{ marginBottom: 28 }}>
-                <img src={banner.imageDesktop} alt={banner.title} loading="lazy" />
+                <picture><source media="(max-width: 640px)" srcSet={banner.imageMobile || banner.imageDesktop} /><img src={banner.imageDesktop} alt={banner.title} loading="lazy" /></picture>
                 <div className="banner-ov">
                   <div>
                     <h3>{banner.title}</h3>
                     <p>{banner.subtitle}</p>
                   </div>
-                  <Btn to={banner.link || '/batteries'} variant="yellow" iconEnd="chevron">مشاهده فروشگاه</Btn>
+                  <Btn to={banner.link || '/batteries'} variant="yellow" iconEnd="chevron">{banner.link === '/emergency' ? 'درخواست امداد' : banner.link === '/offers' ? 'مشاهده مزایا' : banner.link === '/account' ? 'ورود به حساب' : /^https?:/i.test(banner.link || '') ? 'مشاهده جزئیات' : 'مشاهده فروشگاه'}</Btn>
                 </div>
               </Reveal>
             )}

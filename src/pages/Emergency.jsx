@@ -3,7 +3,7 @@ import { useNavigate, useSearchParams, useLocation, Navigate } from 'react-route
 import { useStore } from '../lib/store';
 import { Btn, Icon, Field } from '../components/ui';
 import RealChabaharMap from '../components/RealChabaharMap';
-import { cn, toFa, uid, reqCode, addrError, declError, aiCheckLocation, aiCheckVehicle, BRAND_GROUPS, VEHICLE_DB, getBestTech, telHref } from '../lib/utils';
+import { cn, toFa, uid, reqCode, addrError, declError, aiCheckLocation, aiCheckVehicle, detectPinAddressConflict, normPhone, BRAND_GROUPS, VEHICLE_DB, getBestTech, telHref } from '../lib/utils';
 import { notifyOwner } from '../lib/notify';
 
 const PROBLEMS = [
@@ -15,6 +15,7 @@ const PROBLEMS = [
 ];
 const STEPS = ['مشکل و خودرو', 'نقشه آنلاین و تأیید آدرس', 'بیعانه و اعزام فوری'];
 const CUST_KEY = 'chb_customer';
+const DRAFT_KEY = 'chb_em_draft_v19';
 
 function resolveInitialProblem(raw) {
   const s = String(raw || '').trim();
@@ -31,20 +32,57 @@ export default function Emergency() {
   const { state, update, toast } = useStore();
   const nav = useNavigate();
   const locRoute = useLocation();
-  const [sp] = useSearchParams();
+  const [sp, setSp] = useSearchParams();
   const wizardRef = useRef(null);
   const didMountRef = useRef(false);
 
   const isTourMode = sp.get('tour') === '1';
   const tourStepParam = Number(sp.get('tstep') || 0);
-  const rawServiceParam = sp.get('problem') || sp.get('service') || '';
+  const urlStepParam = Number(sp.get('wstep') || 0);
+  const rawServiceParam = (sp.get('problem') || sp.get('service') || '').trim();
 
-  const [step, setStep] = useState(() => (isTourMode ? Math.min(2, Math.max(0, tourStepParam)) : 0));
+  const [step, setStepState] = useState(() => {
+    if (isTourMode) return Math.min(2, Math.max(0, tourStepParam));
+    if (sp.has('wstep') && Number.isFinite(urlStepParam)) return Math.min(2, Math.max(0, urlStepParam));
+    return 0;
+  });
+
+  const setStep = (nextVal, opts = {}) => {
+    setStepState((prev) => {
+      const resolved = typeof nextVal === 'function' ? nextVal(prev) : nextVal;
+      const clamped = Math.min(2, Math.max(0, Number(resolved) || 0));
+      if (!isTourMode && clamped !== prev) {
+        const nextParams = new URLSearchParams(sp);
+        if (clamped === 0) nextParams.delete('wstep');
+        else nextParams.set('wstep', String(clamped));
+        setSp(nextParams, { replace: Boolean(opts.replace) });
+      }
+      return clamped;
+    });
+  };
+
   const [touched, setTouched] = useState(false);
   const [ai, setAi] = useState(null);
   const [modelOverride, setModelOverride] = useState(false);
   const [customModel, setCustomModel] = useState(false);
   const [f, setF] = useState(() => {
+    if (!isTourMode) {
+      try {
+        const savedDraft = JSON.parse(sessionStorage.getItem(DRAFT_KEY) || 'null');
+        if (savedDraft && typeof savedDraft === 'object') {
+          return {
+            problem: (rawServiceParam ? resolveInitialProblem(rawServiceParam) : '') || savedDraft.problem || '',
+            serviceDetail: rawServiceParam || savedDraft.serviceDetail || '',
+            brand: savedDraft.brand || '',
+            model: savedDraft.model || '',
+            garageId: savedDraft.garageId || null,
+            loc: savedDraft.loc || { lat: null, lng: null, x: null, y: null, desc: '', confirmed: false },
+            note: savedDraft.note || '',
+            decl: savedDraft.decl || ''
+          };
+        }
+      } catch {}
+    }
     let preLoc = { lat: null, lng: null, x: null, y: null, desc: '', confirmed: false };
     try {
       const saved = JSON.parse(sessionStorage.getItem('chb_prefill_loc') || 'null');
@@ -61,6 +99,7 @@ export default function Emergency() {
     } catch {}
     return {
       problem: resolveInitialProblem(rawServiceParam) || (isTourMode ? 'باتری خوابیده' : ''),
+      serviceDetail: rawServiceParam || '',
       brand: isTourMode ? 'پژو' : '',
       model: isTourMode ? 'پارس' : '',
       garageId: null,
@@ -73,14 +112,26 @@ export default function Emergency() {
 
   useEffect(() => {
     if (isTourMode) {
-      setStep(Math.min(2, Math.max(0, tourStepParam)));
+      setStepState(Math.min(2, Math.max(0, tourStepParam)));
+      return;
     }
-  }, [isTourMode, tourStepParam]);
+    const target = sp.has('wstep') && Number.isFinite(urlStepParam) ? Math.min(2, Math.max(0, urlStepParam)) : 0;
+    setStepState(target);
+  }, [isTourMode, tourStepParam, urlStepParam, sp]);
+
+  useEffect(() => {
+    if (isTourMode) return;
+    try { sessionStorage.setItem(DRAFT_KEY, JSON.stringify(f)); } catch {}
+  }, [f, isTourMode]);
 
   useEffect(() => {
     if (!rawServiceParam) return;
     const mapped = resolveInitialProblem(rawServiceParam);
-    if (mapped) setF((prev) => (prev.problem ? prev : { ...prev, problem: mapped }));
+    setF((prev) => ({
+      ...prev,
+      problem: prev.problem || mapped || '',
+      serviceDetail: rawServiceParam
+    }));
   }, [rawServiceParam]);
 
   useEffect(() => {
@@ -105,10 +156,16 @@ export default function Emergency() {
   const acct = rawAcct || { id: 'tour', name: 'مهمان راهنما', phone: '09150000000' };
 
   const myGarage = (state.garage || []).filter((g) => g.phone === acct.phone);
+  const selectedGarageCar = myGarage.find((g) => g.id === f.garageId) || null;
+  const userBlocked = useMemo(
+    () => !isTourMode && (state.users || []).some((u) => normPhone(u.phone) === normPhone(acct.phone) && u.blocked),
+    [state.users, acct.phone, isTourMode]
+  );
 
-  const hasExactCoords = Boolean(f.loc.lat != null && f.loc.lng != null);
-  const picked = Boolean(hasExactCoords || (f.loc.x && f.loc.y));
-  const locErr = addrError(f.loc.desc, picked);
+  const hasExactCoords = Boolean(f.loc.lat != null && f.loc.lng != null && Number(f.loc.lat) > 10);
+  const picked = Boolean(hasExactCoords || (f.loc.x != null && f.loc.y != null && Number(f.loc.x) > 0 && Number(f.loc.y) > 0));
+  const pinConflictErr = hasExactCoords ? detectPinAddressConflict(f.loc.desc, { lat: f.loc.lat, lng: f.loc.lng }) : null;
+  const locErr = addrError(f.loc.desc, picked) || pinConflictErr;
   const declT = f.decl.trim();
   const declErrV = declT.length > 0 ? declError(declT) : null;
 
@@ -129,14 +186,32 @@ export default function Emergency() {
   const s = state.settings;
   const offline = s.status === 'offline';
   const dep = s.deposit || { amount: 0, enabled: true };
+  const depRequired = Boolean(dep.enabled && Number(dep.amount) > 0);
 
-  const myReqs = (state.requests || []).filter((r) => r.phone === acct.phone);
-  const activeCount = myReqs.filter((r) => r.status !== 'done').length;
+  const myReqs = (state.requests || []).filter((r) => normPhone(r.phone) === normPhone(acct.phone));
+  const activeReqs = myReqs.filter((r) => r.status !== 'done');
+  const activeCount = activeReqs.length;
+  const openPendingDepReq = activeReqs.find((r) => {
+    const depPay = (state.payments || []).find((p) => p.kind === 'deposit' && p.refId === r.code);
+    const isPaid = r.deposit?.status === 'approved' || r.deposit?.status === 'paid' || r.deposit?.status === 'waived' || r.deposit?.paid || depPay?.status === 'approved';
+    return !isPaid && r.deposit?.status === 'pending';
+  });
   const todayCount = myReqs.filter((r) => new Date(r.createdAt).toDateString() === new Date().toDateString()).length;
   const lim = s.limits || { maxActive: 3, maxDaily: 5 };
-  const limitBlocked = !isTourMode && (activeCount >= (lim.maxActive || 3) || todayCount >= (lim.maxDaily || 5));
+  const activeLimitHit = !isTourMode && activeCount >= (lim.maxActive || 3);
+  const dailyLimitHit = !isTourMode && todayCount >= (lim.maxDaily || 5);
+  const limitBlocked = activeLimitHit || dailyLimitHit || userBlocked;
+  const limitBlockMsg = userBlocked
+    ? 'حساب کاربری شما مسدود شده است. برای بررسی با پشتیبانی تماس بگیرید.'
+    : activeLimitHit
+      ? `شما هم‌اکنون ${toFa(activeCount)} درخواست فعال دارید (سقف هم‌زمان: ${toFa(lim.maxActive || 3)} مورد). برای پیگیری یا موارد فوری تماس بگیرید.`
+      : `سقف درخواست‌های روزانه شما (${toFa(lim.maxDaily || 5)} مورد در روز) تکمیل شده است. برای موارد اضطراری مستقیماً تماس بگیرید.`;
 
   const next = () => {
+    if (limitBlocked) {
+      toast(limitBlockMsg, 'error');
+      return;
+    }
     if (!valid[step]) {
       setTouched(true);
       if (step === 0 && modelUnknown && !modelOverride && f.model.trim()) {
@@ -159,6 +234,15 @@ export default function Emergency() {
     setAi({ running: false, result });
   };
 
+  const effectiveProblemLabel = useMemo(() => {
+    const base = f.problem || '';
+    const extra = (f.serviceDetail || '').trim();
+    if (extra && extra !== base && !base.includes(extra)) {
+      return `${base} (${extra})`;
+    }
+    return base;
+  }, [f.problem, f.serviceDetail]);
+
   const submit = () => {
     if (!rawAcct) {
       nav(`/auth?next=${authNextTarget}`);
@@ -166,7 +250,7 @@ export default function Emergency() {
     }
     if (navigator.onLine === false) { toast('شما آفلاین هستید. لطفاً اینترنت خود را بررسی کنید.', 'error'); return; }
     if (offline) { toast('در حال حاضر امکان ثبت آنلاین نیست؛ با شماره امداد تماس بگیرید.', 'error'); return; }
-    if (limitBlocked) { toast('سقف درخواست‌های شما پر است؛ برای موارد فوری تماس بگیرید.', 'error'); return; }
+    if (limitBlocked) { toast(limitBlockMsg, 'error'); return; }
     if (!valid[0]) {
       setStep(0);
       setTouched(true);
@@ -197,7 +281,9 @@ export default function Emergency() {
 
     const req = {
       id: uid(), code, name: acct.name, phone: acct.phone,
-      problem: f.problem, vehicle,
+      problem: effectiveProblemLabel,
+      serviceDetail: (f.serviceDetail || '').trim() || undefined,
+      vehicle,
       location: {
         desc: f.loc.desc.trim(),
         lat: hasExactCoords ? f.loc.lat : null,
@@ -210,7 +296,7 @@ export default function Emergency() {
       declaration: declT,
       aiCheck: { confidence: check.confidence, area: check.area, flags: check.flags },
       vehCheck: veh ? { modelState: veh.modelState, suggestion: veh.suggestion, override: modelOverride } : null,
-      deposit: dep.enabled && dep.amount > 0 ? { status: 'pending', amount: dep.amount } : { status: 'waived', amount: 0 },
+      deposit: depRequired ? { status: 'pending', amount: dep.amount } : { status: 'waived', amount: 0 },
       status: 'new',
       createdAt: nowTs,
       updatedAt: nowTs,
@@ -226,7 +312,7 @@ export default function Emergency() {
       return { ...st, requests: [req, ...(st.requests || [])], garage };
     });
 
-    const isDepositPending = dep.enabled && dep.amount > 0;
+    const isDepositPending = depRequired;
     if (!isDepositPending && defaultTech && defaultTech.phone) {
       fetch('/api/sms', {
         method: 'POST',
@@ -242,9 +328,12 @@ export default function Emergency() {
     }
     notifyOwner(state, {
       title: '🚨 درخواست امداد جدید — ' + code,
-      body: `${acct.name} — ${acct.phone}\n${f.problem} — ${vehicle.brand} ${vehicle.model}\nموقعیت: ${req.location.desc}${req.location.note ? ` (${req.location.note})` : ''}`
+      body: `${acct.name} — ${acct.phone}\n${effectiveProblemLabel} — ${vehicle.brand} ${vehicle.model}\nموقعیت: ${req.location.desc}${req.location.note ? ` (${req.location.note})` : ''}`
     });
-    try { sessionStorage.removeItem('chb_prefill_loc'); } catch {}
+    try {
+      sessionStorage.removeItem('chb_prefill_loc');
+      sessionStorage.removeItem(DRAFT_KEY);
+    } catch {}
     if (isDepositPending) {
       toast(`درخواست ${toFa(code)} ثبت شد — لطفاً بیعانه اعزام را تکمیل کنید`);
       nav(`/pay?req=${code}&kind=deposit`, { replace: true });
@@ -270,9 +359,21 @@ export default function Emergency() {
             <Icon name="alert" size={18} /> {s.statusMessage} — برای هماهنگی: <b style={{ direction: 'ltr' }}>{toFa(s.emergencyPhone)}</b>
           </div>
         )}
+        {openPendingDepReq && !limitBlocked && (
+          <div className="note-box" style={{ marginBottom: 22, justifyContent: 'space-between', flexWrap: 'wrap', gap: 10, borderColor: 'rgba(255,184,0,.55)', background: 'rgba(255,184,0,.1)' }}>
+            <span style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+              <Icon name="shield" size={18} />
+              <span>پرونده باز با کد <b dir="ltr">{openPendingDepReq.code}</b> منتظر تکمیل بیعانه اعزام است.</span>
+            </span>
+            <span style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+              <Btn to={`/pay?req=${openPendingDepReq.code}&kind=deposit`} variant="yellow" size="sm" icon="card">پرداخت بیعانه پرونده فعال</Btn>
+              <Btn to={`/track/${openPendingDepReq.code}`} variant="ghost" size="sm">مشاهده وضعیت</Btn>
+            </span>
+          </div>
+        )}
         {limitBlocked && (
           <div className="note-box" style={{ marginBottom: 22, justifyContent: 'center', borderColor: 'rgba(238,58,44,.5)', background: 'rgba(238,58,44,.07)', color: 'var(--red)' }}>
-            <Icon name="alert" size={18} /> شما {toFa(activeCount)} درخواست فعال دارید. برای موارد فوری با شماره امداد تماس بگیرید.
+            <Icon name="alert" size={18} /> {limitBlockMsg}
           </div>
         )}
 
@@ -291,6 +392,13 @@ export default function Emergency() {
             {step === 0 && (
               <>
                 <div className="wiz-title"><span className="svc-ic"><Icon name="alert" size={22} /></span><div><h2>چه اتفاقی افتاده؟</h2><p style={{ color: 'var(--muted)', fontSize: '.9rem' }}>نوع مشکل و خودرو را انتخاب کنید</p></div></div>
+
+                {f.serviceDetail && f.serviceDetail !== f.problem && (
+                  <div className="note-box" style={{ marginBottom: 14, justifyContent: 'space-between', gap: 8 }}>
+                    <span><Icon name="check" size={16} /> خدمت انتخابی شما: <b>{f.serviceDetail}</b></span>
+                    <button type="button" className="btn-link" onClick={() => set({ serviceDetail: '' })} style={{ fontSize: '.8rem' }}>حذف عنوان خدمت</button>
+                  </div>
+                )}
 
                 <div className="chip-row" role="radiogroup">
                   {PROBLEMS.map((p) => (
@@ -311,7 +419,7 @@ export default function Emergency() {
                     <div className="chip-row">
                       {myGarage.map((g) => (
                         <button key={g.id} type="button" className={cn('chip', f.garageId === g.id && 'on')} onClick={() => { set({ garageId: f.garageId === g.id ? null : g.id, brand: f.garageId === g.id ? '' : g.brand, model: f.garageId === g.id ? '' : g.model }); setModelOverride(false); }}>
-                          <Icon name="car" size={16} /> {g.brand} {g.model}
+                          <Icon name="car" size={16} /> {g.brand} {g.model}{g.year ? ` (${toFa(g.year)})` : ''}
                         </button>
                       ))}
                     </div>
@@ -416,7 +524,7 @@ export default function Emergency() {
                   }}
                   onAddressApproved={(approved) => {
                     const finalDesc = (approved.desc || '').trim();
-                    const checkErr = addrError(finalDesc, true);
+                    const checkErr = addrError(finalDesc, true) || detectPinAddressConflict(finalDesc, { lat: approved.lat, lng: approved.lng });
                     const merged = {
                       ...f.loc,
                       lat: approved.lat,
@@ -486,8 +594,8 @@ export default function Emergency() {
                 <div className="wiz-title"><span className="svc-ic" style={{ background: 'linear-gradient(140deg,#2a0d0a,#571a14)', color: '#ff8d84' }}><Icon name="bolt" size={22} /></span><div><h2>تایید و اعزام واحد سیار</h2><p style={{ color: 'var(--muted)', fontSize: '.9rem' }}>مشخصات را بررسی و تایید کنید</p></div></div>
                 <div className="summary-box">
                   <div className="sum-row"><span>درخواست‌دهنده</span><b>{acct.name} — {toFa(acct.phone)} ✔</b></div>
-                  <div className="sum-row"><span>نوع مشکل</span><b>{f.problem}</b></div>
-                  <div className="sum-row"><span>خودرو</span><b>{f.brand} {f.model}</b></div>
+                  <div className="sum-row"><span>نوع مشکل / خدمت</span><b>{effectiveProblemLabel}</b></div>
+                  <div className="sum-row"><span>خودرو</span><b>{f.brand} {f.model}{selectedGarageCar?.year ? ` — سال ${toFa(selectedGarageCar.year)}` : ''}</b></div>
                   <div className="sum-row">
                     <span>موقعیت ثبت‌شده</span>
                     <b style={{ textAlign: 'left' }}>
@@ -501,7 +609,7 @@ export default function Emergency() {
                       <b style={{ textAlign: 'left' }}>{f.note.trim()}</b>
                     </div>
                   )}
-                  <div className="sum-row"><span>بیعانه حضور امدادگر</span><b>{dep.enabled ? `${toFa((dep.amount || 0).toLocaleString('en-US'))} تومان` : 'معاف'}</b></div>
+                  <div className="sum-row"><span>بیعانه حضور امدادگر</span><b>{depRequired ? `${toFa((dep.amount || 0).toLocaleString('en-US'))} تومان` : 'معاف (بدون نیاز به بیعانه)'}</b></div>
                 </div>
                 <div style={{ marginTop: 14 }}>
                   <Field label="توضیح اضافه (اختیاری)" error={(touched && declErrV) && declErrV}>
@@ -511,7 +619,10 @@ export default function Emergency() {
                   </Field>
                 </div>
                 <div className="note-box" style={{ marginTop: 12 }}>
-                  <Icon name="shield" size={17} /> پس از ثبت درخواست و تایید بیعانه حضور، نزدیک‌ترین واحد سیار به موقعیت شما اعزام می‌شود.
+                  <Icon name="shield" size={17} />{' '}
+                  {depRequired
+                    ? 'پس از ثبت درخواست و تأیید بیعانه حضور، نزدیک‌ترین واحد سیار به موقعیت شما اعزام می‌شود.'
+                    : 'پس از ثبت درخواست، بدون نیاز به بیعانه نزدیک‌ترین واحد سیار مستقیماً به موقعیت شما اعزام می‌شود.'}
                 </div>
               </>
             )}
@@ -519,8 +630,8 @@ export default function Emergency() {
             <div className="wiz-nav">
               {step > 0 ? <Btn variant="ghost" icon="chevron" onClick={back}>مرحله قبل</Btn> : <span />}
               {step < 2
-                ? <Btn onClick={next} iconEnd="chevron">مرحله بعد</Btn>
-                : <Btn variant="red" size="lg" icon="bolt" onClick={submit} disabled={offline || limitBlocked}>{dep.enabled && dep.amount > 0 ? 'تأیید و پرداخت بیعانه اعزام' : 'تایید و اعزام امداد'}</Btn>}
+                ? <Btn onClick={next} iconEnd="chevron" disabled={limitBlocked}>مرحله بعد</Btn>
+                : <Btn variant="red" size="lg" icon="bolt" onClick={submit} disabled={offline || limitBlocked}>{depRequired ? 'تأیید و پرداخت بیعانه اعزام' : 'تایید و اعزام امداد'}</Btn>}
             </div>
           </div>
 
