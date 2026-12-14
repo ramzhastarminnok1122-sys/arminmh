@@ -16,6 +16,15 @@ const PROBLEMS = [
 const STEPS = ['مشکل و خودرو', 'نقشه آنلاین و تأیید آدرس', 'بیعانه و اعزام فوری'];
 const CUST_KEY = 'chb_customer';
 const DRAFT_KEY = 'chb_em_draft_v19';
+const draftKeyForAccount = () => {
+  try {
+    const account = JSON.parse(localStorage.getItem(CUST_KEY) || 'null');
+    const identity = account && (account.id || account.phone);
+    return identity ? `${DRAFT_KEY}:${String(identity).replace(/[^a-zA-Z0-9_-]/g, '')}` : DRAFT_KEY;
+  } catch {
+    return DRAFT_KEY;
+  }
+};
 
 function resolveInitialProblem(raw) {
   const s = String(raw || '').trim();
@@ -35,6 +44,7 @@ export default function Emergency() {
   const [sp, setSp] = useSearchParams();
   const wizardRef = useRef(null);
   const didMountRef = useRef(false);
+  const manualAddressEditedRef = useRef(false);
 
   const isTourMode = sp.get('tour') === '1';
   const tourStepParam = Number(sp.get('tstep') || 0);
@@ -68,7 +78,13 @@ export default function Emergency() {
   const [f, setF] = useState(() => {
     if (!isTourMode) {
       try {
-        const savedDraft = JSON.parse(sessionStorage.getItem(DRAFT_KEY) || 'null');
+        const savedDraft = JSON.parse(sessionStorage.getItem(draftKeyForAccount()) || 'null');
+        const prefill = JSON.parse(sessionStorage.getItem('chb_prefill_loc') || 'null');
+        const hasPrefill = prefill && prefill.lat != null && prefill.lng != null && Number.isFinite(Number(prefill.lat)) && Number.isFinite(Number(prefill.lng));
+        const prefillMoved = Boolean(hasPrefill && savedDraft && savedDraft.loc && savedDraft.loc.lat != null && savedDraft.loc.lng != null && (
+          Math.abs(Number(savedDraft.loc.lat) - Number(prefill.lat)) > 0.005 ||
+          Math.abs(Number(savedDraft.loc.lng) - Number(prefill.lng)) > 0.005
+        ));
         if (savedDraft && typeof savedDraft === 'object') {
           return {
             problem: (rawServiceParam ? resolveInitialProblem(rawServiceParam) : '') || savedDraft.problem || '',
@@ -76,8 +92,12 @@ export default function Emergency() {
             brand: savedDraft.brand || '',
             model: savedDraft.model || '',
             garageId: savedDraft.garageId || null,
-            loc: savedDraft.loc || { lat: null, lng: null, x: null, y: null, desc: '', confirmed: false },
-            note: savedDraft.note || '',
+            loc: hasPrefill ? {
+              lat: Number(prefill.lat), lng: Number(prefill.lng),
+              x: prefill.x || 445, y: prefill.y || 300,
+              desc: prefill.desc || prefill.addr || '', confirmed: Boolean(prefill.confirmed)
+            } : savedDraft.loc || { lat: null, lng: null, x: null, y: null, desc: '', confirmed: false },
+            note: prefillMoved ? '' : (savedDraft.note || ''),
             decl: savedDraft.decl || ''
           };
         }
@@ -121,7 +141,7 @@ export default function Emergency() {
 
   useEffect(() => {
     if (isTourMode) return;
-    try { sessionStorage.setItem(DRAFT_KEY, JSON.stringify(f)); } catch {}
+    try { sessionStorage.setItem(draftKeyForAccount(), JSON.stringify(f)); } catch {}
   }, [f, isTourMode]);
 
   useEffect(() => {
@@ -208,6 +228,10 @@ export default function Emergency() {
       : `سقف درخواست‌های روزانه شما (${toFa(lim.maxDaily || 5)} مورد در روز) تکمیل شده است. برای موارد اضطراری مستقیماً تماس بگیرید.`;
 
   const next = () => {
+    if (offline) {
+      toast('در حال حاضر پذیرش آنلاین متوقف است؛ لطفاً پیش از تکمیل فرم با شماره امداد تماس بگیرید.', 'error');
+      return;
+    }
     if (limitBlocked) {
       toast(limitBlockMsg, 'error');
       return;
@@ -332,7 +356,7 @@ export default function Emergency() {
     });
     try {
       sessionStorage.removeItem('chb_prefill_loc');
-      sessionStorage.removeItem(DRAFT_KEY);
+      sessionStorage.removeItem(draftKeyForAccount());
     } catch {}
     if (isDepositPending) {
       toast(`درخواست ${toFa(code)} ثبت شد — لطفاً بیعانه اعزام را تکمیل کنید`);
@@ -515,8 +539,22 @@ export default function Emergency() {
                   value={f.loc}
                   approveButtonLabel="بله، همین آدرس مورد تأیید است — ادامه به مرحله بیعانه"
                   onChange={(nextLoc) => {
-                    const merged = { ...f.loc, ...nextLoc };
-                    set({ loc: merged });
+                    const incoming = { ...nextLoc };
+                    const reverseGeocoded = incoming.reverseGeocoded === true;
+                    delete incoming.reverseGeocoded;
+                    if (reverseGeocoded && manualAddressEditedRef.current) {
+                      delete incoming.desc;
+                      delete incoming.address;
+                    } else if (!reverseGeocoded) {
+                      manualAddressEditedRef.current = false;
+                    }
+                    const hadPinnedLocation = f.loc.lat != null && f.loc.lng != null;
+                    const hasNewPinnedLocation = incoming.lat != null && incoming.lng != null;
+                    const locationChanged = hadPinnedLocation && (!hasNewPinnedLocation ||
+                      Math.abs(Number(f.loc.lat) - Number(incoming.lat)) > 0.005 ||
+                      Math.abs(Number(f.loc.lng) - Number(incoming.lng)) > 0.005);
+                    const merged = { ...f.loc, ...incoming };
+                    set(locationChanged ? { loc: merged, note: '' } : { loc: merged });
                     runAi(merged);
                   }}
                   onConfirmed={(confirmed) => {
@@ -558,7 +596,12 @@ export default function Emergency() {
                       className={cn('input', (touched && locErr) && 'err')}
                       rows={2}
                       value={f.loc.desc}
-                      onChange={(e) => set({ loc: { ...f.loc, desc: e.target.value } })}
+                      onChange={(e) => {
+                        manualAddressEditedRef.current = true;
+                        const nextLoc = { ...f.loc, desc: e.target.value };
+                        set({ loc: nextLoc });
+                        runAi(nextLoc);
+                      }}
                       placeholder="چابهار، کمربندی منطقه آزاد / بلوار ملت / محور مرز ریمدان..."
                     />
                   </Field>
@@ -630,7 +673,7 @@ export default function Emergency() {
             <div className="wiz-nav">
               {step > 0 ? <Btn variant="ghost" icon="chevron" onClick={back}>مرحله قبل</Btn> : <span />}
               {step < 2
-                ? <Btn onClick={next} iconEnd="chevron" disabled={limitBlocked}>مرحله بعد</Btn>
+                ? <Btn onClick={next} iconEnd="chevron" disabled={limitBlocked || offline}>مرحله بعد</Btn>
                 : <Btn variant="red" size="lg" icon="bolt" onClick={submit} disabled={offline || limitBlocked}>{depRequired ? 'تأیید و پرداخت بیعانه اعزام' : 'تایید و اعزام امداد'}</Btn>}
             </div>
           </div>

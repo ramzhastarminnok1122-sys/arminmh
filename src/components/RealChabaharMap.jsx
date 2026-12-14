@@ -61,7 +61,7 @@ function resolveInitialLatLng(val) {
 
 function fallbackZoneLabel(lat, lng) {
   const { minKm } = minHubDistanceKm(lat, lng);
-  if (minKm > 160) {
+  if (minKm > 150) {
     return `خارج از محدوده پوشش (${lat.toFixed(4)}, ${lng.toFixed(4)})`;
   }
   let best = QUICK_AREAS[0];
@@ -272,7 +272,8 @@ export default function RealChabaharMap({
                   zone: 'انتخاب روی نقشه چابهار',
                   address: addr,
                   desc: addr,
-                  confirmed: false
+                  confirmed: false,
+                  reverseGeocoded: true
                 });
               }
             }

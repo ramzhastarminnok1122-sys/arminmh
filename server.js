@@ -184,7 +184,7 @@ function checkProfanity(text) {
 
 /* ---------- API سلامت، پروکسی نقشه بدون وی‌پی‌ان و تشخیص شبکه ---------- */
 app.get('/api/health', function (req, res) {
-  res.json({ ok: true, app: 'emdad-battery', version: '18.3.0', ts: Date.now() });
+  res.json({ ok: true, app: 'emdad-battery', version: '18.4.0', ts: Date.now() });
 });
 
 const TILE_CACHE_DIR = path.join(DATA_DIR, 'tile-cache');
@@ -535,7 +535,7 @@ function sanitizeDbNoFakePricing(dbObj) {
 function upgradeServerDbIfNeeded(db) {
   if (!db || typeof db !== 'object') return { db: db, upgraded: false };
   const ver = Number(db.__v) || 0;
-  if (ver >= 19) {
+  if (ver >= 20) {
     const copy = Object.assign({}, db);
     const san = sanitizeDbNoFakePricing(copy);
     return { db: san.db, upgraded: san.mutated };
@@ -589,7 +589,7 @@ function upgradeServerDbIfNeeded(db) {
         const isDataImg = typeof prev.image === 'string' && prev.image.indexOf('data:') === 0;
         const chartPrice = OFFICIAL_CHART_PRICES_SRV[bb.id];
         synced.push(Object.assign({}, bb, {
-          price: chartPrice || (Number(prev.price) > 0 ? Number(prev.price) : bb.price),
+          price: Number(prev.price) > 0 ? Number(prev.price) : (chartPrice || bb.price),
           oldPrice: null,
           stock: prev.stock || bb.stock,
           active: prev.active !== false,
@@ -606,20 +606,7 @@ function upgradeServerDbIfNeeded(db) {
     out.batteries = synced;
   }
 
-  out.offers = V14_CLEAN_OFFERS.map(function (o) {
-    return Object.assign({}, o, {
-      code: '',
-      discountPercent: 0,
-      oldPrice: null,
-      newPrice: null,
-      ribbonEnabled: true,
-      highlight: o.badge || ''
-    });
-  });
-  out.banners = V19_CLEAN_BANNERS.map(function (bn) { return Object.assign({}, bn); });
-  out.slides = V14_CLEAN_SLIDES.map(function (sl) {
-    return Object.assign({}, sl, { showText: sl.showText !== false });
-  });
+  // Preserve administrator-managed offers, banners, and slides while sanitizing legacy discount fields below.
 
   if (!out.homeContent || typeof out.homeContent !== 'object') out.homeContent = {};
   const curOffSec = out.homeContent.offers || {};
@@ -632,7 +619,7 @@ function upgradeServerDbIfNeeded(db) {
     out.homeContent.offers = Object.assign({}, V19_HOME_OFFERS_SEC);
   }
 
-  out.__v = 19;
+  out.__v = 20;
   out.settings = Object.assign({}, out.settings || {});
   const oldBrands = ['امداد باطری شبانه‌روزی چابهار', 'امداد باتری شبانه‌روزی چابهار', 'امداد باتری چابهار', 'امداد باطری چابهار', ''];
   if (oldBrands.indexOf(String(out.settings.brandName || '').trim()) !== -1) {
@@ -903,7 +890,7 @@ function mergeDbPayloads(diskDb, incomingRaw) {
     }
   });
 
-  out.__v = Math.max(Number(diskDb.__v) || 19, Number(incoming.__v) || 19, 19);
+  out.__v = Math.max(Number(diskDb.__v) || 20, Number(incoming.__v) || 20, 20);
   out.__rev = diskRev + 1;
   out.__deleted = deletedList;
   sanitizeDbNoFakePricing(out);
@@ -915,7 +902,7 @@ app.post('/api/db', function (req, res) {
     return res.status(400).json({ ok: false, error: 'Invalid database payload' });
   }
   const incomingVer = Number(req.body.__v) || 0;
-  if (incomingVer < 19) {
+  if (incomingVer < 20) {
     // جلوگیری از بازنویسی دیتابیس جدید توسط تب‌های کش‌شده قدیمی مرورگر
     return res.json({ ok: true, skippedStaleVersion: incomingVer });
   }

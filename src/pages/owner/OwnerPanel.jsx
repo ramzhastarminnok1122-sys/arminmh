@@ -86,9 +86,18 @@ export default function OwnerPanel() {
 
   /* ---- عملیات واقعی: تایید/رد فیش ---- */
   const approvePay = (p) => {
+    if (p.status === 'approved') {
+      toast('این پرداخت قبلاً تایید شده است.');
+      return;
+    }
     update((st) => {
       let next = { ...st, payments: st.payments.map((x) => x.id === p.id ? { ...x, status: 'approved' } : x) };
-      if (p.kind === 'order') next.orders = st.orders.map((o) => o.id === p.refId ? { ...o, paid: true, paidAt: o.paidAt || Date.now(), paymentRef: p.refCode || o.paymentRef, status: 'پرداخت شد — در حال آماده‌سازی' } : o);
+      if (p.kind === 'order') next.orders = st.orders.map((o) => {
+        if (o.id !== p.refId) return o;
+        const delivered = o.status === 'تحویل و نصب شد' || Boolean(o.deliveredAt);
+        return { ...o, paid: true, paidAt: o.paidAt || Date.now(), paymentRef: p.refCode || o.paymentRef,
+          status: delivered ? o.status : 'پرداخت شد — در حال آماده‌سازی' };
+      });
       else if (p.kind === 'deposit') next.requests = st.requests.map((r) => r.code === p.refId ? { ...r, deposit: { ...(r.deposit || {}), status: 'approved', paid: true } } : r);
       else next.requests = st.requests.map((r) => r.code === p.refId ? { ...r, invoicePaid: true, invoiceRejected: false, invoiceOverrideAt: Date.now() } : r);
       return next;
@@ -96,9 +105,17 @@ export default function OwnerPanel() {
     toast(p.kind === 'deposit' ? 'بیعانه تایید شد؛ اعزام فعال شد.' : 'پرداخت تایید شد.');
   };
   const rejectPay = (p) => {
+    if (p.status === 'approved') {
+      toast('پرداخت تاییدشده را نمی‌توان رد کرد.');
+      return;
+    }
     update((st) => {
       let next = { ...st, payments: st.payments.map((x) => x.id === p.id ? { ...x, status: 'rejected' } : x) };
-      if (p.kind === 'order') next.orders = st.orders.map((o) => o.id === p.refId ? { ...o, status: 'رد شد — بازآپلود رسید' } : o);
+      if (p.kind === 'order') next.orders = st.orders.map((o) => {
+        if (o.id !== p.refId) return o;
+        const delivered = o.status === 'تحویل و نصب شد' || Boolean(o.deliveredAt);
+        return { ...o, status: delivered ? o.status : 'رد شد — بازآپلود رسید' };
+      });
       else if (p.kind === 'deposit') next.requests = st.requests.map((r) => r.code === p.refId ? { ...r, deposit: { ...(r.deposit || {}), status: 'rejected' } } : r);
       else next.requests = st.requests.map((r) => r.code === p.refId ? { ...r, invoicePaid: false, invoiceRejected: true, invoiceOverrideAt: Date.now() } : r);
       return next;

@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { Link, Navigate, useNavigate } from 'react-router-dom';
 import { useStore, RANK, ORDER, LABEL } from '../../lib/store';
 import { Btn, Icon, Field, StatusBadge, Stars, Badge, Modal } from '../../components/ui';
@@ -13,8 +13,16 @@ export default function TechDashboard() {
   const nav = useNavigate();
   const [tab, setTab] = useState('tasks');
   const [reportFor, setReportFor] = useState(null);
-  const [rep, setRep] = useState({ batteryId: '', oldState: OLD_STATES[1], price: 5350000, note: '' });
+  const [rep, setRep] = useState({ batteryId: '', oldState: '', price: 350000, note: '' });
   const [drafts, setDrafts] = useState({});
+
+  useEffect(() => {
+    if (!rep.batteryId) return;
+    const selected = (state.batteries || []).find((b) => b.id === rep.batteryId);
+    if (selected && Number(rep.price) !== Number(selected.price)) {
+      setRep((current) => ({ ...current, price: selected.price }));
+    }
+  }, [state.batteries, rep.batteryId]);
 
   const techId = localStorage.getItem(TECH_KEY);
   const me = (state.technicians || []).find((t) => t.id === techId) || (state.technicians || [])[0];
@@ -31,7 +39,7 @@ export default function TechDashboard() {
   const myOrders = useMemo(
     () =>
       (state.orders || [])
-        .filter((o) => (!o.technicianId || o.technicianId === me.id) && (o.paid === true || !!o.paymentRef || !!o.paidAt || String(o.status || '').indexOf('پرداخت شد') === 0))
+        .filter((o) => (!o.technicianId || o.technicianId === me.id) && (o.paid === true || !!o.paymentRef || !!o.paidAt || (state.payments || []).some((p) => p.kind === 'order' && p.refId === o.id && p.status === 'approved')))
         .sort((a, b) => b.createdAt - a.createdAt),
     [state.orders, me.id]
   );
@@ -48,10 +56,12 @@ export default function TechDashboard() {
   };
 
   const isDepositCleared = (r) => {
-    const depSetting = state.settings?.deposit || { enabled: true, amount: 80000 };
-    if (!depSetting.enabled || Number(depSetting.amount || 0) <= 0) return true;
     const st = r?.deposit?.status;
     if (st === 'approved' || st === 'paid' || st === 'waived' || r?.deposit?.paid === true) return true;
+    const configuredAmount = r?.deposit && r.deposit.amount != null
+      ? Number(r.deposit.amount)
+      : Number(state.settings?.deposit?.amount || 0);
+    if (configuredAmount <= 0) return true;
     return (state.payments || []).some(
       (p) => p.kind === 'deposit' && p.refId === r?.code && (p.status === 'approved' || p.paid === true)
     );
@@ -117,7 +127,16 @@ export default function TechDashboard() {
       toast('بیعانه این پرونده هنوز تسویه یا معاف نشده است؛ ابتدا وضعیت بیعانه باید تایید شود.', 'error');
       return;
     }
-    const bat = (state.batteries || []).find((b) => b.id === rep.batteryId && b.active !== false && b.stock !== 'out');
+    const selectedBattery = rep.batteryId ? (state.batteries || []).find((b) => b.id === rep.batteryId) : null;
+    if (rep.batteryId && (!selectedBattery || selectedBattery.active === false || selectedBattery.stock === 'out')) {
+      toast('باتری انتخاب‌شده دیگر موجود نیست؛ لطفاً انتخاب را بازبینی کنید و در صورت عدم تعویض، «بدون تعویض» را صریحاً انتخاب کنید.', 'error');
+      return;
+    }
+    const bat = selectedBattery;
+    if (!rep.oldState) {
+      toast('لطفاً وضعیت باتری قبلی را صریحاً انتخاب کنید.', 'error');
+      return;
+    }
     const rawStr = toEn(String(rep.price ?? '')).trim();
     if (rawStr === '') {
       toast('لطفاً مبلغ نهایی صورت‌حساب (حتی ۰ تومان در صورت رایگان بودن) را وارد کنید.', 'error');
@@ -153,7 +172,7 @@ export default function TechDashboard() {
                 battery: bat ? `${bat.brand} ${bat.model}` : 'سرویس و تست تخصصی در محل (بدون تعویض باتری)',
                 oldState: rep.oldState,
                 price: finalPrice,
-                note: rep.note.trim() || 'نصب و تست دینام با موفقیت انجام شد.',
+                note: rep.note.trim(),
                 at: nowTs
               }
             }
@@ -166,7 +185,7 @@ export default function TechDashboard() {
           : s.batteries
     }));
     setReportFor(null);
-    setRep({ batteryId: '', oldState: OLD_STATES[1], price: '', note: '' });
+    setRep({ batteryId: '', oldState: '', price: 350000, note: '' });
     toast(`گزارش عملیات و قیمت نهایی (${fmtToman(finalPrice)}) ثبت شد! 🙌`);
   };
 
@@ -380,6 +399,7 @@ export default function TechDashboard() {
               </Field>
               <Field label="وضعیت باتری قبلی">
                 <select className="input" value={rep.oldState} onChange={(e) => setRep({ ...rep, oldState: e.target.value })}>
+                  <option value="">انتخاب وضعیت تشخیصی…</option>
                   {OLD_STATES.map((o) => <option key={o}>{o}</option>)}
                 </select>
               </Field>

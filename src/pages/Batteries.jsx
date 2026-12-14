@@ -6,6 +6,14 @@ import { cn, isMobile, normPhone, toFa, toEn, fmtToman, uid } from '../lib/utils
 import { notifyOwner, fmMoney } from '../lib/notify';
 
 const CUST_KEY = 'chb_customer';
+const normalizeSearchText = (value) => toEn(String(value || ''))
+  .toLowerCase()
+  .replace(/[أإآٱ]/g, 'ا')
+  .replace(/ك/g, 'ک')
+  .replace(/[يى]/g, 'ی')
+  .replace(/[\u200c\u200e\u200f\u0640]/g, '')
+  .replace(/\s+/g, ' ')
+  .trim();
 
 export default function Batteries() {
   const {
@@ -43,7 +51,7 @@ export default function Batteries() {
   }, [cart]);
 
   const list = useMemo(() => {
-    const qClean = toEn(q).trim().toLowerCase();
+    const qClean = normalizeSearchText(q);
     let l = all.filter((b) => {
       if (category === 'light' && b.capacity > 74) return false;
       if (category === 'semi' && (b.capacity <= 74 || b.capacity > 100)) return false;
@@ -51,7 +59,7 @@ export default function Batteries() {
       if (brand && b.brand !== brand) return false;
       if (cap && String(b.capacity) !== cap) return false;
       if (qClean) {
-        const hay = toEn(`${b.brand} ${b.model} ${b.capacity} ${b.suitable || ''}`).toLowerCase();
+        const hay = normalizeSearchText(`${b.brand} ${b.model} ${b.capacity} ${b.suitable || ''}`);
         if (!qClean.split(/\s+/).every((token) => /^\d+$/.test(token) ? hay.split(/\D+/).includes(token) : hay.includes(token))) return false;
       }
       return true;
@@ -86,7 +94,17 @@ export default function Batteries() {
       toast('قیمت باتری تغییر کرده است؛ مبلغ جدید را بررسی و دوباره تایید کنید.', 'error');
       return;
     }
-    if (!orderValid) { setTouched(true); return; }
+    if (!orderValid) {
+      setTouched(true);
+      setTimeout(() => {
+        const firstInvalid = document.querySelector('.modal-body .input.err');
+        if (firstInvalid) {
+          firstInvalid.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          firstInvalid.focus({ preventScroll: true });
+        }
+      }, 0);
+      return;
+    }
     if (normPhone(form.phone) && (state.users || []).some((u) => normPhone(u.phone) === normPhone(form.phone) && u.blocked)) { toast('امکان ثبت سفارش برای این شماره به‌دلیل محدودیت حساب وجود ندارد.', 'error'); return; }
     const finalPrice = livePrice;
     const label = `${liveBat.brand} — ${liveBat.model}`;

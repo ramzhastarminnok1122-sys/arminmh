@@ -36,6 +36,9 @@ export default function Pay() {
 
   const dep = state.settings?.deposit || { enabled: true, amount: 80000 };
   const depStandardAmount = Number(dep.amount || 80000);
+  const requestDepositAmount = req && req.deposit && req.deposit.amount != null
+    ? Math.max(0, Number(req.deposit.amount) || 0)
+    : depStandardAmount;
 
   // تشخیص دقیق بیعانه واقعاً پرداخت‌شده (بدون فرض پرداخت خودکار)
   const depApproved = Boolean(
@@ -45,7 +48,11 @@ export default function Pay() {
       (p) => p.kind === 'deposit' && p.refId === req?.code && (p.status === 'approved' || p.paid === true)
     )
   );
-  const isDepositWaived = kind === 'deposit' && (!dep.enabled || req?.deposit?.status === 'waived');
+  const isDepositWaived = kind === 'deposit' && Boolean(req && (
+    req.deposit?.status === 'waived' ||
+    (req.deposit && req.deposit.amount != null && Number(req.deposit.amount) <= 0) ||
+    (!req.deposit && !dep.enabled)
+  ));
   const hasServiceReport = Boolean(req?.report && req.report.price != null && Number(req.report.price) >= 0);
 
   // محاسبه دقیق مبالغ فاکتور، کسر بیعانه پرداخت‌شده و کد تخفیف
@@ -61,14 +68,14 @@ export default function Pay() {
     name = order.name;
     phone = order.phone;
   } else if (kind === 'deposit' && req) {
-    rawAmount = isDepositWaived ? 0 : Math.max(0, Number(req.deposit?.amount || depStandardAmount));
+    rawAmount = isDepositWaived ? 0 : requestDepositAmount;
     label = `بیعانه حضور امدادگر — پرونده ${req.code}`;
     name = req.name;
     phone = req.phone;
   } else if (kind === 'service' && req) {
     rawAmount = hasServiceReport ? Math.max(0, Number(req.report.price || 0)) : 0;
     deductedDeposit = hasServiceReport && depApproved
-      ? Math.min(rawAmount, Math.max(0, Number(req.deposit?.amount || depStandardAmount)))
+      ? Math.min(rawAmount, requestDepositAmount)
       : 0;
     label = `فاکتور نهایی امداد — پرونده ${req.code}`;
     name = req.name;
@@ -165,7 +172,7 @@ export default function Pay() {
                   return {
                     ...o,
                     paid: true,
-                    status: 'پرداخت شد — در حال آماده‌سازی',
+                    status: o.status === 'تحویل و نصب شد' || o.deliveredAt ? o.status : 'پرداخت شد — در حال آماده‌سازی',
                     paymentRef: refStr,
                     paidAt: nowTs,
                     technicianId: bestTech?.id || o.technicianId,
@@ -274,8 +281,7 @@ export default function Pay() {
     if (order) {
       const p = (state.payments || []).find((x) => x.kind === 'order' && x.refId === order.id && x.status === 'approved');
       if (p) return p;
-      const st = String(order.status || '');
-      if (order.paid || order.paymentRef || order.paidAt || st.startsWith('پرداخت شد')) {
+      if (order.paid || order.paymentRef || order.paidAt) {
         return {
           id: 'ord-' + order.id,
           kind: 'order',
@@ -298,7 +304,7 @@ export default function Pay() {
           kind: 'deposit',
           refId: req.code,
           label: `بیعانه حضور امدادگر — پرونده ${req.code}`,
-          amount: Number(req.deposit?.amount || depStandardAmount),
+          amount: requestDepositAmount,
           refCode: req.deposit?.ref || 'تاییدشده',
           status: 'approved',
           at: req.updatedAt || req.createdAt || Date.now()
@@ -334,8 +340,14 @@ export default function Pay() {
   let activeCustomer = null;
   try { activeCustomer = JSON.parse(localStorage.getItem('chb_customer') || 'null'); } catch { activeCustomer = null; }
   const customerPhoneKey = String(activeCustomer?.phone || '').replace(/\D/g, '');
-  const openPayOrders = customerPhoneKey ? (state.orders || []).filter((o) => String(o.phone || '').replace(/\D/g, '') === customerPhoneKey && !o.paid && !o.paymentRef && !o.paidAt && !String(o.status || '').startsWith('پرداخت شد')) : [];
-  const openPayInvoices = customerPhoneKey ? (state.requests || []).filter((r) => { const paidDep = r.deposit?.paid || r.deposit?.status === 'approved' || r.deposit?.status === 'paid'; const due = Math.max(0, Number(r.report?.price || 0) - (paidDep ? Number(r.deposit?.amount || depStandardAmount) : 0)); return String(r.phone || '').replace(/\D/g, '') === customerPhoneKey && r.report && due > 0 && !r.invoicePaid && !((state.payments || []).some((p) => p.kind === 'service' && p.refId === r.code && p.status === 'approved')); }) : [];
+  const openPayOrders = customerPhoneKey ? (state.orders || []).filter((o) => String(o.phone || '').replace(/\D/g, '') === customerPhoneKey && !o.paid && !o.paymentRef && !o.paidAt && !(state.payments || []).some((p) => p.kind === 'order' && p.refId === o.id && p.status === 'approved')) : [];
+  const openPayDeposits = customerPhoneKey ? (state.requests || []).filter((r) => {
+    const pending = r.deposit?.status === 'pending' || r.deposit?.status === 'rejected';
+    const amount = r.deposit && r.deposit.amount != null ? Number(r.deposit.amount) : depStandardAmount;
+    const approved = r.deposit?.status === 'approved' || r.deposit?.status === 'paid' || r.deposit?.status === 'waived' || r.deposit?.paid || (state.payments || []).some((p) => p.kind === 'deposit' && p.refId === r.code && p.status === 'approved');
+    return String(r.phone || '').replace(/\D/g, '') === customerPhoneKey && pending && !approved && amount > 0;
+  }) : [];
+  const openPayInvoices = customerPhoneKey ? (state.requests || []).filter((r) => { const paidDep = r.deposit?.paid || r.deposit?.status === 'approved' || r.deposit?.status === 'paid'; const depositAmount = r.deposit && r.deposit.amount != null ? Number(r.deposit.amount) : depStandardAmount; const due = Math.max(0, Number(r.report?.price || 0) - (paidDep ? depositAmount : 0)); return String(r.phone || '').replace(/\D/g, '') === customerPhoneKey && r.report && due > 0 && !r.invoicePaid && !((state.payments || []).some((p) => p.kind === 'service' && p.refId === r.code && p.status === 'approved')); }) : [];
 
   if (!isLoaded && (paramOrder || paramReq || isVerifyPending || !kind)) {
     return (
@@ -351,11 +363,12 @@ export default function Pay() {
     return (
       <div className="page pay-page">
         <div className="container" style={{ maxWidth: 740 }}>
-          {(openPayOrders.length || openPayInvoices.length) ? (
+          {(openPayOrders.length || openPayDeposits.length || openPayInvoices.length) ? (
             <div className="admin-panel">
               <div className="panel-head"><div><h2>پرداخت‌های باز شما</h2><p>سفارش‌ها و فاکتورهای پرداخت‌نشده مرتبط با حساب واردشده</p></div></div>
               {openPayOrders.map((o) => <div className="req-row" key={o.id}><div><b>{o.batteryLabel || 'سفارش باتری'}</b><div style={{ color: 'var(--muted)', fontSize: '.84rem' }}>{fmtToman(o.price)}</div></div><Btn to={`/pay?order=${o.id}`} variant="yellow" size="sm" icon="banknote">پرداخت سفارش</Btn></div>)}
-              {openPayInvoices.map((r) => { const paidDep = r.deposit?.paid || r.deposit?.status === 'approved' || r.deposit?.status === 'paid'; const due = Math.max(0, Number(r.report.price || 0) - (paidDep ? Number(r.deposit?.amount || depStandardAmount) : 0)); return <div className="req-row" key={r.id}><div><b>فاکتور امداد — {r.code}</b><div style={{ color: 'var(--muted)', fontSize: '.84rem' }}>{fmtToman(due)}</div></div><Btn to={`/pay?req=${r.code}`} variant="yellow" size="sm" icon="banknote">پرداخت فاکتور</Btn></div>; })}
+              {openPayDeposits.map((r) => { const amount = r.deposit && r.deposit.amount != null ? Number(r.deposit.amount) : depStandardAmount; return <div className="req-row" key={r.id}><div><b>بیعانه حضور امدادگر — {r.code}</b><div style={{ color: 'var(--muted)', fontSize: '.84rem' }}>{fmtToman(amount)}</div></div><Btn to={`/pay?req=${r.code}&kind=deposit`} variant="yellow" size="sm" icon="shield">پرداخت بیعانه</Btn></div>; })}
+              {openPayInvoices.map((r) => { const paidDep = r.deposit?.paid || r.deposit?.status === 'approved' || r.deposit?.status === 'paid'; const depositAmount = r.deposit && r.deposit.amount != null ? Number(r.deposit.amount) : depStandardAmount; const due = Math.max(0, Number(r.report.price || 0) - (paidDep ? depositAmount : 0)); return <div className="req-row" key={r.id}><div><b>فاکتور امداد — {r.code}</b><div style={{ color: 'var(--muted)', fontSize: '.84rem' }}>{fmtToman(due)}</div></div><Btn to={`/pay?req=${r.code}`} variant="yellow" size="sm" icon="banknote">پرداخت فاکتور</Btn></div>; })}
             </div>
           ) : (
             <Empty icon="banknote" title="صورت‌حسابی برای پرداخت یافت نشد" desc="از حساب کاربری، فروشگاه باتری یا صفحه پیگیری، سفارش مورد نظر خود را انتخاب کنید." action={<Btn to="/account" variant="primary" icon="user">حساب کاربری من</Btn>} />
@@ -455,7 +468,7 @@ export default function Pay() {
                 className={cn('chip', kind === 'deposit' && 'on')}
                 onClick={() => setSp({ req: req.code, kind: 'deposit' })}
               >
-                <Icon name="shield" size={15} /> پرداخت بیعانه حضور ({fmtToman(depStandardAmount)})
+                <Icon name="shield" size={15} /> پرداخت بیعانه حضور ({fmtToman(requestDepositAmount)})
               </button>
             )}
           </div>
@@ -615,7 +628,7 @@ export default function Pay() {
                       const unitP = Number(it.unitPrice ?? it.price ?? 0);
                       const qtyN = Number(it.qty || 1);
                       return (
-                        <div key={it.batteryId || it.id || idx} style={{ display: 'flex', justifyContent: 'space-between', gap: 8, fontSize: '0.84rem' }}>
+                        <div key={it.batteryId || it.id || idx} className="invoice-item-row" style={{ display: 'flex', justifyContent: 'space-between', gap: 8, fontSize: '0.84rem' }}>
                           <span>• {itemTitle}{it.capacity ? ` (${toFa(it.capacity)} آمپر)` : ''} × {toFa(qtyN)} عدد</span>
                           <b>{fmtToman(unitP * qtyN)}</b>
                         </div>

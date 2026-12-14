@@ -26,7 +26,7 @@ export const ICON_CHOICES = [
 
 export function seed() {
   return {
-    __v: 19,
+    __v: 20,
     // ---------- تنظیمات کسب‌وکار ----------
     settings: {
       brandName: 'امداد باتری ایرانیان',

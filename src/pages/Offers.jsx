@@ -1,7 +1,7 @@
 import React from 'react';
 import { useStore } from '../lib/store';
 import { Btn, Icon, PhotoIcon, Reveal, useFakeLoad, Skeleton } from '../components/ui';
-import { toFa } from '../lib/utils';
+import { toFa, bannerCtaText } from '../lib/utils';
 
 const DEFAULT_PERKS = [
   ['تست دیجیتال شارژ دینام قبل از تعویض', 'نصب استاندارد بدون ریست شدن حافظه ECU', 'اعزام سریع شبانه‌روزی در شهر و جاده'],
@@ -48,7 +48,7 @@ export default function Offers() {
                       <h3>{b.title}</h3>
                       <p>{b.subtitle}</p>
                     </div>
-                    <Btn to={b.link || '/batteries'} variant="yellow" iconEnd="chevron">{b.link === '/emergency' ? 'درخواست امداد' : b.link === '/offers' ? 'مشاهده مزایا' : /^https?:/i.test(b.link || '') ? 'مشاهده جزئیات' : 'مشاهده لیست قیمت باتری‌ها'}</Btn>
+                    <Btn to={b.link || '/batteries'} variant="yellow" iconEnd="chevron">{bannerCtaText(b.link, b.ctaText)}</Btn>
                   </div>
                 </div>
               </Reveal>

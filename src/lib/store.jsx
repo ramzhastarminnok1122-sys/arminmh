@@ -2,8 +2,8 @@ import React, { createContext, useContext, useEffect, useMemo, useState } from '
 import { seed } from './seed';
 import { uid } from './utils';
 
-const KEY = 'chb_store_v19';
-const LEGACY_STORAGE_KEYS = ['chb_store_v18', 'chb_store_v17', 'chb_store_v16', 'chb_store_v15', 'chb_store_v14'];
+const KEY = 'chb_store_v20';
+const LEGACY_STORAGE_KEYS = ['chb_store_v19', 'chb_store_v18', 'chb_store_v17', 'chb_store_v16', 'chb_store_v15', 'chb_store_v14'];
 const CART_KEY = 'chb_battery_box_v1';
 const Ctx = createContext(null);
 
@@ -275,7 +275,7 @@ function migrate(s) {
         const officialPrice = OFFICIAL_CHART_PRICES[bb.id];
         return {
           ...bb,
-          price: officialPrice || (Number(prev.price) > 0 ? Number(prev.price) : bb.price),
+          price: Number(prev.price) > 0 ? Number(prev.price) : (officialPrice || bb.price),
           oldPrice: null,
           stock: prev.stock || bb.stock,
           active: prev.active !== false,
@@ -288,17 +288,8 @@ function migrate(s) {
       state.batteries = [...synced, ...extras];
     }
 
-    state.offers = base.offers.map((o) => ({
-      ...o,
-      code: '',
-      discountPercent: 0,
-      oldPrice: null,
-      newPrice: null
-    }));
-
-    state.banners = base.banners.map((bn) => ({ ...bn, discount: '' }));
-    state.slides = base.slides;
-
+    // Preserve administrator-managed offer/banner/slide content during data upgrades.
+    // The sanitizers below remove obsolete discount metadata without replacing titles or images.
     if (!state.homeContent) state.homeContent = { ...base.homeContent };
     const curOffSec = state.homeContent.offers || {};
     if (
@@ -311,7 +302,7 @@ function migrate(s) {
     }
   }
 
-  state.__v = 19;
+  state.__v = 20;
 
   if (Array.isArray(state.batteries)) {
     state.batteries = state.batteries.map((b) => ({
@@ -638,6 +629,7 @@ export function StoreProvider({ children }) {
           model: battery.model,
           capacity: battery.capacity,
           price: battery.price,
+          quotedPrice: battery.price,
           image: battery.image,
           stock: battery.stock || 'in',
           active: battery.active !== false,
@@ -656,6 +648,13 @@ export function StoreProvider({ children }) {
   };
 
   const removeFromCart = (id) => setCart((prev) => prev.filter((it) => it.id !== id));
+  const acknowledgeCartPriceChanges = () => {
+    const batteryMap = new Map((state.batteries || []).map((battery) => [battery.id, battery]));
+    setCart((prev) => prev.map((it) => {
+      const live = batteryMap.get(it.id);
+      return live ? { ...it, price: live.price, quotedPrice: live.price } : it;
+    }));
+  };
   const clearCart = () => setCart([]);
 
   const cartItemsResolved = useMemo(() => {
@@ -668,6 +667,7 @@ export function StoreProvider({ children }) {
             brand: live.brand,
             model: live.model,
             capacity: live.capacity,
+            quotedPrice: it.quotedPrice != null ? it.quotedPrice : it.price,
             price: live.price,
             image: live.image,
             stock: live.stock || 'in',
@@ -736,7 +736,7 @@ export function StoreProvider({ children }) {
     () => ({
       state, isLoaded, update, upsert, remove, patch, toast, toasts,
       validateDiscountCode, calculateInvoice,
-      cart: cartItemsResolved, cartOpen, setCartOpen, addToCart, setCartQty, removeFromCart, clearCart, cartCount, cartTotal
+      cart: cartItemsResolved, cartOpen, setCartOpen, addToCart, setCartQty, removeFromCart, acknowledgeCartPriceChanges, clearCart, cartCount, cartTotal
     }),
     [state, isLoaded, toasts, cartItemsResolved, cartOpen, cartCount, cartTotal]
   );
