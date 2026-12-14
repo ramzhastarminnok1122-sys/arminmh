@@ -12,4 +12,4 @@
 
 `/api/db` هنوز بدون احراز هویت سمت سرور، کل پایگاه را می‌خواند و می‌نویسد؛ ورودهای مدیر/امدادگر و OTP مشتری نیز سمت کلاینت هستند. این نسخه را به دادهٔ اصلی وصل نکنید و پرداخت واقعی نپذیرید تا مجوزدهی سمت سرور و تفکیک دادهٔ عمومی/خصوصی پیاده‌سازی و مستقل آزموده شود.
 
-جزئیات آزمون و محدودیت‌ها در فایل `emdad-liara-v18.5.0-rc1-report-fa.txt` آمده است. این انتشار برای بازبینی فنی است؛ انتشار پایدار یا توصیهٔ استقرار نیست.
+جزئیات آزمون و محدودیت‌ها در [گزارش](https://github.com/ramzhastarminnok1122-sys/arminmh/blob/arena/dd789e7f-arminmh/releases/emdad-liara-v18.5.0-rc1-report-fa.txt) آمده است. [ZIP نصبِ نامزد](https://github.com/ramzhastarminnok1122-sys/arminmh/blob/44c130e/releases/emdad-liara-v18.5.0-rc1.zip?raw=true) در مخزن قرار دارد، چون upload asset به GitHub Releases از sandbox با خطای EOF مواجه شد. این انتشار برای بازبینی فنی است؛ انتشار پایدار یا توصیهٔ استقرار نیست.
