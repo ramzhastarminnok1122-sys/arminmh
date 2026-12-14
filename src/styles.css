@@ -501,6 +501,8 @@ textarea.input { resize: vertical; min-height: 96px; }
 table.tbl { width: 100%; border-collapse: collapse; font-size: 0.9rem; min-width: 640px; }
 .tbl th { background: var(--surface-2); text-align: start; padding: 12px 16px; font-size: 0.8rem; color: var(--muted); font-weight: 700; white-space: nowrap; }
 .tbl td { padding: 13px 16px; border-top: 1px solid var(--line); vertical-align: middle; }
+.tbl td.tbl-thumb-cell { width: 88px; min-width: 88px; padding-inline: 10px; }
+.tbl td.tbl-thumb-cell img { width: 60px !important; min-width: 60px; max-width: none; height: 48px !important; }
 .tbl tbody tr { transition: background 0.12s; }
 .tbl tbody tr:hover { background: #f8fafd; }
 .tbl .actions { display: flex; gap: 4px; }
@@ -4893,13 +4895,17 @@ body.chatbot-is-open .speed-dial {
 
 
 
-/* v18.3 mobile payment clearance and scrollable modal body with fixed actions */
+/* v18.4 mobile payment action visibility and scrollable modal body */
 @media (max-width: 640px) {
-  .pay-page { padding-bottom: calc(170px + env(safe-area-inset-bottom)); }
+  .pay-page { padding-bottom: calc(36px + env(safe-area-inset-bottom)); }
   .modal-ov { display: flex; align-items: flex-end; justify-content: center; }
   .modal { max-height: calc(100vh - 36px); margin: 0 auto 12px; }
-  .pay-action-wrap { position: fixed; z-index: 86; left: 12px; right: 12px; bottom: calc(150px + env(safe-area-inset-bottom)); margin: 0 !important; padding: 10px; border: 1px solid var(--line); border-radius: 16px; background: rgba(255,255,255,.97); box-shadow: 0 12px 34px rgba(6,10,24,.2); backdrop-filter: blur(12px); }
+  /* Keep payment actions in document flow; never leave an invisible clickable CTA under decorative layers. */
+  .pay-action-wrap { position: relative; z-index: 1; margin: 14px 0 0 !important; padding: 10px; border: 1px solid var(--line); border-radius: 16px; background: rgba(255,255,255,.97); box-shadow: 0 8px 24px rgba(6,10,24,.12); }
   .pay-action-wrap .field-hint { margin-top: 6px !important; }
+  .invoice-item-row { align-items: flex-start; min-width: 0; }
+  .invoice-item-row > span { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
+  .invoice-item-row > b { flex: 0 0 auto; white-space: nowrap; text-align: left; }
   body.pay-page-open .speed-dial { display: none !important; }
   .modal { display: flex; flex-direction: column; max-height: calc(100vh - 36px); overflow: hidden; }
   .modal-head, .modal-foot { flex: 0 0 auto; }
