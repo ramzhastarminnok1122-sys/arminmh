@@ -14,6 +14,24 @@ export const normPhone = (p) => {
   return raw;
 };
 
+export function bannerCtaText(link, customText) {
+  const custom = String(customText || '').trim();
+  if (custom) return custom;
+  const path = String(link || '/batteries').split(/[?#]/)[0].replace(/\/+$/, '') || '/';
+  const labels = {
+    '/': 'مشاهده صفحه اصلی',
+    '/batteries': 'مشاهده فروشگاه',
+    '/offers': 'مشاهده مزایا',
+    '/account': 'ورود به حساب',
+    '/faq': 'سوالات متداول',
+    '/services': 'مشاهده خدمات',
+    '/areas': 'مناطق تحت پوشش',
+    '/contact': 'تماس با ما',
+    '/emergency': 'درخواست امداد'
+  };
+  return labels[path] || (/^https?:/i.test(path) ? 'مشاهده جزئیات' : 'مشاهده صفحه');
+}
+
 export const telHref = (p) => {
   const en = toEn(String(p || '')).trim();
   const plus = en.startsWith('+') ? '+' : '';
@@ -320,7 +338,7 @@ export function detectPinAddressConflict(desc = '', point = null) {
   if (!Number.isFinite(lat) || !Number.isFinite(lng) || lat <= 10) return null;
 
   const { minKm } = minHubDistanceKm(lat, lng);
-  if (minKm > 160) {
+  if (minKm > 150) {
     return 'نقطه انتخاب‌شده روی نقشه خارج از شعاع ۱۵۰ کیلومتری چابهار و مرز ریمدان است؛ لطفاً موقعیت صحیح را روی نقشه انتخاب کنید.';
   }
 
@@ -373,7 +391,7 @@ export function aiCheckLocation({ desc = '', point = null }) {
     const res = minHubDistanceKm(Number(point.lat), Number(point.lng));
     minKm = res.minKm;
     nearest = res.nearest;
-    if (minKm > 160) {
+    if (minKm > 150) {
       outOfRange = true;
       score = 20;
       flags.push('موقعیت خارج از شعاع ۱۵۰ کیلومتری چابهار و مرز ریمدان است — لطفاً نقطه داخل محدوده را انتخاب کنید');
@@ -429,7 +447,7 @@ export const getBestTech = (state) => {
     if (r.technicianId && counts[r.technicianId] !== undefined) counts[r.technicianId]++;
   });
 
-  const activeOrders = (state.orders || []).filter((o) => o.paid === true || !!o.paymentRef || String(o.status || '').indexOf('پرداخت شد') === 0);
+  const activeOrders = (state.orders || []).filter((o) => o.paid === true || !!o.paymentRef || !!o.paidAt || (state.payments || []).some((p) => p.kind === 'order' && p.refId === o.id && p.status === 'approved'));
   activeOrders.forEach((o) => {
     if (o.technicianId && counts[o.technicianId] !== undefined) counts[o.technicianId]++;
   });

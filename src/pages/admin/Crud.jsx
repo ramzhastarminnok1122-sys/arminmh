@@ -64,13 +64,14 @@ const MODULES = {
   },
   banners: {
     coll: 'banners', title: 'بنرهای اطلاع‌رسانی', desc: 'بنرهای صفحه مزایای خرید و صفحه اصلی — نسخه موبایل و دسکتاپ جداگانه',
-    defaults: { title: '', subtitle: '', discount: '', imageDesktop: '', imageMobile: '', link: '/batteries', order: 99, active: true },
+    defaults: { title: '', subtitle: '', discount: '', imageDesktop: '', imageMobile: '', link: '/batteries', ctaText: '', order: 99, active: true },
     schema: [
       { key: 'title', label: 'عنوان', type: 'text', required: true },
       { key: 'subtitle', label: 'زیرتیتر توضیحی', type: 'text', hint: 'مثلاً: پوشش کامل چابهار، کنارک و مرز ریمدان' },
       { key: 'imageDesktop', label: 'تصویر دسکتاپ', type: 'image', full: true, hint: 'ابعاد پیشنهادی: 1920x800' },
       { key: 'imageMobile', label: 'تصویر موبایل', type: 'image', full: true, hint: 'ابعاد پیشنهادی: 1080x1920' },
       { key: 'link', label: 'لینک مقصد', type: 'text', hint: 'مثلاً: /batteries' },
+      { key: 'ctaText', label: 'متن دکمه (اختیاری)', type: 'text', hint: 'در صورت خالی بودن، متناسب با مقصد ساخته می‌شود.' },
       { key: 'order', label: 'ترتیب نمایش', type: 'number' },
       { key: 'active', label: 'فعال', type: 'switch' }
     ],
@@ -371,7 +372,7 @@ function Cell({ c, it }) {
   const v = c.join ? `${it[c.key]} ${it[c.join]}` : it[c.key];
   switch (c.type) {
     case 'icon': return <td><span className="svc-ic" style={{ width: 38, height: 38, borderRadius: 11, margin: 0 }}><Icon name={v} size={18} /></span></td>;
-    case 'thumb': return <td>{v ? <img src={v} alt="" style={{ width: 58, height: 40, objectFit: 'cover', borderRadius: 8 }} /> : '—'}</td>;
+    case 'thumb': return <td className="tbl-thumb-cell">{v ? <img src={v} alt="" style={{ width: 60, height: 48, objectFit: 'cover', borderRadius: 8, display: 'block' }} /> : '—'}</td>;
     case 'date': return <td style={{ fontSize: '.83rem', color: 'var(--muted)' }}>{dt(v)}</td>;
     case 'code': return <td><Badge tone="brand">{v || '—'} {it.discountPercent ? `(${toFa(it.discountPercent)}٪)` : ''}</Badge></td>;
     case 'countdown': return <td><LiveCountdown end={v} compact /></td>;

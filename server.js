@@ -67,28 +67,31 @@ function readDbSync() {
 
 /* صف نوشتن اتمیک (.tmp -> rename) برای جلوگیری کامل از تداخل یا خرابی JSON روی دیسک لیارا */
 let dbWriteChain = Promise.resolve();
-function writeDbAtomic(payloadStr) {
-  dbWriteChain = dbWriteChain.catch(function () {}).then(function () {
-    return new Promise(function (resolve, reject) {
-      const tempFile = DB_FILE + '.tmp';
-      fs.writeFile(tempFile, payloadStr, 'utf8', function (err) {
-        if (err) {
-          return fs.writeFile(DB_FILE, payloadStr, 'utf8', function (errFallback) {
-            if (errFallback) return reject(errFallback);
+function writeDbFileAtomic(payloadStr) {
+  return new Promise(function (resolve, reject) {
+    const tempFile = DB_FILE + '.tmp';
+    fs.writeFile(tempFile, payloadStr, 'utf8', function (err) {
+      if (err) {
+        return fs.writeFile(DB_FILE, payloadStr, 'utf8', function (errFallback) {
+          if (errFallback) return reject(errFallback);
+          resolve();
+        });
+      }
+      fs.rename(tempFile, DB_FILE, function (errRename) {
+        if (errRename) {
+          return fs.writeFile(DB_FILE, payloadStr, 'utf8', function (errFallback2) {
+            if (errFallback2) return reject(errFallback2);
             resolve();
           });
         }
-        fs.rename(tempFile, DB_FILE, function (errRename) {
-          if (errRename) {
-            return fs.writeFile(DB_FILE, payloadStr, 'utf8', function (errFallback2) {
-              if (errFallback2) return reject(errFallback2);
-              resolve();
-            });
-          }
-          resolve();
-        });
+        resolve();
       });
     });
+  });
+}
+function writeDbAtomic(payloadStr) {
+  dbWriteChain = dbWriteChain.catch(function () {}).then(function () {
+    return writeDbFileAtomic(payloadStr);
   });
   return dbWriteChain;
 }
@@ -184,7 +187,7 @@ function checkProfanity(text) {
 
 /* ---------- API سلامت، پروکسی نقشه بدون وی‌پی‌ان و تشخیص شبکه ---------- */
 app.get('/api/health', function (req, res) {
-  res.json({ ok: true, app: 'emdad-battery', version: '18.3.0', ts: Date.now() });
+  res.json({ ok: true, app: 'emdad-battery', version: '18.5.0', ts: Date.now() });
 });
 
 const TILE_CACHE_DIR = path.join(DATA_DIR, 'tile-cache');
@@ -535,7 +538,7 @@ function sanitizeDbNoFakePricing(dbObj) {
 function upgradeServerDbIfNeeded(db) {
   if (!db || typeof db !== 'object') return { db: db, upgraded: false };
   const ver = Number(db.__v) || 0;
-  if (ver >= 19) {
+  if (ver >= 20) {
     const copy = Object.assign({}, db);
     const san = sanitizeDbNoFakePricing(copy);
     return { db: san.db, upgraded: san.mutated };
@@ -558,68 +561,19 @@ function upgradeServerDbIfNeeded(db) {
     out.slides = V14_CLEAN_SLIDES;
   }
 
-  // همگام‌سازی قطعی باتری‌ها با لیست رسمی کارپیل (اشجع) و آذر و حذف کامل قیمت قبل (oldPrice)
-  const curBats = Array.isArray(out.batteries) ? out.batteries : [];
-  let hasLegacy = curBats.length === 0;
-  let hasAzar50 = false;
-  for (let i = 0; i < curBats.length; i++) {
-    const item = curBats[i];
-    if (!item || LEGACY_BATTERY_IDS_SRV[item.id]) hasLegacy = true;
-    if (item && item.id === 'bt-azar-50') hasAzar50 = true;
+  // The administrator's catalog is authoritative. A missing model may have been
+  // intentionally deleted; never repopulate, reprice, or reset stock on upgrade.
+  var officialById = {};
+  for (var oi = 0; oi < V19_OFFICIAL_BATTERIES.length; oi++) {
+    officialById[V19_OFFICIAL_BATTERIES[oi].id] = V19_OFFICIAL_BATTERIES[oi];
   }
-  if (hasLegacy || !hasAzar50) {
-    out.batteries = V19_OFFICIAL_BATTERIES.map(function (bb) { return Object.assign({}, bb, { oldPrice: null }); });
-  } else {
-    const baseById = {};
-    for (let j = 0; j < V19_OFFICIAL_BATTERIES.length; j++) {
-      baseById[V19_OFFICIAL_BATTERIES[j].id] = V19_OFFICIAL_BATTERIES[j];
-    }
-    const synced = [];
-    const seen = {};
-    for (let k = 0; k < V19_OFFICIAL_BATTERIES.length; k++) {
-      const bb = V19_OFFICIAL_BATTERIES[k];
-      seen[bb.id] = 1;
-      let prev = null;
-      for (let m = 0; m < curBats.length; m++) {
-        if (curBats[m] && curBats[m].id === bb.id) { prev = curBats[m]; break; }
-      }
-      if (!prev) {
-        synced.push(Object.assign({}, bb, { oldPrice: null }));
-      } else {
-        const isDataImg = typeof prev.image === 'string' && prev.image.indexOf('data:') === 0;
-        const chartPrice = OFFICIAL_CHART_PRICES_SRV[bb.id];
-        synced.push(Object.assign({}, bb, {
-          price: chartPrice || (Number(prev.price) > 0 ? Number(prev.price) : bb.price),
-          oldPrice: null,
-          stock: prev.stock || bb.stock,
-          active: prev.active !== false,
-          image: isDataImg ? prev.image : bb.image
-        }));
-      }
-    }
-    for (let x = 0; x < curBats.length; x++) {
-      const ext = curBats[x];
-      if (ext && ext.id && !LEGACY_BATTERY_IDS_SRV[ext.id] && !baseById[ext.id] && !seen[ext.id]) {
-        synced.push(Object.assign({}, ext, { oldPrice: null }));
-      }
-    }
-    out.batteries = synced;
-  }
+  var curBats = Array.isArray(out.batteries) ? out.batteries : [];
+  out.batteries = curBats.map(function (prev) {
+    if (!prev || typeof prev !== 'object') return prev;
+    return Object.assign({}, officialById[prev.id] || {}, prev, { oldPrice: null });
+  });
 
-  out.offers = V14_CLEAN_OFFERS.map(function (o) {
-    return Object.assign({}, o, {
-      code: '',
-      discountPercent: 0,
-      oldPrice: null,
-      newPrice: null,
-      ribbonEnabled: true,
-      highlight: o.badge || ''
-    });
-  });
-  out.banners = V19_CLEAN_BANNERS.map(function (bn) { return Object.assign({}, bn); });
-  out.slides = V14_CLEAN_SLIDES.map(function (sl) {
-    return Object.assign({}, sl, { showText: sl.showText !== false });
-  });
+  // Preserve administrator-managed offers, banners, and slides while sanitizing legacy discount fields below.
 
   if (!out.homeContent || typeof out.homeContent !== 'object') out.homeContent = {};
   const curOffSec = out.homeContent.offers || {};
@@ -632,7 +586,7 @@ function upgradeServerDbIfNeeded(db) {
     out.homeContent.offers = Object.assign({}, V19_HOME_OFFERS_SEC);
   }
 
-  out.__v = 19;
+  out.__v = 20;
   out.settings = Object.assign({}, out.settings || {});
   const oldBrands = ['امداد باطری شبانه‌روزی چابهار', 'امداد باتری شبانه‌روزی چابهار', 'امداد باتری چابهار', 'امداد باطری چابهار', ''];
   if (oldBrands.indexOf(String(out.settings.brandName || '').trim()) !== -1) {
@@ -783,7 +737,7 @@ function mergeRequestRecord(diskReq, incReq, isStaleBase) {
 function isOrderPaid(o) {
   if (!o) return false;
   const st = String(o.status || '');
-  return Boolean(o.paid || o.paymentRef || o.paidAt || st.indexOf('پرداخت شد') === 0);
+  return Boolean(o.paid === true || o.paymentRef || o.paidAt);
 }
 
 function mergeOrderRecord(diskOrd, incOrd, isStaleBase) {
@@ -903,7 +857,7 @@ function mergeDbPayloads(diskDb, incomingRaw) {
     }
   });
 
-  out.__v = Math.max(Number(diskDb.__v) || 19, Number(incoming.__v) || 19, 19);
+  out.__v = Math.max(Number(diskDb.__v) || 20, Number(incoming.__v) || 20, 20);
   out.__rev = diskRev + 1;
   out.__deleted = deletedList;
   sanitizeDbNoFakePricing(out);
@@ -915,7 +869,7 @@ app.post('/api/db', function (req, res) {
     return res.status(400).json({ ok: false, error: 'Invalid database payload' });
   }
   const incomingVer = Number(req.body.__v) || 0;
-  if (incomingVer < 19) {
+  if (incomingVer < 20) {
     // جلوگیری از بازنویسی دیتابیس جدید توسط تب‌های کش‌شده قدیمی مرورگر
     return res.json({ ok: true, skippedStaleVersion: incomingVer });
   }
@@ -953,6 +907,185 @@ app.post('/api/db', function (req, res) {
     .catch(function (err) {
       res.status(500).json({ ok: false, error: err && err.message ? err.message : 'Write failed' });
     });
+});
+
+const customerRecordRate = new Map();
+function cleanPublicText(value, maxLen) {
+  return String(value == null ? '' : value).replace(/[\\u0000-\\u0008\\u000B\\u000C\\u000E-\\u001F]/g, '').trim().slice(0, maxLen);
+}
+
+app.post('/api/customer-record', function (req, res) {
+  const body = req.body || {};
+  const kind = String(body.kind || '');
+  const record = body.record && typeof body.record === 'object' ? body.record : {};
+  if (['message', 'order', 'request', 'review'].indexOf(kind) === -1) {
+    return res.status(400).json({ ok: false, error: 'نوع ثبت معتبر نیست.' });
+  }
+
+  const ip = getClientIp(req);
+  const now = Date.now();
+  const rate = customerRecordRate.get(ip) || [];
+  const recent = rate.filter(function (t) { return now - t < 60000; });
+  if (recent.length >= 12) return res.status(429).json({ ok: false, error: 'درخواست‌های پی‌درپی زیاد است؛ کمی بعد دوباره تلاش کنید.' });
+  recent.push(now);
+  customerRecordRate.set(ip, recent);
+
+  const name = cleanPublicText(record.name, 90);
+  const phone = normDigits(record.phone || '');
+  if (name.length < 3 || !isValidRealIranMobile(phone)) {
+    return res.status(400).json({ ok: false, error: 'نام و شماره موبایل معتبر لازم است.' });
+  }
+  if ((kind === 'message' || kind === 'review') && cleanPublicText(record.text, 2000).length < 10) {
+    return res.status(400).json({ ok: false, error: 'متن پیام کوتاه یا نامعتبر است.' });
+  }
+
+  const recordId = cleanPublicText(record.id, 100);
+  if (!recordId) return res.status(400).json({ ok: false, error: 'شناسه ثبت معتبر نیست.' });
+
+  let resultStatus = 200;
+  dbWriteChain = dbWriteChain.catch(function () {}).then(function () {
+    const rawDb = readDbSync();
+    if (!rawDb) {
+      resultStatus = 503;
+      return { ok: false, error: 'پایگاه داده هنوز آماده نیست؛ صفحه را تازه کنید و دوباره تلاش کنید.' };
+    }
+    const db = upgradeServerDbIfNeeded(rawDb).db;
+    const collection = kind === 'message' ? 'messages' : (kind === 'order' ? 'orders' : (kind === 'review' ? 'reviews' : 'requests'));
+    if (!Array.isArray(db[collection])) db[collection] = [];
+    const existing = db[collection].find(function (entry) { return entry && entry.id === recordId; });
+    if (existing) {
+      if (normDigits(existing.phone || '') !== phone) {
+        resultStatus = 409;
+        return { ok: false, error: 'شناسهٔ ثبت‌شده با این شماره تطبیق ندارد.' };
+      }
+      return { ok: true, record: existing, rev: Number(db.__rev) || 0, duplicate: true };
+    }
+    if (kind === 'request' && record.code && db.requests.some(function (entry) { return entry && String(entry.code) === String(record.code); })) {
+      resultStatus = 409;
+      return { ok: false, error: 'کد درخواست تکراری است؛ دوباره ثبت را امتحان کنید.' };
+    }
+
+    let saved;
+    if (kind === 'message') {
+      saved = { id: recordId, name: name, phone: phone, text: cleanPublicText(record.text, 2000), at: now, read: false };
+    } else if (kind === 'order') {
+      const requestedItems = Array.isArray(record.items) && record.items.length
+        ? record.items
+        : [{ batteryId: record.batteryId, qty: 1, price: record.price }];
+      if (requestedItems.length > 20) {
+        resultStatus = 400;
+        return { ok: false, error: 'تعداد اقلام سفارش بیش از حد مجاز است.' };
+      }
+      const items = [];
+      let total = 0;
+      for (let i = 0; i < requestedItems.length; i++) {
+        const requested = requestedItems[i] || {};
+        const battery = (db.batteries || []).find(function (b) { return b && b.id === requested.batteryId; });
+        const qty = Number(requested.qty || 1);
+        if (!battery || battery.active === false || battery.stock === 'out' || !Number.isInteger(qty) || qty < 1 || qty > 20) {
+          resultStatus = 409;
+          return { ok: false, error: 'موجودی یا مشخصات یکی از باتری‌ها تغییر کرده؛ فهرست را تازه کنید.', code: 'CATALOG_CHANGED' };
+        }
+        const unitPrice = Number(battery.price);
+        if (!Number.isFinite(unitPrice) || unitPrice <= 0) {
+          resultStatus = 409;
+          return { ok: false, error: 'قیمت معتبر برای یکی از باتری‌ها ثبت نیست.', code: 'CATALOG_CHANGED' };
+        }
+        if (requested.price != null && Number(requested.price) !== unitPrice) {
+          resultStatus = 409;
+          return { ok: false, error: 'قیمت باتری تغییر کرده؛ مبلغ تازه را بازبینی و دوباره تأیید کنید.', code: 'PRICE_CHANGED', currentPrice: unitPrice };
+        }
+        total += unitPrice * qty;
+        items.push({ batteryId: battery.id, brand: cleanPublicText(battery.brand, 80), model: cleanPublicText(battery.model, 80), title: cleanPublicText(battery.brand + ' ' + battery.model, 160), capacity: Number(battery.capacity) || 0, qty: qty, unitPrice: unitPrice, price: unitPrice });
+      }
+      if (Number(record.price) !== total) {
+        resultStatus = 409;
+        return { ok: false, error: 'جمع سفارش تغییر کرده؛ لطفاً مبلغ جدید را بازبینی کنید.', code: 'PRICE_CHANGED', currentTotal: total };
+      }
+      saved = {
+        id: recordId, items: items, batteryId: items[0].batteryId,
+        batteryLabel: items.map(function (x) { return x.brand + ' ' + x.model + (x.qty > 1 ? ' ×' + x.qty : ''); }).join(' + '),
+        batteryTitle: items.map(function (x) { return x.brand + ' ' + x.model; }).join(' + '),
+        name: name, phone: phone, vehicle: '—', note: cleanPublicText(record.note, 1000),
+        address: cleanPublicText(record.address, 500), price: total, listPrice: total,
+        discount: 0, discountCode: null, paid: false, status: 'در انتظار پرداخت', createdAt: now, updatedAt: now
+      };
+      if (saved.address.length < 5) {
+        resultStatus = 400;
+        return { ok: false, error: 'نشانی سفارش را کامل وارد کنید.' };
+      }
+    } else if (kind === 'review') {
+      const rating = Number(record.rating);
+      if (!Number.isInteger(rating) || rating < 1 || rating > 5) {
+        resultStatus = 400;
+        return { ok: false, error: 'امتیاز دیدگاه معتبر نیست.' };
+      }
+      saved = {
+        id: recordId,
+        name: name,
+        phone: phone,
+        ipMasked: cleanPublicText(record.ipMasked || 'ثبت‌شده', 40),
+        rating: rating,
+        text: cleanPublicText(record.text, 2000),
+        approved: false,
+        featured: false,
+        at: now
+      };
+    } else {
+      const loc = record.location && typeof record.location === 'object' ? record.location : {};
+      const desc = cleanPublicText(loc.desc, 500);
+      const lat = loc.lat == null ? null : Number(loc.lat);
+      const lng = loc.lng == null ? null : Number(loc.lng);
+      if (desc.length < 5 || ((lat == null) !== (lng == null)) || (lat != null && (!Number.isFinite(lat) || lat < -90 || lat > 90 || !Number.isFinite(lng) || lng < -180 || lng > 180))) {
+        resultStatus = 400;
+        return { ok: false, error: 'نشانی یا مختصات محل امداد معتبر نیست.' };
+      }
+      const depositSettings = db.settings && db.settings.deposit ? db.settings.deposit : { enabled: true, amount: 80000 };
+      const depositAmount = depositSettings.enabled === false ? 0 : Math.max(0, Number(depositSettings.amount) || 0);
+      const vehicle = record.vehicle && typeof record.vehicle === 'object' ? record.vehicle : {};
+      const candidateTechId = cleanPublicText(record.technicianId, 100);
+      const tech = (db.technicians || []).find(function (t) { return t && t.id === candidateTechId && t.online; });
+      saved = {
+        id: recordId,
+        code: cleanPublicText(record.code, 40),
+        name: name,
+        phone: phone,
+        problem: cleanPublicText(record.problem, 180),
+        serviceDetail: cleanPublicText(record.serviceDetail, 500),
+        vehicle: { brand: cleanPublicText(vehicle.brand, 80), model: cleanPublicText(vehicle.model, 100), year: cleanPublicText(vehicle.year, 10) },
+        location: { desc: desc, lat: lat, lng: lng, x: Number.isFinite(Number(loc.x)) ? Number(loc.x) : null, y: Number.isFinite(Number(loc.y)) ? Number(loc.y) : null, approximate: Boolean(loc.approximate), note: cleanPublicText(loc.note, 500) },
+        declaration: cleanPublicText(record.declaration, 1000),
+        status: 'new',
+        deposit: depositAmount > 0 ? { status: 'pending', amount: depositAmount } : { status: 'waived', amount: 0 },
+        createdAt: now, updatedAt: now, timeline: [{ status: 'new', at: now }],
+        technicianId: tech ? tech.id : null, manualHold: false, internalNotes: [], report: null, chat: []
+      };
+      if (!saved.code || !saved.problem || !saved.vehicle.brand || !saved.vehicle.model) {
+        resultStatus = 400;
+        return { ok: false, error: 'اطلاعات درخواست امداد کامل نیست.' };
+      }
+      db.requests.unshift(saved);
+      const garage = Array.isArray(db.garage) ? db.garage : [];
+      if (!garage.some(function (g) { return g && normDigits(g.phone) === phone && g.brand === saved.vehicle.brand && g.model === saved.vehicle.model; })) {
+        garage.unshift({ id: recordId + '-garage', phone: phone, brand: saved.vehicle.brand, model: saved.vehicle.model, year: saved.vehicle.year });
+        db.garage = garage;
+      }
+    }
+
+    if (kind !== 'request') db[collection].unshift(saved);
+    db.__v = 20;
+    db.__rev = (Number(db.__rev) || 0) + 1;
+    return writeDbFileAtomic(JSON.stringify(db)).then(function () {
+      return { ok: true, record: saved, rev: db.__rev };
+    });
+  });
+
+  dbWriteChain.then(function (result) {
+    res.status(resultStatus).json(result);
+  }).catch(function (err) {
+    console.error('[CUSTOMER_RECORD_WRITE_FAILED]', err && err.message ? err.message : 'write failed');
+    res.status(500).json({ ok: false, error: 'ثبت پایدار انجام نشد؛ دوباره تلاش کنید.' });
+  });
 });
 
 /* ---------- API بررسی هوشمند نظر مشتری + ثبت لاگ قانونی ---------- */
@@ -1123,8 +1256,129 @@ app.post('/api/ai-chat', async function (req, res) {
 });
 
 /* ---------- درگاه زیبال ---------- */
+function expectedPaymentToman(db, kind, refId) {
+  if (!db) return null;
+  if (kind === 'order') {
+    const order = (db.orders || []).find(function (o) { return o && o.id === refId; });
+    if (!order || order.paid === true || order.paymentRef || order.paidAt) return null;
+    const total = Number(order.price);
+    return Number.isFinite(total) && total > 0 ? Math.round(total) : null;
+  }
+  const code = String(refId || '').toUpperCase();
+  const request = (db.requests || []).find(function (r) { return r && String(r.code || '').toUpperCase() === code; });
+  if (!request) return null;
+  if (kind === 'deposit') {
+    const deposit = request.deposit || {};
+    if (deposit.paid === true || deposit.status === 'approved' || deposit.status === 'waived') return null;
+    const amount = deposit.amount != null ? Number(deposit.amount) : Number((db.settings && db.settings.deposit && db.settings.deposit.amount) || 0);
+    return Number.isFinite(amount) && amount > 0 ? Math.round(amount) : null;
+  }
+  if (kind === 'service') {
+    if (request.invoicePaid === true || request.invoiceRejected === true || !request.report || request.report.price == null) return null;
+    const invoice = Number(request.report.price);
+    const deposit = request.deposit || {};
+    const depositPaid = deposit.paid === true || deposit.status === 'approved' || deposit.status === 'paid';
+    const depositAmount = depositPaid ? Math.max(0, Number(deposit.amount) || 0) : 0;
+    const due = Math.max(0, invoice - depositAmount);
+    return Number.isFinite(due) && due > 0 ? Math.round(due) : null;
+  }
+  return null;
+}
+
+function persistGatewayIntent(intent) {
+  dbWriteChain = dbWriteChain.catch(function () {}).then(function () {
+    const db = readDbSync();
+    if (!db) throw new Error('Database unavailable');
+    const intents = Array.isArray(db.gatewayIntents) ? db.gatewayIntents : [];
+    const existing = intents.find(function (x) { return x && String(x.trackId) === String(intent.trackId); });
+    if (existing) throw new Error('Duplicate payment track id');
+    const pendingForTarget = intents.find(function (x) {
+      return x && x.status === 'pending' && x.kind === intent.kind && String(x.refId) === String(intent.refId);
+    });
+    if (pendingForTarget) throw new Error('A payment attempt is already pending for this target');
+    const expected = expectedPaymentToman(db, intent.kind, intent.refId);
+    if (expected == null || expected * 10 !== intent.amount) throw new Error('Payment target changed before intent was saved');
+    db.gatewayIntents = Array.isArray(db.gatewayIntents) ? db.gatewayIntents : [];
+    db.gatewayIntents.unshift(intent);
+    db.gatewayIntents = db.gatewayIntents.slice(0, 300);
+    db.__rev = (Number(db.__rev) || 0) + 1;
+    db.__v = 20;
+    return writeDbFileAtomic(JSON.stringify(db)).then(function () { return intent; });
+  });
+  return dbWriteChain;
+}
+
+function settleGatewayIntent(trackId, verifiedData) {
+  dbWriteChain = dbWriteChain.catch(function () {}).then(function () {
+    const db = readDbSync();
+    if (!db) throw new Error('Database unavailable');
+    const intents = Array.isArray(db.gatewayIntents) ? db.gatewayIntents : [];
+    const intent = intents.find(function (x) { return x && String(x.trackId) === String(trackId); });
+    if (!intent) throw new Error('Payment intent not found');
+    if (intent.status === 'approved') return { intent: intent, data: intent.verifiedData || verifiedData, duplicate: true };
+    const paidRial = Math.round(Number(verifiedData.amount) || 0);
+    if (Number(verifiedData.result) !== 100 || paidRial !== Number(intent.amount)) throw new Error('Verified amount does not match payment intent');
+    const now = Date.now();
+    const toman = Math.round(paidRial / 10);
+    const refNumber = String(verifiedData.refNumber || trackId);
+    if (intent.kind === 'order') {
+      const order = (db.orders || []).find(function (x) { return x && x.id === intent.refId; });
+      if (!order) throw new Error('Order no longer exists');
+      order.paid = true;
+      order.paymentRef = refNumber;
+      order.paidAt = now;
+      if (order.status !== 'تحویل و نصب شد' && !order.deliveredAt) order.status = 'پرداخت شد — در حال آماده‌سازی';
+      order.updatedAt = now;
+    } else {
+      const request = (db.requests || []).find(function (x) { return x && String(x.code || '').toUpperCase() === String(intent.refId).toUpperCase(); });
+      if (!request) throw new Error('Request no longer exists');
+      if (intent.kind === 'deposit') {
+        request.deposit = Object.assign({}, request.deposit || {}, { status: 'approved', paid: true, amount: toman, ref: refNumber });
+      } else if (intent.kind === 'service') {
+        request.invoicePaid = true;
+        request.invoiceRejected = false;
+        request.paymentRef = refNumber;
+        request.paidAt = now;
+      } else {
+        throw new Error('Invalid payment kind');
+      }
+      request.updatedAt = now;
+    }
+    db.payments = Array.isArray(db.payments) ? db.payments : [];
+    if (!db.payments.some(function (p) { return p && String(p.trackId) === String(trackId); })) {
+      db.payments.unshift({ id: 'zibal-' + String(trackId), kind: intent.kind, refId: intent.refId, trackId: String(trackId), refCode: refNumber, amount: toman, gateway: 'zibal', paid: true, status: 'approved', at: now, updatedAt: now });
+    }
+    intent.status = 'approved';
+    intent.refNumber = refNumber;
+    intent.verifiedAt = now;
+    intent.verifiedData = { result: 100, amount: paidRial, refNumber: refNumber };
+    db.__rev = (Number(db.__rev) || 0) + 1;
+    db.__v = 20;
+    return writeDbFileAtomic(JSON.stringify(db)).then(function () { return { intent: intent, data: intent.verifiedData, duplicate: false }; });
+  });
+  return dbWriteChain;
+}
+
 app.post('/api/zibal/request', function (req, res) {
   const body = req.body || {};
+  const kind = String(body.kind || '');
+  const refId = String(body.orderId || '');
+  const requestedAmount = Number(body.amount);
+  const rawDb = readDbSync();
+  const currentDb = rawDb ? upgradeServerDbIfNeeded(rawDb).db : null;
+  const expectedToman = expectedPaymentToman(currentDb, kind, refId);
+  if (expectedToman == null) return res.status(409).json({ ok: false, error: 'سفارش یا فاکتور قابل پرداخت نیست یا قبلاً تسویه شده است.' });
+  const hasPendingIntent = currentDb && (currentDb.gatewayIntents || []).some(function (x) {
+    return x && x.status === 'pending' && x.kind === kind && String(x.refId) === String(kind === 'order' ? refId : refId.toUpperCase());
+  });
+  if (hasPendingIntent) return res.status(409).json({ ok: false, error: 'یک تلاش پرداخت برای این فاکتور باز است؛ از پشتیبانی وضعیت آن را پیگیری کنید.' });
+  if (!Number.isFinite(requestedAmount) || Math.round(requestedAmount) !== expectedToman * 10) {
+    return res.status(409).json({ ok: false, error: 'مبلغ پرداخت با فاکتور ثبت‌شده در سرور مطابقت ندارد.', expectedToman: expectedToman });
+  }
+  let callback;
+  try { callback = new URL(String(body.callbackUrl || '')); } catch (e) { callback = null; }
+  const requestOrigin = String(req.headers.origin || (req.protocol + '://' + req.get('host')));
+  if (!callback || callback.origin !== requestOrigin) return res.status(400).json({ ok: false, error: 'نشانی بازگشت درگاه معتبر نیست.' });
   const merchant = process.env.ZIBAL_MERCHANT || '6ae7394c75be4d13465c9a09';
 
   const data = JSON.stringify({
@@ -1147,7 +1401,22 @@ app.post('/api/zibal/request', function (req, res) {
     zRes.on('end', function () {
       try {
         const parsed = JSON.parse(d);
-        res.status(200).json({ ok: parsed.result === 100, data: parsed });
+        if (parsed.result !== 100 || !parsed.trackId) {
+          return res.status(200).json({ ok: false, data: parsed });
+        }
+        persistGatewayIntent({
+          trackId: String(parsed.trackId),
+          kind: kind,
+          refId: kind === 'order' ? refId : String(refId).toUpperCase(),
+          amount: requestedAmount,
+          status: 'pending',
+          createdAt: Date.now()
+        }).then(function () {
+          res.status(200).json({ ok: true, data: parsed });
+        }).catch(function (saveErr) {
+          console.error('[GATEWAY_INTENT_SAVE_FAILED]', saveErr && saveErr.message ? saveErr.message : 'save failed');
+          res.status(503).json({ ok: false, error: 'امکان ثبت امن تراکنش در سرور فراهم نشد؛ لینک پرداخت صادر نشد.' });
+        });
       } catch (e) {
         res.status(500).json({ ok: false, error: 'Failed to parse Zibal response' });
       }
@@ -1160,9 +1429,18 @@ app.post('/api/zibal/request', function (req, res) {
 
 app.post('/api/zibal/verify', function (req, res) {
   const body = req.body || {};
+  const trackId = String(body.trackId || '');
+  const rawDb = readDbSync();
+  const intent = rawDb && Array.isArray(rawDb.gatewayIntents)
+    ? rawDb.gatewayIntents.find(function (x) { return x && String(x.trackId) === trackId; })
+    : null;
+  if (!intent) return res.status(404).json({ ok: false, error: 'تراکنش به سفارش یا فاکتور ثبت‌شده‌ای در این سامانه متصل نیست.' });
+  if (intent.status === 'approved' && intent.verifiedData) {
+    return res.status(200).json({ ok: true, data: intent.verifiedData, duplicate: true });
+  }
   const merchant = process.env.ZIBAL_MERCHANT || '6ae7394c75be4d13465c9a09';
 
-  const data = JSON.stringify({ merchant: merchant, trackId: body.trackId });
+  const data = JSON.stringify({ merchant: merchant, trackId: trackId });
   const options = {
     hostname: 'gateway.zibal.ir',
     path: '/v1/verify',
@@ -1176,7 +1454,15 @@ app.post('/api/zibal/verify', function (req, res) {
     zRes.on('end', function () {
       try {
         const parsed = JSON.parse(d);
-        res.status(200).json({ ok: parsed.result === 100, data: parsed });
+        if (Number(parsed.result) !== 100 || Math.round(Number(parsed.amount) || 0) !== Number(intent.amount)) {
+          return res.status(200).json({ ok: false, error: 'تراکنش پرداخت نشد یا مبلغ با فاکتور تطبیق ندارد.', data: parsed });
+        }
+        settleGatewayIntent(trackId, parsed).then(function (settled) {
+          res.status(200).json({ ok: true, data: settled.data, duplicate: settled.duplicate });
+        }).catch(function (settleErr) {
+          console.error('[GATEWAY_SETTLEMENT_FAILED]', settleErr && settleErr.message ? settleErr.message : 'settlement failed');
+          res.status(503).json({ ok: false, error: 'تأیید درگاه دریافت شد اما ثبت امن نتیجه در سرور ناموفق بود؛ با پشتیبانی تماس بگیرید.' });
+        });
       } catch (e) {
         res.status(500).json({ ok: false, error: 'Failed to parse Zibal response' });
       }

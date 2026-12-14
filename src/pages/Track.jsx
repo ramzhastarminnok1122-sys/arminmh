@@ -139,6 +139,9 @@ export default function Track() {
 
   const payments = useMemo(() => req ? (state.payments || []).filter((p) => p.refId === req.code) : [], [state.payments, req]);
   const dep = state.settings.deposit || { amount: 0 };
+  const requestDepositAmount = req && req.deposit && req.deposit.amount != null
+    ? Math.max(0, Number(req.deposit.amount) || 0)
+    : Math.max(0, Number(dep.amount) || 0);
   const depPayment = payments.find((p) => p.kind === 'deposit');
   const depActuallyPaid = Boolean(req && (req.deposit?.status === 'approved' || req.deposit?.status === 'paid' || req.deposit?.paid === true || depPayment?.status === 'approved'));
   const depApproved = Boolean(req && (depActuallyPaid || req.deposit?.status === 'waived'));
@@ -146,7 +149,7 @@ export default function Track() {
   const depRejected = Boolean(req && (req.deposit?.status === 'rejected' || depPayment?.status === 'rejected') && !depApproved);
   const invoicePayment = payments.find((p) => p.kind === 'service');
   const rawInvoice = req?.report ? Math.max(0, Number(req.report.price || 0)) : 0;
-  const deductedDep = depActuallyPaid ? Math.min(rawInvoice, Math.max(0, Number(req?.deposit?.amount || dep.amount || 0))) : 0;
+  const deductedDep = depActuallyPaid ? Math.min(rawInvoice, requestDepositAmount) : 0;
   const invoiceRemaining = Math.max(0, rawInvoice - deductedDep);
   const invoicePaid = Boolean(req && (req.invoicePaid || req.paid || req.status === 'approved' || invoicePayment?.status === 'approved' || (req.report && rawInvoice > 0 && invoiceRemaining === 0)));
   const invoiceRejected = Boolean(req && !invoicePaid && (req.invoiceRejected || invoicePayment?.status === 'rejected'));
@@ -330,7 +333,7 @@ export default function Track() {
                     <div style={{ color: '#ffb4ad', fontSize: '.83rem', marginTop: 4 }}>علت رد: {depPayment.note}</div>
                   )}
                   <div className="deposit-note">
-                    مبلغ بیعانه: <b>{toFa((dep.amount || 0).toLocaleString('en-US'))} تومان</b> — {dep.note || 'اگر امدادگر به محل شما برسد و کسی حضور نداشته باشد، بیعانه به‌عنوان هزینه وقت تلف‌شده امدادگر برقرار می‌ماند. در غیر این صورت، کامل از صورت‌حساب نهایی کسر می‌شود.'}
+                    مبلغ بیعانه: <b>{toFa(requestDepositAmount.toLocaleString('en-US'))} تومان</b> — {dep.note || 'اگر امدادگر به محل شما برسد و کسی حضور نداشته باشد، بیعانه به‌عنوان هزینه وقت تلف‌شده امدادگر برقرار می‌ماند. در غیر این صورت، کامل از صورت‌حساب نهایی کسر می‌شود.'}
                   </div>
                 </div>
                 <Btn to={`/pay?req=${req.code}&kind=deposit`} variant="yellow" icon="banknote">

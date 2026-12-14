@@ -4,13 +4,14 @@ import { useStore } from '../lib/store';
 import { Btn, Icon, Field, Badge } from './ui';
 import { cn, toFa, fmtToman, isMobile, normPhone, uid } from '../lib/utils';
 import { notifyOwner, fmMoney } from '../lib/notify';
+import { persistCustomerRecord } from '../lib/customerRecords';
 
 const CUST_KEY = 'chb_customer';
 
 export default function CartDrawer() {
   const {
     state, update, toast,
-    cart, cartOpen, setCartOpen, setCartQty, removeFromCart, clearCart, cartCount, cartTotal
+    cart, cartOpen, setCartOpen, setCartQty, removeFromCart, acknowledgeCartPriceChanges, clearCart, cartCount, cartTotal
   } = useStore();
   const nav = useNavigate();
   const location = useLocation();
@@ -21,6 +22,7 @@ export default function CartDrawer() {
 
   const [stepCheckout, setStepCheckout] = useState(false);
   const [touched, setTouched] = useState(false);
+  const [submittingOrder, setSubmittingOrder] = useState(false);
   const [form, setForm] = useState({
     name: acct?.name || '',
     phone: acct?.phone || '',
@@ -53,15 +55,16 @@ export default function CartDrawer() {
 
   const unavailableItems = cart.filter((it) => it.stock === 'out' || it.active === false);
   const invalidPriceItems = cart.filter((it) => !Number.isFinite(Number(it.price)) || Number(it.price) <= 0);
+  const changedPriceItems = cart.filter((it) => it.quotedPrice != null && Number(it.price) !== Number(it.quotedPrice));
   const validCart = cart.filter((it) => it.stock !== 'out' && it.active !== false);
   const validCount = validCart.reduce((s, it) => s + (it.qty || 1), 0);
   const totalAmps = validCart.reduce((s, it) => s + Number(it.capacity || 0) * (it.qty || 1), 0);
 
   const formOk = form.name.trim().length >= 3 && isMobile(form.phone) && form.address.trim().length >= 5;
 
-  const submitCartOrder = () => {
-    if (!navigator.onLine) {
-      toast('اتصال اینترنت برقرار نیست.', 'error');
+  const submitCartOrder = async () => {
+    if (!navigator.onLine || submittingOrder) {
+      toast('اتصال سرور برقرار نیست یا سفارش در حال ثبت است؛ هیچ سفارش تازه‌ای ثبت نشد.', 'error');
       return;
     }
     if (normPhone(form.phone) && (state.users || []).some((u) => normPhone(u.phone) === normPhone(form.phone) && u.blocked)) {
@@ -82,8 +85,20 @@ export default function CartDrawer() {
       toast('صندوق باتری شما خالی است.', 'error');
       return;
     }
+    if (changedPriceItems.length > 0) {
+      toast('قیمت یک یا چند باتری تغییر کرده؛ به فهرست برگردید و مبلغ جدید را تأیید کنید.', 'error');
+      setStepCheckout(false);
+      return;
+    }
     if (!formOk) {
       setTouched(true);
+      setTimeout(() => {
+        const firstInvalid = document.querySelector('.cart-drawer-body .input.err');
+        if (firstInvalid) {
+          firstInvalid.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          firstInvalid.focus({ preventScroll: true });
+        }
+      }, 0);
       return;
     }
     const itemsSummary = validCart
@@ -119,17 +134,24 @@ export default function CartDrawer() {
       createdAt: Date.now()
     };
 
-    update((s) => ({ ...s, orders: [order, ...(s.orders || [])] }));
-    notifyOwner(state, {
-      title: `🧰 سفارش صندوق باتری (${toFa(cartCount)} عدد)`,
-      body: `${order.name} — ${order.phone}\n${itemsSummary}\nمبلغ کل: ${fmMoney(order.price)} تومان\nآدرس: ${order.address}`
-    });
-
-    clearCart();
-    setStepCheckout(false);
-    setCartOpen(false);
-    toast('سفارش صندوق باتری ثبت شد؛ در حال انتقال به درگاه پرداخت...');
-    nav(`/pay?order=${order.id}`);
+    setSubmittingOrder(true);
+    try {
+      const savedOrder = await persistCustomerRecord('order', order);
+      update((s) => ({ ...s, orders: [savedOrder, ...(s.orders || []).filter((x) => x.id !== savedOrder.id)] }));
+      notifyOwner(state, {
+        title: `🧰 سفارش صندوق باتری (${toFa(cartCount)} عدد)`,
+        body: `${savedOrder.name} — ${savedOrder.phone}\n${itemsSummary}\nمبلغ کل: ${fmMoney(savedOrder.price)} تومان\nآدرس: ${savedOrder.address}`
+      });
+      clearCart();
+      setStepCheckout(false);
+      setCartOpen(false);
+      toast('ثبت سفارش توسط سرور تأیید شد؛ در حال انتقال به پرداخت…');
+      nav(`/pay?order=${savedOrder.id}`);
+    } catch (error) {
+      toast(error.message || 'سرور سفارش را ثبت نکرد؛ صندوق شما دست‌نخورده باقی ماند.', 'error');
+    } finally {
+      setSubmittingOrder(false);
+    }
   };
 
   return (
@@ -216,6 +238,18 @@ export default function CartDrawer() {
             </>
           ) : (
             <div className="cart-checkout-form">
+              {unavailableItems.length > 0 && (
+                <div className="note-box" style={{ borderColor: 'rgba(239,68,68,.45)', background: 'rgba(239,68,68,.08)', color: 'var(--red)', marginBottom: 10 }}>
+                  <Icon name="alert" size={17} />
+                  <span>یک یا چند باتری در این مدت ناموجود شده است؛ سفارش ثبت نمی‌شود. به فهرست برگردید و قلم ناموجود را حذف کنید.</span>
+                </div>
+              )}
+              {invalidPriceItems.length > 0 && (
+                <div className="note-box" style={{ borderColor: 'rgba(239,68,68,.45)', background: 'rgba(239,68,68,.08)', color: 'var(--red)', marginBottom: 10 }}>
+                  <Icon name="alert" size={17} />
+                  <span>قیمت یکی از اقلام معتبر نیست؛ فهرست را بازبینی کنید.</span>
+                </div>
+              )}
               <button
                 type="button"
                 className="cart-back-link"
@@ -280,10 +314,17 @@ export default function CartDrawer() {
                   className="cart-submit-btn"
                   style={{ flex: 1, justifyContent: 'center' }}
                   icon="check"
-                  disabled={unavailableItems.length > 0 || invalidPriceItems.length > 0 || validCart.length === 0}
-                  onClick={() => setStepCheckout(true)}
+                  disabled={submittingOrder || unavailableItems.length > 0 || invalidPriceItems.length > 0 || validCart.length === 0}
+                  onClick={() => {
+                    if (changedPriceItems.length > 0) {
+                      acknowledgeCartPriceChanges();
+                      toast('قیمت‌های جدید پذیرفته شد؛ لطفاً مبلغ تازه را بررسی و دوباره ادامه دهید.');
+                      return;
+                    }
+                    setStepCheckout(true);
+                  }}
                 >
-                  ادامه و تکمیل آدرس ارسال
+                  {changedPriceItems.length > 0 ? 'تأیید قیمت‌های جدید' : 'ادامه و تکمیل آدرس ارسال'}
                 </Btn>
               </div>
             ) : (
@@ -293,10 +334,10 @@ export default function CartDrawer() {
                 className="cart-submit-btn"
                 style={{ width: '100%', justifyContent: 'center' }}
                 icon="shield"
-                disabled={unavailableItems.length > 0 || invalidPriceItems.length > 0 || validCart.length === 0}
+                disabled={submittingOrder || unavailableItems.length > 0 || invalidPriceItems.length > 0 || validCart.length === 0}
                 onClick={submitCartOrder}
               >
-                ثبت نهایی و انتقال به درگاه زیبال
+                {submittingOrder ? 'در انتظار تأیید سرور…' : 'ثبت نهایی و انتقال به درگاه زیبال'}
               </Btn>
             )}
           </div>

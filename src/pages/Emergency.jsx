@@ -5,6 +5,7 @@ import { Btn, Icon, Field } from '../components/ui';
 import RealChabaharMap from '../components/RealChabaharMap';
 import { cn, toFa, uid, reqCode, addrError, declError, aiCheckLocation, aiCheckVehicle, detectPinAddressConflict, normPhone, BRAND_GROUPS, VEHICLE_DB, getBestTech, telHref } from '../lib/utils';
 import { notifyOwner } from '../lib/notify';
+import { persistCustomerRecord } from '../lib/customerRecords';
 
 const PROBLEMS = [
   { key: 'باتری خوابیده', icon: 'battery', hint: 'استارت نمی‌خورد' },
@@ -16,6 +17,21 @@ const PROBLEMS = [
 const STEPS = ['مشکل و خودرو', 'نقشه آنلاین و تأیید آدرس', 'بیعانه و اعزام فوری'];
 const CUST_KEY = 'chb_customer';
 const DRAFT_KEY = 'chb_em_draft_v19';
+const PREFILL_KEY = 'chb_prefill_loc';
+const accountIdentity = () => {
+  try {
+    const account = JSON.parse(localStorage.getItem(CUST_KEY) || 'null');
+    return account && (account.id || account.phone) ? String(account.id || account.phone) : '';
+  } catch {
+    return '';
+  }
+};
+const scopedStorageKey = (key) => {
+  const identity = accountIdentity();
+  return identity ? `${key}:${encodeURIComponent(identity)}` : `${key}:guest`;
+};
+const draftKeyForAccount = () => scopedStorageKey(DRAFT_KEY);
+const prefillKeyForAccount = () => scopedStorageKey(PREFILL_KEY);
 
 function resolveInitialProblem(raw) {
   const s = String(raw || '').trim();
@@ -35,6 +51,7 @@ export default function Emergency() {
   const [sp, setSp] = useSearchParams();
   const wizardRef = useRef(null);
   const didMountRef = useRef(false);
+  const manualAddressEditedRef = useRef(false);
 
   const isTourMode = sp.get('tour') === '1';
   const tourStepParam = Number(sp.get('tstep') || 0);
@@ -62,13 +79,21 @@ export default function Emergency() {
   };
 
   const [touched, setTouched] = useState(false);
+  const [submittingRequest, setSubmittingRequest] = useState(false);
+  const submitLockRef = useRef(false);
   const [ai, setAi] = useState(null);
   const [modelOverride, setModelOverride] = useState(false);
   const [customModel, setCustomModel] = useState(false);
   const [f, setF] = useState(() => {
     if (!isTourMode) {
       try {
-        const savedDraft = JSON.parse(sessionStorage.getItem(DRAFT_KEY) || 'null');
+        const savedDraft = JSON.parse(sessionStorage.getItem(draftKeyForAccount()) || 'null');
+        const prefill = JSON.parse(sessionStorage.getItem(prefillKeyForAccount()) || 'null');
+        const hasPrefill = prefill && prefill.lat != null && prefill.lng != null && Number.isFinite(Number(prefill.lat)) && Number.isFinite(Number(prefill.lng));
+        const prefillMoved = Boolean(hasPrefill && savedDraft && savedDraft.loc && savedDraft.loc.lat != null && savedDraft.loc.lng != null && (
+          Math.abs(Number(savedDraft.loc.lat) - Number(prefill.lat)) > 0.005 ||
+          Math.abs(Number(savedDraft.loc.lng) - Number(prefill.lng)) > 0.005
+        ));
         if (savedDraft && typeof savedDraft === 'object') {
           return {
             problem: (rawServiceParam ? resolveInitialProblem(rawServiceParam) : '') || savedDraft.problem || '',
@@ -76,8 +101,12 @@ export default function Emergency() {
             brand: savedDraft.brand || '',
             model: savedDraft.model || '',
             garageId: savedDraft.garageId || null,
-            loc: savedDraft.loc || { lat: null, lng: null, x: null, y: null, desc: '', confirmed: false },
-            note: savedDraft.note || '',
+            loc: hasPrefill ? {
+              lat: Number(prefill.lat), lng: Number(prefill.lng),
+              x: prefill.x || 445, y: prefill.y || 300,
+              desc: prefill.desc || prefill.addr || '', confirmed: Boolean(prefill.confirmed)
+            } : savedDraft.loc || { lat: null, lng: null, x: null, y: null, desc: '', confirmed: false },
+            note: prefillMoved ? '' : (savedDraft.note || ''),
             decl: savedDraft.decl || ''
           };
         }
@@ -85,7 +114,7 @@ export default function Emergency() {
     }
     let preLoc = { lat: null, lng: null, x: null, y: null, desc: '', confirmed: false };
     try {
-      const saved = JSON.parse(sessionStorage.getItem('chb_prefill_loc') || 'null');
+      const saved = JSON.parse(sessionStorage.getItem(prefillKeyForAccount()) || 'null');
       if (saved && saved.lat && saved.lng) {
         preLoc = {
           lat: saved.lat,
@@ -119,10 +148,38 @@ export default function Emergency() {
     setStepState(target);
   }, [isTourMode, tourStepParam, urlStepParam, sp]);
 
+  const activeDraftKey = draftKeyForAccount();
+  const activePrefillKey = prefillKeyForAccount();
+  const activeScopeRef = useRef(activeDraftKey);
+  const skipDraftSaveRef = useRef(false);
+  useEffect(() => {
+    if (activeScopeRef.current === activeDraftKey) return;
+    activeScopeRef.current = activeDraftKey;
+    skipDraftSaveRef.current = true;
+    let savedDraft = null;
+    let prefill = null;
+    try { savedDraft = JSON.parse(sessionStorage.getItem(activeDraftKey) || 'null'); } catch {}
+    try { prefill = JSON.parse(sessionStorage.getItem(activePrefillKey) || 'null'); } catch {}
+    setF({
+      problem: rawServiceParam ? resolveInitialProblem(rawServiceParam) : (savedDraft?.problem || ''),
+      serviceDetail: rawServiceParam || savedDraft?.serviceDetail || '',
+      brand: savedDraft?.brand || '',
+      model: savedDraft?.model || '',
+      garageId: savedDraft?.garageId || null,
+      loc: prefill ? { ...prefill, confirmed: Boolean(prefill.confirmed) } : (savedDraft?.loc || { lat: null, lng: null, x: null, y: null, desc: '', confirmed: false }),
+      note: savedDraft?.note || '',
+      decl: savedDraft?.decl || ''
+    });
+  }, [activeDraftKey, activePrefillKey, rawServiceParam]);
+
   useEffect(() => {
     if (isTourMode) return;
-    try { sessionStorage.setItem(DRAFT_KEY, JSON.stringify(f)); } catch {}
-  }, [f, isTourMode]);
+    if (skipDraftSaveRef.current) {
+      skipDraftSaveRef.current = false;
+      return;
+    }
+    try { sessionStorage.setItem(activeDraftKey, JSON.stringify(f)); } catch {}
+  }, [f, isTourMode, activeDraftKey]);
 
   useEffect(() => {
     if (!rawServiceParam) return;
@@ -208,6 +265,10 @@ export default function Emergency() {
       : `سقف درخواست‌های روزانه شما (${toFa(lim.maxDaily || 5)} مورد در روز) تکمیل شده است. برای موارد اضطراری مستقیماً تماس بگیرید.`;
 
   const next = () => {
+    if (offline) {
+      toast('در حال حاضر پذیرش آنلاین متوقف است؛ لطفاً پیش از تکمیل فرم با شماره امداد تماس بگیرید.', 'error');
+      return;
+    }
     if (limitBlocked) {
       toast(limitBlockMsg, 'error');
       return;
@@ -243,7 +304,8 @@ export default function Emergency() {
     return base;
   }, [f.problem, f.serviceDetail]);
 
-  const submit = () => {
+  const submit = async () => {
+    if (submitLockRef.current) return;
     if (!rawAcct) {
       nav(`/auth?next=${authNextTarget}`);
       return;
@@ -306,19 +368,32 @@ export default function Emergency() {
       manualHold: false, internalNotes: [], report: null, chat: []
     };
 
+    submitLockRef.current = true;
+    setSubmittingRequest(true);
+    let savedRequest;
+    try {
+      savedRequest = await persistCustomerRecord('request', req);
+    } catch (error) {
+      toast(error.message || 'سرور درخواست امداد را ثبت نکرد؛ اعزامی انجام نشده است.', 'error');
+      submitLockRef.current = false;
+      setSubmittingRequest(false);
+      return;
+    }
+
     update((st) => {
       const exists = (st.garage || []).some((x) => x.phone === acct.phone && x.brand === vehicle.brand && x.model === vehicle.model);
       const garage = exists ? st.garage : [...(st.garage || []), { id: uid(), phone: acct.phone, brand: vehicle.brand, model: vehicle.model, year: '' }];
-      return { ...st, requests: [req, ...(st.requests || [])], garage };
+      return { ...st, requests: [savedRequest, ...(st.requests || []).filter((x) => x.id !== savedRequest.id)], garage };
     });
 
-    const isDepositPending = depRequired;
-    if (!isDepositPending && defaultTech && defaultTech.phone) {
+    const isDepositPending = savedRequest.deposit && savedRequest.deposit.status === 'pending';
+    const assignedTech = (state.technicians || []).find((x) => x.id === savedRequest.technicianId);
+    if (!isDepositPending && assignedTech && assignedTech.phone) {
       fetch('/api/sms', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          to: defaultTech.phone,
+          to: assignedTech.phone,
           template: 'tech-alert',
           token: acct.phone,
           token2: (vehicle.brand + '-' + vehicle.model).replace(/\s+/g, '_').substring(0, 20),
@@ -328,19 +403,21 @@ export default function Emergency() {
     }
     notifyOwner(state, {
       title: '🚨 درخواست امداد جدید — ' + code,
-      body: `${acct.name} — ${acct.phone}\n${effectiveProblemLabel} — ${vehicle.brand} ${vehicle.model}\nموقعیت: ${req.location.desc}${req.location.note ? ` (${req.location.note})` : ''}`
+      body: `${acct.name} — ${acct.phone}\n${effectiveProblemLabel} — ${vehicle.brand} ${vehicle.model}\nموقعیت: ${savedRequest.location.desc}${savedRequest.location.note ? ` (${savedRequest.location.note})` : ''}`
     });
     try {
-      sessionStorage.removeItem('chb_prefill_loc');
-      sessionStorage.removeItem(DRAFT_KEY);
+      sessionStorage.removeItem(prefillKeyForAccount());
+      sessionStorage.removeItem(draftKeyForAccount());
     } catch {}
     if (isDepositPending) {
-      toast(`درخواست ${toFa(code)} ثبت شد — لطفاً بیعانه اعزام را تکمیل کنید`);
+      toast(`ثبت درخواست ${toFa(code)} توسط سرور تأیید شد — برای اعزام بیعانه را پرداخت کنید`);
       nav(`/pay?req=${code}&kind=deposit`, { replace: true });
     } else {
-      toast(`درخواست ${toFa(code)} ثبت شد!`);
+      toast(`ثبت درخواست ${toFa(code)} توسط سرور تأیید شد.`);
       nav(`/track/${code}`, { replace: true });
     }
+    submitLockRef.current = false;
+    setSubmittingRequest(false);
   };
 
   const modelList = VEHICLE_DB[f.brand] || [];
@@ -515,8 +592,22 @@ export default function Emergency() {
                   value={f.loc}
                   approveButtonLabel="بله، همین آدرس مورد تأیید است — ادامه به مرحله بیعانه"
                   onChange={(nextLoc) => {
-                    const merged = { ...f.loc, ...nextLoc };
-                    set({ loc: merged });
+                    const incoming = { ...nextLoc };
+                    const reverseGeocoded = incoming.reverseGeocoded === true;
+                    delete incoming.reverseGeocoded;
+                    if (reverseGeocoded && manualAddressEditedRef.current) {
+                      delete incoming.desc;
+                      delete incoming.address;
+                    } else if (!reverseGeocoded) {
+                      manualAddressEditedRef.current = false;
+                    }
+                    const hadPinnedLocation = f.loc.lat != null && f.loc.lng != null;
+                    const hasNewPinnedLocation = incoming.lat != null && incoming.lng != null;
+                    const locationChanged = hadPinnedLocation && (!hasNewPinnedLocation ||
+                      Math.abs(Number(f.loc.lat) - Number(incoming.lat)) > 0.005 ||
+                      Math.abs(Number(f.loc.lng) - Number(incoming.lng)) > 0.005);
+                    const merged = { ...f.loc, ...incoming };
+                    set(locationChanged ? { loc: merged, note: '' } : { loc: merged });
                     runAi(merged);
                   }}
                   onConfirmed={(confirmed) => {
@@ -558,7 +649,12 @@ export default function Emergency() {
                       className={cn('input', (touched && locErr) && 'err')}
                       rows={2}
                       value={f.loc.desc}
-                      onChange={(e) => set({ loc: { ...f.loc, desc: e.target.value } })}
+                      onChange={(e) => {
+                        manualAddressEditedRef.current = true;
+                        const nextLoc = { ...f.loc, desc: e.target.value };
+                        set({ loc: nextLoc });
+                        runAi(nextLoc);
+                      }}
                       placeholder="چابهار، کمربندی منطقه آزاد / بلوار ملت / محور مرز ریمدان..."
                     />
                   </Field>
@@ -630,8 +726,8 @@ export default function Emergency() {
             <div className="wiz-nav">
               {step > 0 ? <Btn variant="ghost" icon="chevron" onClick={back}>مرحله قبل</Btn> : <span />}
               {step < 2
-                ? <Btn onClick={next} iconEnd="chevron" disabled={limitBlocked}>مرحله بعد</Btn>
-                : <Btn variant="red" size="lg" icon="bolt" onClick={submit} disabled={offline || limitBlocked}>{depRequired ? 'تأیید و پرداخت بیعانه اعزام' : 'تایید و اعزام امداد'}</Btn>}
+                ? <Btn onClick={next} iconEnd="chevron" disabled={limitBlocked || offline}>مرحله بعد</Btn>
+                : <Btn variant="red" size="lg" icon="bolt" onClick={submit} disabled={offline || limitBlocked || submittingRequest}>{submittingRequest ? 'در انتظار تأیید ثبت سرور…' : (depRequired ? 'تأیید و پرداخت بیعانه اعزام' : 'تایید و اعزام امداد')}</Btn>}
             </div>
           </div>
 

@@ -1,35 +1,69 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useStore } from '../lib/store';
 import { Btn, Icon, Stars, Badge, Reveal, Empty, Field, PhoneInput } from '../components/ui';
 import { dOnly, toFa, cn, nameError, phoneError, normPhone, checkReviewProfanity, uid } from '../lib/utils';
 import { notifyOwner } from '../lib/notify';
+import { persistCustomerRecord } from '../lib/customerRecords';
 
 const AV = ['#1e6bff', '#17b26a', '#ffb800', '#8b5cf6', '#ee3a2c', '#0a94c8'];
 const MY_REVIEWS_KEY = 'chb_my_review_ids';
 const CUST_KEY = 'chb_customer';
 const REVIEW_DRAFT_KEY = 'chb_review_draft_v1';
+const scopedReviewKey = (key, account) => {
+  const identity = account && (account.id || account.phone);
+  return identity ? `${key}:${encodeURIComponent(String(identity))}` : `${key}:guest`;
+};
+const reviewDraftKey = (account) => scopedReviewKey(REVIEW_DRAFT_KEY, account);
+const reviewIdsKey = (account) => scopedReviewKey(MY_REVIEWS_KEY, account);
 
 export default function ReviewsPage() {
   const { state, update, toast } = useStore();
   const acct = (() => {
     try { return JSON.parse(localStorage.getItem(CUST_KEY)) || null; } catch { return null; }
   })();
+  const draftKey = reviewDraftKey(acct);
+  const myIdsStorageKey = reviewIdsKey(acct);
+  const activeDraftKeyRef = useRef(draftKey);
+  const skipDraftWriteRef = useRef(false);
 
   const [myIds, setMyIds] = useState(() => {
-    try { return JSON.parse(localStorage.getItem(MY_REVIEWS_KEY)) || []; } catch { return []; }
+    try { return JSON.parse(localStorage.getItem(myIdsStorageKey)) || []; } catch { return []; }
   });
 
   const [form, setForm] = useState(() => {
     try {
-      const draft = JSON.parse(sessionStorage.getItem(REVIEW_DRAFT_KEY) || 'null');
+      const draft = JSON.parse(sessionStorage.getItem(draftKey) || 'null');
       if (draft && typeof draft === 'object') return { name: draft.name || acct?.name || '', phone: draft.phone || acct?.phone || '', rating: Number(draft.rating) || 5, text: draft.text || '', acceptedTerms: Boolean(draft.acceptedTerms), hp: '' };
     } catch {}
     return { name: acct?.name || '', phone: acct?.phone || '', rating: 5, text: '', acceptedTerms: false, hp: '' };
   });
   useEffect(() => {
-    try { sessionStorage.setItem(REVIEW_DRAFT_KEY, JSON.stringify({ name: form.name, phone: form.phone, rating: form.rating, text: form.text, acceptedTerms: form.acceptedTerms })); } catch {}
-  }, [form.name, form.phone, form.rating, form.text, form.acceptedTerms]);
+    if (activeDraftKeyRef.current !== draftKey) {
+      activeDraftKeyRef.current = draftKey;
+      skipDraftWriteRef.current = true;
+      let draft = null;
+      try { draft = JSON.parse(sessionStorage.getItem(draftKey) || 'null'); } catch {}
+      let ids = [];
+      try { ids = JSON.parse(localStorage.getItem(myIdsStorageKey) || '[]') || []; } catch {}
+      setMyIds(ids);
+      setForm({
+        name: draft?.name || acct?.name || '',
+        phone: draft?.phone || acct?.phone || '',
+        rating: Number(draft?.rating) || 5,
+        text: draft?.text || '',
+        acceptedTerms: Boolean(draft?.acceptedTerms),
+        hp: ''
+      });
+    }
+  }, [draftKey, myIdsStorageKey]);
+  useEffect(() => {
+    if (skipDraftWriteRef.current) {
+      skipDraftWriteRef.current = false;
+      return;
+    }
+    try { sessionStorage.setItem(draftKey, JSON.stringify({ name: form.name, phone: form.phone, rating: form.rating, text: form.text, acceptedTerms: form.acceptedTerms })); } catch {}
+  }, [draftKey, form.name, form.phone, form.rating, form.text, form.acceptedTerms]);
   const [touched, setTouched] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [serverErr, setServerErr] = useState('');
@@ -90,7 +124,11 @@ export default function ReviewsPage() {
       }
       if (data.ipMasked) ipMasked = data.ipMasked;
     } catch {
-      // اگر ارتباط لحظه‌ای قطع شد ولی فیلتر محلی تایید بود، اجازه ثبت در صف بررسی را بده
+      const msg = 'ارتباط با سرور برقرار نشد؛ دیدگاه شما ثبت نشده است. پس از اتصال دوباره تلاش کنید.';
+      setServerErr(msg);
+      toast(msg, 'error');
+      setSubmitting(false);
+      return;
     }
 
     const newRev = {
@@ -105,14 +143,25 @@ export default function ReviewsPage() {
       at: Date.now()
     };
 
+    let savedReview;
+    try {
+      savedReview = await persistCustomerRecord('review', newRev);
+    } catch (error) {
+      const msg = error.message || 'سرور ثبت دیدگاه را تأیید نکرد؛ دیدگاه ذخیره نشده است.';
+      setServerErr(msg);
+      toast(msg, 'error');
+      setSubmitting(false);
+      return;
+    }
+
     update((s) => ({
       ...s,
-      reviews: [newRev, ...(s.reviews || [])]
+      reviews: [savedReview, ...(s.reviews || []).filter((x) => x.id !== savedReview.id)]
     }));
 
-    const nextIds = [newRev.id, ...myIds].slice(0, 20);
+    const nextIds = [savedReview.id, ...myIds].slice(0, 20);
     setMyIds(nextIds);
-    try { localStorage.setItem(MY_REVIEWS_KEY, JSON.stringify(nextIds)); } catch {}
+    try { localStorage.setItem(myIdsStorageKey, JSON.stringify(nextIds)); } catch {}
 
     notifyOwner(state, {
       title: '⭐ نظر جدید در انتظار تایید',
@@ -123,7 +172,7 @@ export default function ReviewsPage() {
     setSubmittedSuccess(true);
     setTouched(false);
     setForm((prev) => ({ ...prev, text: '' }));
-    try { sessionStorage.removeItem(REVIEW_DRAFT_KEY); } catch {}
+    try { sessionStorage.removeItem(reviewDraftKey(acct)); } catch {}
     toast('دیدگاه شما ثبت شد و در وضعیت «در انتظار تایید» قرار گرفت. 🙏');
   };
 
