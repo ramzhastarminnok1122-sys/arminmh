@@ -2,14 +2,14 @@ import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useStore } from '../lib/store';
 import { Btn, Icon, Field, Badge } from './ui';
-import { cn, toFa, fmtToman, isMobile, normPhone, uid, loyaltyOf } from '../lib/utils';
+import { cn, toFa, fmtToman, isMobile, normPhone, uid } from '../lib/utils';
 import { notifyOwner, fmMoney } from '../lib/notify';
 
 const CUST_KEY = 'chb_customer';
 
 export default function CartDrawer() {
   const {
-    state, update, toast, validateDiscountCode,
+    state, update, toast,
     cart, cartOpen, setCartOpen, setCartQty, removeFromCart, clearCart, cartCount, cartTotal
   } = useStore();
   const nav = useNavigate();
@@ -20,8 +20,6 @@ export default function CartDrawer() {
 
   const [stepCheckout, setStepCheckout] = useState(false);
   const [touched, setTouched] = useState(false);
-  const [couponCode, setCouponCode] = useState('');
-  const [appliedOffer, setAppliedOffer] = useState(null);
   const [form, setForm] = useState({
     name: acct?.name || '',
     phone: acct?.phone || '',
@@ -45,33 +43,12 @@ export default function CartDrawer() {
 
   if (!cartOpen) return null;
 
-  const loy = acct ? loyaltyOf(state, acct.phone) : null;
-  const loyDisc = loy?.discount || 0;
-  const totalDiscPercent = Math.min(50, loyDisc + Number(appliedOffer?.discountPercent || 0));
-  const finalPayable = totalDiscPercent > 0
-    ? Math.round((cartTotal * (1 - totalDiscPercent / 100)) / 1000) * 1000
-    : cartTotal;
+  const finalPayable = cartTotal;
 
   const unavailableItems = cart.filter((it) => it.stock === 'out' || it.active === false);
   const validCart = cart.filter((it) => it.stock !== 'out' && it.active !== false);
   const validCount = validCart.reduce((s, it) => s + (it.qty || 1), 0);
   const totalAmps = validCart.reduce((s, it) => s + Number(it.capacity || 0) * (it.qty || 1), 0);
-
-  const nowTs = Date.now();
-  const hasActiveCoupon = (state.offers || []).some(
-    (o) => o.active && o.code && Number(o.discountPercent) > 0 && (!o.start || Number(o.start) <= nowTs) && Number(o.end || 0) > nowTs
-  );
-
-  const applyCoupon = () => {
-    const res = validateDiscountCode(couponCode, cartTotal);
-    if (!res.valid) {
-      setAppliedOffer(null);
-      toast(res.error, 'error');
-      return;
-    }
-    setAppliedOffer(res.offer);
-    toast(`کد تخفیف ${res.offer.code} (${toFa(res.percent)}٪) روی صندوق باتری اعمال شد!`);
-  };
 
   const formOk = form.name.trim().length >= 3 && isMobile(form.phone) && form.address.trim().length >= 5;
 
@@ -119,8 +96,8 @@ export default function CartDrawer() {
       address: form.address.trim(),
       price: finalPayable,
       listPrice: cartTotal,
-      discount: totalDiscPercent,
-      discountCode: appliedOffer?.code || null,
+      discount: 0,
+      discountCode: null,
       paid: false,
       status: 'در انتظار پرداخت',
       createdAt: Date.now()
@@ -220,19 +197,6 @@ export default function CartDrawer() {
                 <div><Icon name="gauge" size={15} /> تست دیجیتال سلامت دینام رایگان در محل</div>
                 <div><Icon name="bolt" size={15} /> مجموع ظرفیت انتخابی: <b>{toFa(totalAmps)} آمپرساعت</b></div>
               </div>
-
-              {hasActiveCoupon && (
-                <div style={{ marginTop: 12, display: 'flex', gap: 8 }}>
-                  <input
-                    className="input"
-                    style={{ flex: 1, direction: 'ltr', textAlign: 'left' }}
-                    value={couponCode}
-                    onChange={(e) => setCouponCode(e.target.value.toUpperCase())}
-                    placeholder="کد تخفیف..."
-                  />
-                  <Btn variant="ghost" size="sm" onClick={applyCoupon}>اعمال</Btn>
-                </div>
-              )}
             </>
           ) : (
             <div className="cart-checkout-form">
@@ -289,9 +253,6 @@ export default function CartDrawer() {
             <div className="cart-total-row">
               <span>مبلغ قابل پرداخت ({toFa(validCount)} باتری):</span>
               <div>
-                {totalDiscPercent > 0 && (
-                  <s style={{ color: 'var(--muted-2)', fontSize: '0.84rem', marginInlineEnd: 8 }}>{fmtToman(cartTotal)}</s>
-                )}
                 <strong style={{ color: 'var(--brand)', fontSize: '1.24rem', fontWeight: 900 }}>{fmtToman(finalPayable)}</strong>
               </div>
             </div>

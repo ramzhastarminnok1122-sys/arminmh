@@ -375,7 +375,7 @@ export default function Track() {
             {rank === 5 && (
               <div className="note-box" style={{ background: 'rgba(30,107,255,.07)', borderColor: 'rgba(30,107,255,.35)', color: 'var(--brand)' }}>
                 <Icon name="sparkle" size={18} />
-                <span>🎉 <b>+۱۵ امتیاز</b> باشگاه مشتریان به حساب شما اضافه شد — امتیازها در سفارش بعدی باتری، تخفیف می‌شوند.</span>
+                <span>🎉 <b>+۱۵ امتیاز</b> باشگاه مشتریان برای تکمیل این سرویس در حساب شما ثبت شد.</span>
               </div>
             )}
 

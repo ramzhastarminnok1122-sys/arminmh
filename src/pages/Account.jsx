@@ -85,7 +85,7 @@ export default function Account() {
             </div>
             <div className="mc-face mc-back">
               <span className="mc-shine" />
-              <div className="mc-brand"><span>امتیاز و تخفیف وفاداری</span><Icon name="battery" size={20} /></div>
+              <div className="mc-brand"><span>امتیاز باشگاه مشتریان</span><Icon name="battery" size={20} /></div>
               <div>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', marginBottom: 8 }}>
                   <span style={{ fontSize: '.85rem', opacity: .85 }}>امتیاز شما</span>
@@ -94,7 +94,7 @@ export default function Account() {
                 <div className="mc-bar"><i style={{ width: `${loy.progress}%` }} /></div>
                 <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '.78rem', marginTop: 6, opacity: .85 }}>
                   <span>{loy.next ? `تا ${loy.next.name}: ${toFa(loy.next.min - loy.points)} امتیاز` : 'بالاترین سطح! 🏆'}</span>
-                  <span>تخفیف فعلی: {toFa(loy.discount)}٪</span>
+                  <span>سطح عضویت: {loy.tier.name}</span>
                 </div>
               </div>
             </div>

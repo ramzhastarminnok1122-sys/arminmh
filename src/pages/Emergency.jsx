@@ -105,7 +105,6 @@ export default function Emergency() {
   const acct = rawAcct || { id: 'tour', name: 'مهمان راهنما', phone: '09150000000' };
 
   const myGarage = (state.garage || []).filter((g) => g.phone === acct.phone);
-  const lastReq = (state.requests || []).filter((r) => r.phone === acct.phone).sort((a, b) => b.createdAt - a.createdAt)[0];
 
   const hasExactCoords = Boolean(f.loc.lat != null && f.loc.lng != null);
   const picked = Boolean(hasExactCoords || (f.loc.x && f.loc.y));
@@ -151,26 +150,6 @@ export default function Emergency() {
     setStep((x) => Math.min(2, x + 1));
   };
   const back = () => { setTouched(false); setStep((x) => Math.max(0, x - 1)); };
-
-  const likeLast = () => {
-    if (!lastReq) return;
-    set({
-      problem: lastReq.problem || 'باتری خوابیده',
-      brand: lastReq.vehicle?.brand || '', model: lastReq.vehicle?.model || '', garageId: null,
-      loc: {
-        lat: lastReq.location?.approximate ? null : (lastReq.location?.lat ?? null),
-        lng: lastReq.location?.approximate ? null : (lastReq.location?.lng ?? null),
-        x: lastReq.location?.approximate ? null : (lastReq.location?.x ?? null),
-        y: lastReq.location?.approximate ? null : (lastReq.location?.y ?? null),
-        desc: lastReq.location?.desc || ''
-      },
-      note: lastReq.location?.note || '',
-      decl: ''
-    });
-    setModelOverride(true); setCustomModel(false);
-    setStep(2);
-    toast('درخواست قبلی آماده شد — فقط تایید کنید ⚡');
-  };
 
   const runAi = (loc = f.loc) => {
     const result = aiCheckLocation({
@@ -295,17 +274,6 @@ export default function Emergency() {
           <div className="note-box" style={{ marginBottom: 22, justifyContent: 'center', borderColor: 'rgba(238,58,44,.5)', background: 'rgba(238,58,44,.07)', color: 'var(--red)' }}>
             <Icon name="alert" size={18} /> شما {toFa(activeCount)} درخواست فعال دارید. برای موارد فوری با شماره امداد تماس بگیرید.
           </div>
-        )}
-
-        {lastReq && step === 0 && !limitBlocked && (
-          <button className="like-last" onClick={likeLast}>
-            <span className="ll-ic"><Icon name="bolt" size={22} /></span>
-            <span style={{ flex: 1, textAlign: 'start' }}>
-              <b>مثل دفعه قبل — یک لمس!</b>
-              <small>{lastReq.vehicle?.brand} {lastReq.vehicle?.model} — {lastReq.problem} — {lastReq.location?.desc?.slice(0, 38)}</small>
-            </span>
-            <span className="ll-go">برو به تایید <Icon name="chevron" size={16} /></span>
-          </button>
         )}
 
         <div className="wizard" ref={wizardRef}>

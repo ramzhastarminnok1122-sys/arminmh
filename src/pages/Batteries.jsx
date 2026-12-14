@@ -2,22 +2,20 @@ import React, { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useStore } from '../lib/store';
 import { Btn, Icon, Modal, Field, Badge, Empty } from '../components/ui';
-import { cn, isMobile, normPhone, toFa, toEn, fmtToman, uid, loyaltyOf } from '../lib/utils';
+import { cn, isMobile, normPhone, toFa, toEn, fmtToman, uid } from '../lib/utils';
 import { notifyOwner, fmMoney } from '../lib/notify';
 
 const CUST_KEY = 'chb_customer';
 
 export default function Batteries() {
   const {
-    state, update, toast, validateDiscountCode,
+    state, update, toast,
     cart, addToCart, setCartQty, cartCount, setCartOpen
   } = useStore();
   const nav = useNavigate();
   const [acct] = useState(() => {
     try { return JSON.parse(localStorage.getItem(CUST_KEY)) || null; } catch { return null; }
   });
-  const loy = acct ? loyaltyOf(state, acct.phone) : null;
-  const loyDisc = loy?.discount || 0;
 
   const [category, setCategory] = useState('all'); // all | light | semi | heavy
   const [brand, setBrand] = useState('');
@@ -31,18 +29,7 @@ export default function Batteries() {
     address: '',
     note: ''
   }));
-  const [couponCode, setCouponCode] = useState('');
-  const [appliedOffer, setAppliedOffer] = useState(null);
-  const [couponMsg, setCouponMsg] = useState('');
   const [touched, setTouched] = useState(false);
-
-  const hasActiveCoupon = useMemo(
-    () => (state.offers || []).some((o) => {
-      const now = Date.now();
-      return o.active && o.code && Number(o.discountPercent) > 0 && (!o.start || Number(o.start) <= now) && Number(o.end || 0) > now;
-    }),
-    [state.offers]
-  );
 
   const all = (state.batteries || []).filter((b) => b.active !== false);
   const brands = [...new Set(all.map((b) => b.brand))];
@@ -75,30 +62,6 @@ export default function Batteries() {
     return l;
   }, [all, category, brand, cap, q, sort]);
 
-  const applyOfferCode = (codeToApply) => {
-    const targetCode = typeof codeToApply === 'string' ? codeToApply : couponCode;
-    setCouponMsg('');
-    const res = validateDiscountCode(targetCode, orderFor?.price || 5350000);
-    if (!res.valid) {
-      setAppliedOffer(null);
-      setCouponMsg(res.error);
-      toast(res.error, 'error');
-      return;
-    }
-    setCouponCode(res.offer.code);
-    setAppliedOffer(res.offer);
-    setCouponMsg('');
-    toast(`کد تخفیف ${res.offer.code} (${toFa(res.percent)}٪) فعال شد! 🎉`);
-  };
-
-  const totalDiscPercent = Math.min(50, loyDisc + Number(appliedOffer?.discountPercent || 0));
-
-  const calcFinalBatteryPrice = (basePrice) => {
-    const raw = Number(basePrice || 0);
-    if (totalDiscPercent <= 0) return raw;
-    return Math.round((raw * (1 - totalDiscPercent / 100)) / 1000) * 1000;
-  };
-
   const orderValid = form.name.trim().length >= 3 && isMobile(form.phone) && form.address.trim().length >= 5;
 
   const submitOrder = () => {
@@ -113,7 +76,7 @@ export default function Batteries() {
       return;
     }
     if (!orderValid) { setTouched(true); return; }
-    const finalPrice = calcFinalBatteryPrice(liveBat.price);
+    const finalPrice = Number(liveBat.price || 0);
     const label = `${liveBat.brand} — ${liveBat.model}`;
     const order = {
       id: uid(),
@@ -126,9 +89,9 @@ export default function Batteries() {
       note: form.note.trim(),
       address: form.address.trim(),
       price: finalPrice,
-      listPrice: orderFor.oldPrice || orderFor.price,
-      discount: totalDiscPercent,
-      discountCode: appliedOffer?.code || null,
+      listPrice: finalPrice,
+      discount: 0,
+      discountCode: null,
       paid: false,
       status: 'در انتظار پرداخت',
       createdAt: Date.now()
@@ -136,11 +99,11 @@ export default function Batteries() {
     update((s) => ({ ...s, orders: [order, ...(s.orders || [])] }));
     notifyOwner(state, {
       title: '🛒 سفارش باتری جدید',
-      body: `${order.name} — ${order.phone}\n${order.batteryLabel} — ${fmMoney(order.price)} تومان${totalDiscPercent > 0 ? ` (تخفیف ${toFa(totalDiscPercent)}٪)` : ''}\n${order.address}`
+      body: `${order.name} — ${order.phone}\n${order.batteryLabel} — ${fmMoney(order.price)} تومان\n${order.address}`
     });
     setOrderFor(null);
     setTouched(false);
-    toast(totalDiscPercent > 0 ? `سفارش ثبت شد — ${toFa(totalDiscPercent)}٪ تخفیف اعمال شد!` : 'سفارش ثبت شد؛ در حال انتقال به درگاه پرداخت...');
+    toast('سفارش ثبت شد؛ در حال انتقال به درگاه پرداخت...');
     nav(`/pay?order=${order.id}`, { replace: true });
   };
 
@@ -166,15 +129,6 @@ export default function Batteries() {
               </div>
             </div>
             <Btn variant="primary" size="sm" iconEnd="chevron">مشاهده صندوق باتری</Btn>
-          </div>
-        )}
-
-        {loy && loyDisc > 0 && (
-          <div className="loyalty-card" style={{ padding: '16px 20px', marginBottom: 22 }}>
-            <span className="tier-badge" style={{ background: loy.tier.bg, color: '#fff', border: `1.5px solid ${loy.tier.color}` }}>
-              <Icon name="star" size={15} /> عضویت {loy.tier.name} — {toFa(loyDisc)}٪ تخفیف وفاداری
-            </span>
-            <small style={{ flex: 1, textAlign: 'end' }}>تخفیف باشگاه مشتریان شما به صورت خودکار روی قیمت نهایی اعمال می‌شود. ✨</small>
           </div>
         )}
 
@@ -225,10 +179,6 @@ export default function Batteries() {
         ) : (
           <div className="cards-grid g3">
             {list.map((b, idx) => {
-              const hasRealOldPrice = Boolean(b.oldPrice && b.oldPrice > b.price);
-              const finalDisplayPrice = calcFinalBatteryPrice(b.price);
-              const strikePrice = hasRealOldPrice ? b.oldPrice : (totalDiscPercent > 0 ? b.price : null);
-              const off = strikePrice ? Math.max(1, Math.round((1 - finalDisplayPrice / strikePrice) * 100)) : 0;
               const qtyInCart = cartQtyMap.get(b.id) || 0;
               const zoneAttr = idx % 5 === 0 ? Math.min(3, Math.floor((idx / Math.max(1, list.length)) * 4)) : undefined;
 
@@ -236,11 +186,7 @@ export default function Batteries() {
                 <div key={b.id} className="card battery-card" style={{ height: '100%' }} {...(zoneAttr !== undefined ? { 'data-bg-zone': zoneAttr } : {})}>
                   <div className="battery-img">
                     <img src={b.image} alt={`${b.brand} ${b.model}`} loading="lazy" decoding="async" />
-                    {off > 0 ? (
-                      <span className="off-tag">{toFa(off)}٪ تخفیف</span>
-                    ) : (
-                      <span className="off-tag" style={{ background: 'var(--navy)', color: '#fff' }}>نصب رایگان</span>
-                    )}
+                    <span className="off-tag" style={{ background: 'var(--navy)', color: '#fff' }}>نصب رایگان</span>
                   </div>
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 8 }}>
                     <h3>
@@ -263,18 +209,10 @@ export default function Batteries() {
                   )}
 
                   <div className="dual-price-box" style={{ marginTop: 'auto', paddingTop: 12, borderTop: '1px dashed var(--line)' }}>
-                    {strikePrice && (
-                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
-                        <span style={{ fontSize: '0.78rem', color: 'var(--muted)' }}>قیمت قبل:</span>
-                        <s className="old-price-strike" style={{ textDecoration: 'line-through', color: '#94a3b8', fontSize: '0.92rem', fontWeight: 600 }}>
-                          {fmtToman(strikePrice)}
-                        </s>
-                      </div>
-                    )}
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 8, marginTop: strikePrice ? 4 : 0 }}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 8 }}>
                       <span style={{ fontSize: '0.82rem', fontWeight: 700, color: 'var(--ink)' }}>قیمت روز (با نصب رایگان):</span>
                       <b className="new-price-brand" style={{ color: 'var(--brand)', fontSize: '1.32rem', fontWeight: 900 }}>
-                        {fmtToman(finalDisplayPrice)}
+                        {fmtToman(b.price)}
                       </b>
                     </div>
                   </div>
@@ -334,7 +272,7 @@ export default function Batteries() {
           <>
             <Btn variant="ghost" onClick={() => setOrderFor(null)}>انصراف</Btn>
             <Btn variant="primary" icon="check" onClick={submitOrder}>
-              ثبت سفارش و پرداخت — {orderFor ? fmtToman(calcFinalBatteryPrice(orderFor.price)) : ''}
+              ثبت سفارش و پرداخت — {orderFor ? fmtToman(orderFor.price) : ''}
             </Btn>
           </>
         }
@@ -350,36 +288,11 @@ export default function Batteries() {
                 <span>ارسال، نصب و تست دینام (چابهار و مرز ریمدان)</span>
                 <b style={{ color: 'var(--green)' }}>رایگان ✔</b>
               </div>
-              {appliedOffer && (
-                <div className="sum-row">
-                  <span style={{ color: 'var(--green)' }}>کد تخفیف فعال ({appliedOffer.code})</span>
-                  <b style={{ color: 'var(--green)' }}>{toFa(appliedOffer.discountPercent)}٪ تخفیف</b>
-                </div>
-              )}
               <div className="sum-row">
                 <span>مبلغ قابل پرداخت</span>
-                <b style={{ color: 'var(--brand)', fontSize: '1.2rem' }}>{fmtToman(calcFinalBatteryPrice(orderFor.price))}</b>
+                <b style={{ color: 'var(--brand)', fontSize: '1.2rem' }}>{fmtToman(orderFor.price)}</b>
               </div>
             </div>
-
-            {hasActiveCoupon && (
-              <div style={{ marginBottom: 16 }}>
-                <label className="field-label" style={{ display: 'block', marginBottom: 6, fontSize: '0.86rem' }}>
-                  کد تخفیف دارید؟
-                </label>
-                <div style={{ display: 'flex', gap: 8 }}>
-                  <input
-                    className="input"
-                    style={{ flex: 1, direction: 'ltr', textAlign: 'left', fontWeight: 700 }}
-                    value={couponCode}
-                    onChange={(e) => setCouponCode(e.target.value.toUpperCase())}
-                    placeholder="کد تخفیف"
-                  />
-                  <Btn variant="ghost" size="sm" icon="tag" onClick={() => applyOfferCode(couponCode)}>اعمال کد</Btn>
-                </div>
-                {couponMsg && <span className="field-error" style={{ marginTop: 4 }}>{couponMsg}</span>}
-              </div>
-            )}
 
             <div className="form-grid">
               <Field label="نام و نام خانوادگی" error={touched && form.name.trim().length < 3 && 'نام را کامل بنویسید'}>

@@ -13,7 +13,7 @@ export default function TechDashboard() {
   const nav = useNavigate();
   const [tab, setTab] = useState('tasks');
   const [reportFor, setReportFor] = useState(null);
-  const [rep, setRep] = useState({ batteryId: '', oldState: OLD_STATES[1], price: 4150000, note: '' });
+  const [rep, setRep] = useState({ batteryId: '', oldState: OLD_STATES[1], price: 5350000, note: '' });
   const [drafts, setDrafts] = useState({});
 
   const techId = localStorage.getItem(TECH_KEY);
@@ -355,7 +355,7 @@ export default function TechDashboard() {
                   step={10000}
                   value={rep.price}
                   onChange={(e) => setRep({ ...rep, price: e.target.value })}
-                  placeholder={rep.batteryId ? 'مثلاً: 4150000' : 'مثلاً: 350000 (اجرت راه‌اندازی)'}
+                  placeholder={rep.batteryId ? 'مثلاً: 5350000' : 'مثلاً: 350000 (اجرت راه‌اندازی)'}
                 />
               </Field>
               <Field label="یادداشت فنی امدادگر" className="span2">

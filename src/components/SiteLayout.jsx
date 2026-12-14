@@ -24,7 +24,7 @@ const ALL_DRAWER_LINKS = [
   { to: '/', label: 'خانه' },
   { to: '/batteries', label: 'فروشگاه و لیست قیمت باتری' },
   { to: '/services', label: 'خدمات تخصصی در محل' },
-  { to: '/offers', label: 'طرح‌های ویژه' },
+  { to: '/offers', label: 'مزایای خرید و خدمات رایگان' },
   { to: '/areas', label: 'مناطق تحت پوشش (چابهار و ریمدان)' },
   { to: '/reviews', label: 'نظرات مشتریان و ثبت دیدگاه' },
   { to: '/gallery', label: 'گالری تصاویر واقعی' },
@@ -334,7 +334,7 @@ function Footer() {
               >
                 🧰 صندوق باتری
               </button>
-              <Link to="/offers">طرح‌های ویژه و نصب رایگان</Link>
+              <Link to="/offers">مزایای خرید و نصب رایگان</Link>
               <Link to="/reviews">نظرات مشتریان</Link>
               <Link to="/account">حساب کاربری و گاراژ من</Link>
               <Link to="/terms">قوانین و مقررات حقوقی</Link>

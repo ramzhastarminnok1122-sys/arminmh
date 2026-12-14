@@ -194,7 +194,7 @@ export default function HomeContent() {
       <div className="admin-panel">
         <div className="panel-head"><div><h2>تیتر بخش‌های صفحه اصلی</h2></div></div>
         <div className="form-grid">
-          {[['services', 'خدمات'], ['offers', 'آفرها'], ['reviews', 'نظرات'], ['cta', 'دعوت به اقدام']].map(([sec, label]) => (
+          {[['services', 'خدمات'], ['offers', 'مزایای خرید'], ['reviews', 'نظرات'], ['cta', 'دعوت به اقدام']].map(([sec, label]) => (
             <React.Fragment key={sec}>
               <Field label={`تیتر «${label}»`}>
                 <input className="input" value={hc[sec].title} onChange={(e) => setSec(sec, { title: e.target.value })} />
@@ -207,7 +207,7 @@ export default function HomeContent() {
         </div>
         <div className="panel-head" style={{ marginTop: 14 }}>
           <Switch checked={hc.services.enabled} onChange={(v) => setSec('services', { enabled: v })} label="بخش خدمات" />
-          <Switch checked={hc.offers.enabled} onChange={(v) => setSec('offers', { enabled: v })} label="بخش آفرها" />
+          <Switch checked={hc.offers.enabled} onChange={(v) => setSec('offers', { enabled: v })} label="بخش مزایای خرید" />
           <Switch checked={hc.reviews.enabled} onChange={(v) => setSec('reviews', { enabled: v })} label="بخش نظرات" />
           <Switch checked={hc.cta.enabled} onChange={(v) => setSec('cta', { enabled: v })} label="بخش دعوت پایانی" />
         </div>

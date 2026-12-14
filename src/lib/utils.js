@@ -261,8 +261,8 @@ export function aiCheckVehicle({ brand, model, year }) {
 
 export const LOYALTY_TIERS = [
   { name: 'برنزی', min: 0, disc: 0, color: '#c47a3d', bg: 'rgba(196,122,61,.13)' },
-  { name: 'نقره‌ای', min: 80, disc: 3, color: '#7c8aa0', bg: 'rgba(124,138,160,.14)' },
-  { name: 'طلایی', min: 200, disc: 7, color: '#c99a10', bg: 'rgba(217,165,20,.15)' }
+  { name: 'نقره‌ای', min: 80, disc: 0, color: '#7c8aa0', bg: 'rgba(124,138,160,.14)' },
+  { name: 'طلایی', min: 200, disc: 0, color: '#c99a10', bg: 'rgba(217,165,20,.15)' }
 ];
 
 export function loyaltyOf(state, phone) {
@@ -275,7 +275,7 @@ export function loyaltyOf(state, phone) {
   LOYALTY_TIERS.forEach((t, i) => { if (points >= t.min) ti = i; });
   const next = LOYALTY_TIERS[ti + 1] || null;
   return {
-    points, tier: LOYALTY_TIERS[ti], next, discount: LOYALTY_TIERS[ti].disc,
+    points, tier: LOYALTY_TIERS[ti], next, discount: 0,
     progress: next ? Math.min(100, Math.round(((points - LOYALTY_TIERS[ti].min) / (next.min - LOYALTY_TIERS[ti].min)) * 100)) : 100
   };
 }
