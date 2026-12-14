@@ -14,6 +14,22 @@ export const normPhone = (p) => {
   return raw;
 };
 
+export const telHref = (p) => {
+  const en = toEn(String(p || '')).trim();
+  const plus = en.startsWith('+') ? '+' : '';
+  const digits = en.replace(/\D/g, '');
+  return digits ? `tel:${plus}${digits}` : 'tel:09378330096';
+};
+
+export const waHref = (p) => {
+  let digits = toEn(String(p || '')).replace(/\D/g, '');
+  if (!digits) return 'https://wa.me/989378330096';
+  if (digits.startsWith('0098')) digits = '98' + digits.slice(4);
+  else if (digits.startsWith('0')) digits = '98' + digits.slice(1);
+  else if (!digits.startsWith('98') && digits.length === 10 && digits.startsWith('9')) digits = '98' + digits;
+  return `https://wa.me/${digits}`;
+};
+
 const VALID_IR_PREFIXES = new Set([
   '0910','0911','0912','0913','0914','0915','0916','0917','0918','0919',
   '0990','0991','0992','0993','0994','0996',
@@ -148,7 +164,8 @@ export function normalizeObfuscatedText(text) {
 
 export function checkReviewProfanity(text) {
   const raw = String(text || '').trim();
-  const squashed = normalizeObfuscatedText(raw);
+  const sanitizedRaw = raw.replace(/اسکله(?:‌?ها|‌?ای)?/g, ' ');
+  const squashed = normalizeObfuscatedText(sanitizedRaw);
   for (const w of PROFANITY_LIST_FA) {
     const cw = normalizeObfuscatedText(w);
     if (cw && squashed.includes(cw)) {
@@ -341,8 +358,9 @@ export function compressImage(file, maxW = 1000, q = 0.72) {
 }
 
 export const getBestTech = (state) => {
-  const techs = (state.technicians || []).filter((t) => t.online && t.phone);
-  if (techs.length === 0) return (state.technicians || [])[0] || null;
+  const list = Array.isArray(state) ? state : (state?.technicians || []);
+  const techs = list.filter((t) => t.online);
+  if (techs.length === 0) return null;
   if (techs.length === 1) return techs[0];
 
   const counts = {};

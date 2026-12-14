@@ -36,6 +36,12 @@ export default function AdminLayout() {
   const loc = useLocation();
   const [open, setOpen] = useState(false);
   useEffect(() => { setOpen(false); }, [loc.pathname]);
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e) => { if (e.key === 'Escape') setOpen(false); };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [open]);
 
   useEffect(() => {
     if (localStorage.getItem('chb_admin') !== '1') nav('/admin/login', { replace: true });

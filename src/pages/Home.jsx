@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useStore, RANK } from '../lib/store';
 import { Btn, Icon, PhotoIcon, Reveal, SectionHead, Stars, Badge, isExternalUrl, normalizeExternalUrl } from '../components/ui';
-import { toFa, cn } from '../lib/utils';
+import { toFa, cn, telHref } from '../lib/utils';
 
 const DEFAULT_HERO_DESKTOP = '/assets/images/hero-sign-desktop.webp?v=16';
 const DEFAULT_HERO_MOBILE = '/assets/images/hero-sign-mobile.webp?v=16';
@@ -461,7 +461,7 @@ export default function Home() {
                 <div>
                   <h2>{hc.cta.title}</h2>
                   <p>{hc.cta.desc}</p>
-                  <a className="cta-phone" href={`tel:${s.emergencyPhone.replace(/\s/g, '')}`} style={{ marginTop: 14 }}>
+                  <a className="cta-phone" href={telHref(s.emergencyPhone)} style={{ marginTop: 14 }}>
                     <small>خط مستقیم امداد — {s.hours}</small>
                     <b>{toFa(s.emergencyPhone)} <Icon name="phone" size={19} /></b>
                   </a>

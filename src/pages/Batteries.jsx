@@ -37,7 +37,10 @@ export default function Batteries() {
   const [touched, setTouched] = useState(false);
 
   const hasActiveCoupon = useMemo(
-    () => (state.offers || []).some((o) => o.active && o.code && Number(o.discountPercent) > 0 && Number(o.end || 0) > Date.now()),
+    () => (state.offers || []).some((o) => {
+      const now = Date.now();
+      return o.active && o.code && Number(o.discountPercent) > 0 && (!o.start || Number(o.start) <= now) && Number(o.end || 0) > now;
+    }),
     [state.offers]
   );
 
@@ -103,9 +106,15 @@ export default function Batteries() {
       toast('شما آفلاین هستید. لطفاً اینترنت خود را بررسی کنید.', 'error');
       return;
     }
+    const liveBat = (state.batteries || []).find((x) => x.id === orderFor?.id);
+    if (!liveBat || liveBat.stock === 'out' || liveBat.active === false) {
+      toast('موجودی این باتری به پایان رسیده است.', 'error');
+      setOrderFor(null);
+      return;
+    }
     if (!orderValid) { setTouched(true); return; }
-    const finalPrice = calcFinalBatteryPrice(orderFor.price);
-    const label = `${orderFor.brand} — ${orderFor.model}`;
+    const finalPrice = calcFinalBatteryPrice(liveBat.price);
+    const label = `${liveBat.brand} — ${liveBat.model}`;
     const order = {
       id: uid(),
       batteryId: orderFor.id,

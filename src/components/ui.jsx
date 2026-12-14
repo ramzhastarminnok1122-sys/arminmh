@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { Link } from 'react-router-dom';
-import { cn, toFa, phoneError, fmtToman, countdown } from '../lib/utils';
+import { cn, toFa, phoneError, fmtToman, countdown, telHref } from '../lib/utils';
 import { useStore, LABEL } from '../lib/store';
 
 /* ---------------- Icons (stroke, consistent set) ---------------- */
@@ -215,6 +216,7 @@ export function isExternalUrl(raw) {
 
 export function normalizeExternalUrl(raw) {
   const t = String(raw || '').trim();
+  if (/^tel:/i.test(t)) return telHref(t.slice(4));
   if (/^www\./i.test(t)) return `https://${t}`;
   return t;
 }
@@ -229,7 +231,10 @@ export function Btn({ to, href, variant = 'primary', size = '', icon, iconEnd, c
     }
     return <Link to={to} className={cls} {...p}>{inner}</Link>;
   }
-  if (href) return <a href={href} className={cls} {...p}>{inner}</a>;
+  if (href) {
+    const safeHref = /^tel:/i.test(String(href).trim()) ? telHref(String(href).trim().slice(4)) : href;
+    return <a href={safeHref} className={cls} {...p}>{inner}</a>;
+  }
   return <button type="button" className={cls} {...p}>{inner}</button>;
 }
 
@@ -408,18 +413,19 @@ export function Modal({ open, onClose, title, children, footer, width = 560 }) {
     return () => { document.removeEventListener('keydown', h); document.body.style.overflow = ''; };
   }, [open, onClose]);
   if (!open) return null;
-  return (
+  const node = (
     <div className="modal-ov" onMouseDown={(e) => e.target === e.currentTarget && onClose?.()}>
       <div className="modal" style={{ maxWidth: width }} role="dialog" aria-modal="true">
         <div className="modal-head">
           <h3>{title}</h3>
-          {onClose && <button className="icon-btn" onClick={onClose} aria-label="بستن"><Icon name="x" size={18} /></button>}
+          {onClose && <button type="button" className="icon-btn" onClick={onClose} aria-label="بستن"><Icon name="x" size={18} /></button>}
         </div>
         <div className="modal-body">{children}</div>
         {footer && <div className="modal-foot">{footer}</div>}
       </div>
     </div>
   );
+  return typeof document !== 'undefined' ? createPortal(node, document.body) : node;
 }
 
 export function Confirm({ open, onClose, onConfirm, title = 'تأیید حذف', text }) {

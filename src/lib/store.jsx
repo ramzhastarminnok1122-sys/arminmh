@@ -315,41 +315,62 @@ function simulate(s) {
   let changed = false;
   const techs = s.technicians || [];
   const reqs = (s.requests || []).map((r) => {
-    if (r.manualHold || RANK[r.status] >= 5) return r;
+    if (r.manualHold || RANK[r.status] >= 2) return r;
     let r2 = { ...r };
     const t = (now - r.createdAt) / 1000;
     const adv = (st) => {
       if (RANK[r2.status] < RANK[st]) {
         r2.timeline = [...(r2.timeline || []), { status: st, at: now }];
-        r2.status = st; changed = true;
+        r2.status = st;
+        r2.updatedAt = now;
+        changed = true;
       }
     };
-    if (!r2.technicianId && techs.length) {
-      const online = techs.filter((x) => x.online);
-      r2.technicianId = (online[0] || techs[0]).id;
-      changed = true;
-    }
-    if (t > 30) adv('reviewing');
+    if (t > 30 && r2.status === 'new') adv('reviewing');
     const depOk = !r2.deposit || r2.deposit.status === 'approved' || r2.deposit.status === 'waived' || r2.deposit.paid === true;
-    if (t > 80 && depOk && RANK[r2.status] < 2) {
+    if (t > 60 && depOk && RANK[r2.status] < 2) {
       const online = techs.filter((x) => x.online);
       if (online.length) {
         if (!r2.technicianId) r2.technicianId = pick(online).id;
         adv('assigned');
       }
     }
-    if (t > 110 && RANK[r2.status] < 3) { r2.enrouteAt = now; adv('enroute'); }
-    if (r2.status === 'enroute' && r2.enrouteAt && now - r2.enrouteAt > (r2.travel || 180) * 1000) {
-      r2.arrivedAt = now; adv('arrived');
-    }
-    if (r2.status === 'arrived' && r2.arrivedAt && now - r2.arrivedAt > 60000) {
-      r2.doneAt = now;
-      if (!r2.report) r2.report = genReport();
-      adv('done');
-    }
     return r2;
   });
   return changed ? { ...s, requests: reqs } : s;
+}
+
+function stampChangedItems(prev, next, dirtySet) {
+  if (!next || next === prev) return next;
+  const now = Date.now();
+  let patchedNext = next;
+  const keys = Object.keys(next);
+  for (let i = 0; i < keys.length; i++) {
+    const k = keys[i];
+    if (k === '__rev') continue;
+    if (next[k] !== (prev ? prev[k] : undefined)) {
+      dirtySet.add(k);
+      if (Array.isArray(next[k]) && prev && Array.isArray(prev[k])) {
+        const prevById = new Map();
+        prev[k].forEach((it) => { if (it && it.id) prevById.set(it.id, it); });
+        let arrMutated = false;
+        const stampedArr = next[k].map((it) => {
+          if (!it || typeof it !== 'object' || !it.id) return it;
+          const oldIt = prevById.get(it.id);
+          if (!oldIt || oldIt !== it) {
+            arrMutated = true;
+            return { ...it, updatedAt: Math.max(now, Number(it.updatedAt || 0)) };
+          }
+          return it;
+        });
+        if (arrMutated) {
+          if (patchedNext === next) patchedNext = { ...next };
+          patchedNext[k] = stampedArr;
+        }
+      }
+    }
+  }
+  return patchedNext;
 }
 
 export function StoreProvider({ children }) {
@@ -357,6 +378,12 @@ export function StoreProvider({ children }) {
   const [isLoaded, setIsLoaded] = useState(false);
   const [cart, setCart] = useState(loadCart);
   const [cartOpen, setCartOpen] = useState(false);
+
+  const revRef = React.useRef(Number(state?.__rev) || 0);
+  const needsPushRef = React.useRef(false);
+  const forceResetRef = React.useRef(false);
+  const dirtyKeysRef = React.useRef(new Set());
+  const inFlightSavesRef = React.useRef(0);
 
   useEffect(() => {
     const handleOpenCart = () => setCartOpen(true);
@@ -369,11 +396,16 @@ export function StoreProvider({ children }) {
   }, [cart]);
 
   useEffect(() => {
-    fetch('/api/db?t=' + Date.now())
+    fetch('/api/db?t=' + Date.now(), { cache: 'no-store' })
       .then((r) => r.json())
       .then((remoteState) => {
         if (remoteState && remoteState.__v) {
-          setState(migrate(remoteState));
+          revRef.current = Number(remoteState.__rev) || 0;
+          const migrated = migrate(remoteState);
+          setState(migrated);
+          try { localStorage.setItem(KEY, JSON.stringify(migrated)); } catch (e) {}
+        } else {
+          needsPushRef.current = true;
         }
         setIsLoaded(true);
       })
@@ -392,37 +424,109 @@ export function StoreProvider({ children }) {
   };
 
   useEffect(() => {
-    if (!isLoaded) return;
+    if (!isLoaded || !needsPushRef.current) return;
+    needsPushRef.current = false;
+    const changedKeys = Array.from(dirtyKeysRef.current);
+    dirtyKeysRef.current.clear();
+    const forceReset = forceResetRef.current;
+    forceResetRef.current = false;
+
     try {
       localStorage.setItem(KEY, JSON.stringify(state));
-      fetch('/api/db', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(state)
-      }).then((r) => {
+    } catch (e) { /* ignore */ }
+
+    const bodyPayload = {
+      ...state,
+      __baseRev: revRef.current,
+      __changedKeys: changedKeys,
+      ...(forceReset ? { __forceReset: true } : {})
+    };
+
+    inFlightSavesRef.current += 1;
+    fetch('/api/db', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(bodyPayload)
+    })
+      .then(async (r) => {
         if (!r.ok && r.status === 413) {
           toast('خطا: حجم تصویر انتخاب‌شده بیش از حد مجاز است!', 'error');
+          return null;
         }
-      }).catch(() => {});
-    } catch (e) { /* ignore */ }
+        return r.json().catch(() => null);
+      })
+      .then((res) => {
+        inFlightSavesRef.current = Math.max(0, inFlightSavesRef.current - 1);
+        if (res && res.rev) {
+          revRef.current = Math.max(revRef.current, Number(res.rev) || 0);
+        }
+        if (res && res.db && inFlightSavesRef.current === 0 && !needsPushRef.current) {
+          const synced = migrate(res.db);
+          try { localStorage.setItem(KEY, JSON.stringify(synced)); } catch (e) {}
+          setState(synced);
+        }
+      })
+      .catch(() => {
+        inFlightSavesRef.current = Math.max(0, inFlightSavesRef.current - 1);
+      });
   }, [state, isLoaded]);
 
-  const update = (fn) => setState((prev) => fn(prev));
+  /* همگام‌سازی زنده بین تب‌ها و پنل‌ها (مشتری، امدادگر، مدیر، مدیریت) */
+  useEffect(() => {
+    if (!isLoaded) return;
+    const syncRemote = () => {
+      if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
+      if (inFlightSavesRef.current > 0 || needsPushRef.current) return;
+      fetch('/api/db?t=' + Date.now(), { cache: 'no-store' })
+        .then((r) => (r.ok ? r.json() : null))
+        .then((remote) => {
+          if (!remote || !remote.__v) return;
+          if (inFlightSavesRef.current > 0 || needsPushRef.current) return;
+          const remoteRev = Number(remote.__rev) || 0;
+          if (remoteRev > revRef.current) {
+            revRef.current = remoteRev;
+            const migrated = migrate(remote);
+            try { localStorage.setItem(KEY, JSON.stringify(migrated)); } catch (e) {}
+            setState(migrated);
+          }
+        })
+        .catch(() => {});
+    };
+    const iv = setInterval(syncRemote, 3500);
+    window.addEventListener('focus', syncRemote);
+    return () => {
+      clearInterval(iv);
+      window.removeEventListener('focus', syncRemote);
+    };
+  }, [isLoaded]);
+
+  const update = (fn) => setState((prev) => {
+    const rawNext = fn(prev);
+    if (!rawNext || rawNext === prev) return prev;
+    if (rawNext.__forceReset) forceResetRef.current = true;
+    const stamped = stampChangedItems(prev, rawNext, dirtyKeysRef.current);
+    needsPushRef.current = true;
+    return stamped;
+  });
   const upsert = (coll, item) => update((s) => {
     const list = [...(s[coll] || [])];
     const i = list.findIndex((x) => x.id === item.id);
-    if (i >= 0) list[i] = { ...list[i], ...item };
-    else list.push({ ...item, id: item.id || uid() });
+    if (i >= 0) list[i] = { ...list[i], ...item, updatedAt: Date.now() };
+    else list.push({ ...item, id: item.id || uid(), updatedAt: Date.now() });
     return { ...s, [coll]: list };
   });
-  const remove = (coll, id) => update((s) => ({ ...s, [coll]: (s[coll] || []).filter((x) => x.id !== id) }));
+  const remove = (coll, id) => update((s) => ({
+    ...s,
+    [coll]: (s[coll] || []).filter((x) => x.id !== id),
+    __deleted: [...(Array.isArray(s.__deleted) ? s.__deleted.slice(-290) : []), { coll, id, at: Date.now() }]
+  }));
   const patch = (coll, id, part) => update((s) => ({
-    ...s, [coll]: (s[coll] || []).map((x) => (x.id === id ? { ...x, ...part } : x))
+    ...s, [coll]: (s[coll] || []).map((x) => (x.id === id ? { ...x, ...part, updatedAt: Date.now() } : x))
   }));
 
   /* ---------- عملیات «صندوق باتری» (صندوق باتری چندتایی) ---------- */
   const addToCart = (battery, qty = 1) => {
-    if (!battery || !battery.id) return;
+    if (!battery || !battery.id || battery.stock === 'out' || battery.active === false) return;
     setCart((prev) => {
       const idx = prev.findIndex((it) => it.id === battery.id);
       if (idx >= 0) {
@@ -439,6 +543,8 @@ export function StoreProvider({ children }) {
           capacity: battery.capacity,
           price: battery.price,
           image: battery.image,
+          stock: battery.stock || 'in',
+          active: battery.active !== false,
           qty: Math.max(1, qty)
         }
       ];
@@ -461,13 +567,25 @@ export function StoreProvider({ children }) {
     return cart.map((it) => {
       const live = batMap.get(it.id);
       return live
-        ? { ...it, brand: live.brand, model: live.model, capacity: live.capacity, price: live.price, image: live.image }
-        : it;
+        ? {
+            ...it,
+            brand: live.brand,
+            model: live.model,
+            capacity: live.capacity,
+            price: live.price,
+            image: live.image,
+            stock: live.stock || 'in',
+            active: live.active !== false
+          }
+        : { ...it, stock: 'out', active: false };
     });
   }, [cart, state.batteries]);
 
   const cartCount = useMemo(() => cartItemsResolved.reduce((s, it) => s + (it.qty || 1), 0), [cartItemsResolved]);
-  const cartTotal = useMemo(() => cartItemsResolved.reduce((s, it) => s + Number(it.price || 0) * (it.qty || 1), 0), [cartItemsResolved]);
+  const cartTotal = useMemo(
+    () => cartItemsResolved.filter((it) => it.stock !== 'out' && it.active !== false).reduce((s, it) => s + Number(it.price || 0) * (it.qty || 1), 0),
+    [cartItemsResolved]
+  );
 
   const validateDiscountCode = (rawCode, basePrice = 0) => {
     const clean = String(rawCode || '').trim().toUpperCase();
@@ -477,6 +595,7 @@ export function StoreProvider({ children }) {
       (o) => o.active && o.code && String(o.code).trim().toUpperCase() === clean && Number(o.discountPercent) > 0
     );
     if (!offer) return { valid: false, error: 'کد تخفیف وارد شده معتبر نیست.' };
+    if (offer.start && Number(offer.start) > now) return { valid: false, error: 'زمان استفاده از این کد تخفیف هنوز فرا نرسیده است.' };
     if (offer.end && Number(offer.end) <= now) return { valid: false, error: 'مهلت استفاده از این کد تخفیف به پایان رسیده است.' };
     const pct = Math.min(90, Math.max(0, Number(offer.discountPercent || 0)));
     const discountAmount = Math.round(((Number(basePrice) || 0) * pct) / 100 / 1000) * 1000;
@@ -499,25 +618,26 @@ export function StoreProvider({ children }) {
     const depositPaid = Boolean(
       req.deposit?.paid === true ||
       req.deposit?.status === 'approved' ||
-      hasApprovedDepPayment ||
-      (depSetting.enabled && RANK[req.status] >= 3 && req.deposit?.status !== 'waived')
+      hasApprovedDepPayment
     );
+    const depositAmount = depositPaid ? Math.max(0, Number(req.deposit?.amount ?? depSetting.amount ?? 0)) : 0;
+    const afterDeposit = Math.max(0, rawAmount - depositAmount);
 
     let couponDiscount = 0;
     let appliedOffer = null;
     if (discountCode) {
-      const check = validateDiscountCode(discountCode, rawAmount);
+      const check = validateDiscountCode(discountCode, afterDeposit);
       if (check.valid) {
         couponDiscount = check.discountAmount;
         appliedOffer = check.offer;
       }
     }
-    const finalAmount = Math.max(0, rawAmount - couponDiscount);
+    const finalAmount = Math.max(0, afterDeposit - couponDiscount);
     return {
       rawAmount,
       depositPaid,
-      depositAmount: 0,
-      afterDeposit: rawAmount,
+      depositAmount,
+      afterDeposit,
       couponDiscount,
       appliedOffer,
       finalAmount
@@ -525,17 +645,26 @@ export function StoreProvider({ children }) {
   };
 
   useEffect(() => {
-    const iv = setInterval(() => setState((prev) => simulate(prev)), 4000);
+    const iv = setInterval(() => {
+      setState((prev) => {
+        const next = simulate(prev);
+        if (next !== prev) {
+          dirtyKeysRef.current.add('requests');
+          needsPushRef.current = true;
+        }
+        return next;
+      });
+    }, 4000);
     return () => clearInterval(iv);
   }, []);
 
   const value = useMemo(
     () => ({
-      state, update, upsert, remove, patch, toast, toasts,
+      state, isLoaded, update, upsert, remove, patch, toast, toasts,
       validateDiscountCode, calculateInvoice,
       cart: cartItemsResolved, cartOpen, setCartOpen, addToCart, setCartQty, removeFromCart, clearCart, cartCount, cartTotal
     }),
-    [state, toasts, cartItemsResolved, cartOpen, cartCount, cartTotal]
+    [state, isLoaded, toasts, cartItemsResolved, cartOpen, cartCount, cartTotal]
   );
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

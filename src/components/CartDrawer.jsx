@@ -29,6 +29,20 @@ export default function CartDrawer() {
     note: ''
   });
 
+  React.useEffect(() => {
+    if (!cartOpen) return;
+    try {
+      const curAcct = JSON.parse(localStorage.getItem(CUST_KEY)) || null;
+      if (curAcct) {
+        setForm((prev) => ({
+          ...prev,
+          name: prev.name || curAcct.name || '',
+          phone: prev.phone || curAcct.phone || ''
+        }));
+      }
+    } catch { /* ignore */ }
+  }, [cartOpen]);
+
   if (!cartOpen) return null;
 
   const loy = acct ? loyaltyOf(state, acct.phone) : null;
@@ -38,10 +52,14 @@ export default function CartDrawer() {
     ? Math.round((cartTotal * (1 - totalDiscPercent / 100)) / 1000) * 1000
     : cartTotal;
 
-  const totalAmps = cart.reduce((s, it) => s + Number(it.capacity || 0) * (it.qty || 1), 0);
+  const unavailableItems = cart.filter((it) => it.stock === 'out' || it.active === false);
+  const validCart = cart.filter((it) => it.stock !== 'out' && it.active !== false);
+  const validCount = validCart.reduce((s, it) => s + (it.qty || 1), 0);
+  const totalAmps = validCart.reduce((s, it) => s + Number(it.capacity || 0) * (it.qty || 1), 0);
 
+  const nowTs = Date.now();
   const hasActiveCoupon = (state.offers || []).some(
-    (o) => o.active && o.code && Number(o.discountPercent) > 0 && Number(o.end || 0) > Date.now()
+    (o) => o.active && o.code && Number(o.discountPercent) > 0 && (!o.start || Number(o.start) <= nowTs) && Number(o.end || 0) > nowTs
   );
 
   const applyCoupon = () => {
@@ -62,24 +80,36 @@ export default function CartDrawer() {
       toast('اتصال اینترنت برقرار نیست.', 'error');
       return;
     }
+    if (unavailableItems.length > 0) {
+      toast('برخی اقلام صندوق ناموجود شده‌اند؛ ابتدا آن‌ها را حذف کنید.', 'error');
+      setStepCheckout(false);
+      return;
+    }
+    if (validCart.length === 0) {
+      toast('صندوق باتری شما خالی است.', 'error');
+      return;
+    }
     if (!formOk) {
       setTouched(true);
       return;
     }
-    const itemsSummary = cart
+    const itemsSummary = validCart
       .map((it) => `${it.brand} ${it.model}${it.qty > 1 ? ` (×${toFa(it.qty)})` : ''}`)
       .join(' + ');
 
     const order = {
       id: uid(),
-      items: cart.map((it) => ({
+      items: validCart.map((it) => ({
         batteryId: it.id,
+        brand: it.brand,
+        model: it.model,
         title: `${it.brand} ${it.model}`,
         capacity: it.capacity,
         qty: it.qty,
+        price: it.price,
         unitPrice: it.price
       })),
-      batteryId: cart[0]?.id,
+      batteryId: validCart[0]?.id,
       batteryLabel: itemsSummary,
       batteryTitle: itemsSummary,
       name: form.name.trim(),
@@ -151,26 +181,38 @@ export default function CartDrawer() {
             </div>
           ) : !stepCheckout ? (
             <>
+              {unavailableItems.length > 0 && (
+                <div className="note-box" style={{ marginBottom: 12, borderColor: 'rgba(239,68,68,.45)', background: 'rgba(239,68,68,.08)', color: 'var(--red)' }}>
+                  <Icon name="alert" size={17} />
+                  <span style={{ flex: 1 }}>موجودی {toFa(unavailableItems.length)} مورد به پایان رسیده است؛ برای ادامه تسویه آن‌ها را حذف کنید.</span>
+                  <Btn variant="red" size="sm" onClick={() => unavailableItems.forEach((u) => removeFromCart(u.id))}>حذف ناموجود</Btn>
+                </div>
+              )}
               <div className="cart-items-list">
-                {cart.map((it) => (
-                  <div key={it.id} className="cart-item-card">
-                    <img src={it.image} alt={it.model} className="cart-item-img" />
-                    <div className="cart-item-info">
-                      <b>{it.brand}</b>
-                      <span>{it.model} • {toFa(it.capacity)} آمپر</span>
-                      <strong className="cart-item-price">{fmtToman(it.price * it.qty)}</strong>
+                {cart.map((it) => {
+                  const isOut = it.stock === 'out' || it.active === false;
+                  return (
+                    <div key={it.id} className="cart-item-card" style={isOut ? { opacity: 0.65, borderColor: 'rgba(239,68,68,.35)' } : undefined}>
+                      <img src={it.image} alt={it.model} className="cart-item-img" />
+                      <div className="cart-item-info">
+                        <b>{it.brand} {isOut && <Badge tone="gray">ناموجود</Badge>}</b>
+                        <span>{it.model} • {toFa(it.capacity)} آمپر</span>
+                        <strong className="cart-item-price">{isOut ? 'اتمام موجودی' : fmtToman(it.price * it.qty)}</strong>
+                      </div>
+                      <div className="cart-qty-ctrl">
+                        {!isOut && (
+                          <button type="button" onClick={() => setCartQty(it.id, it.qty + 1)} aria-label="افزایش تعداد">
+                            <Icon name="plus" size={14} />
+                          </button>
+                        )}
+                        <b>{toFa(it.qty)}</b>
+                        <button type="button" onClick={() => (isOut ? removeFromCart(it.id) : setCartQty(it.id, it.qty - 1))} aria-label="کاهش تعداد">
+                          <Icon name={isOut || it.qty === 1 ? 'trash' : 'minus'} size={14} />
+                        </button>
+                      </div>
                     </div>
-                    <div className="cart-qty-ctrl">
-                      <button type="button" onClick={() => setCartQty(it.id, it.qty + 1)} aria-label="افزایش تعداد">
-                        <Icon name="plus" size={14} />
-                      </button>
-                      <b>{toFa(it.qty)}</b>
-                      <button type="button" onClick={() => setCartQty(it.id, it.qty - 1)} aria-label="کاهش تعداد">
-                        <Icon name={it.qty === 1 ? 'trash' : 'minus'} size={14} />
-                      </button>
-                    </div>
-                  </div>
-                ))}
+                  );
+                })}
               </div>
 
               <div className="cart-perks-box">
@@ -245,7 +287,7 @@ export default function CartDrawer() {
         {cart.length > 0 && (
           <div className="cart-drawer-foot">
             <div className="cart-total-row">
-              <span>مبلغ قابل پرداخت ({toFa(cartCount)} باتری):</span>
+              <span>مبلغ قابل پرداخت ({toFa(validCount)} باتری):</span>
               <div>
                 {totalDiscPercent > 0 && (
                   <s style={{ color: 'var(--muted-2)', fontSize: '0.84rem', marginInlineEnd: 8 }}>{fmtToman(cartTotal)}</s>
@@ -254,14 +296,29 @@ export default function CartDrawer() {
               </div>
             </div>
             {!stepCheckout ? (
-              <div style={{ display: 'flex', gap: 8 }}>
+              <div className="cart-foot-actions">
                 <Btn variant="ghost" size="sm" icon="trash" onClick={clearCart}>خالی کردن</Btn>
-                <Btn variant="primary" style={{ flex: 1, justifyContent: 'center' }} icon="check" onClick={() => setStepCheckout(true)}>
+                <Btn
+                  variant="primary"
+                  className="cart-submit-btn"
+                  style={{ flex: 1, justifyContent: 'center' }}
+                  icon="check"
+                  disabled={unavailableItems.length > 0 || validCart.length === 0}
+                  onClick={() => setStepCheckout(true)}
+                >
                   ادامه و تکمیل آدرس ارسال
                 </Btn>
               </div>
             ) : (
-              <Btn variant="primary" size="lg" style={{ width: '100%', justifyContent: 'center' }} icon="shield" onClick={submitCartOrder}>
+              <Btn
+                variant="primary"
+                size="lg"
+                className="cart-submit-btn"
+                style={{ width: '100%', justifyContent: 'center' }}
+                icon="shield"
+                disabled={unavailableItems.length > 0 || validCart.length === 0}
+                onClick={submitCartOrder}
+              >
                 ثبت نهایی و انتقال به درگاه زیبال
               </Btn>
             )}
