@@ -2,7 +2,8 @@ import React, { createContext, useContext, useEffect, useMemo, useState } from '
 import { seed } from './seed';
 import { uid } from './utils';
 
-const KEY = 'chb_store_v18';
+const KEY = 'chb_store_v19';
+const LEGACY_STORAGE_KEYS = ['chb_store_v18', 'chb_store_v17', 'chb_store_v16', 'chb_store_v15', 'chb_store_v14'];
 const CART_KEY = 'chb_battery_box_v1';
 const Ctx = createContext(null);
 
@@ -16,6 +17,20 @@ export const LABEL = {
 
 const LEGACY_BATTERY_IDS = new Set(['bt1', 'bt2', 'bt3', 'bt4', 'bt5', 'bt6', 'bt7', 'bt8']);
 const LEGACY_OFFER_CODES = new Set(['CHB15', 'FREEINSTALL', 'SAFAR30']);
+const OFFICIAL_CHART_PRICES = {
+  'bt-azar-50': 5350000,
+  'bt-azar-55': 5850000,
+  'bt-azar-60': 6450000,
+  'bt-azar-66': 7050000,
+  'bt-azar-70': 7500000,
+  'bt-azar-74': 7900000,
+  'bt-carpile-50': 5850000,
+  'bt-carpile-55': 6450000,
+  'bt-carpile-60': 6950000,
+  'bt-carpile-66': 7700000,
+  'bt-carpile-70': 8150000,
+  'bt-carpile-225': 26300000
+};
 
 function deepMerge(target, source) {
   if (typeof target !== 'object' || target === null) return source;
@@ -81,7 +96,7 @@ function migrate(s) {
       return {
         ...bb,
         price: Number(prev.price) > 0 ? prev.price : bb.price,
-        oldPrice: prev.oldPrice ?? null,
+        oldPrice: null,
         stock: prev.stock || bb.stock,
         active: prev.active !== false,
         type: '',
@@ -243,20 +258,89 @@ function migrate(s) {
     }
   }
 
-  state.__v = 18;
+  if (ver < 19) {
+    // ارتقا به نسخه ۱۹: همگام‌سازی قطعی قیمت باتری‌ها با لیست رسمی کارپیل (اشجع) و آذر، حذف کامل قیمت قبل (oldPrice) و حذف تمام آفرها/تخفیف‌های ساختگی
+    const curBats = Array.isArray(state.batteries) ? state.batteries : [];
+    const hasLegacyBats = curBats.length === 0 || curBats.some((b) => !b || LEGACY_BATTERY_IDS.has(b.id)) || !curBats.some((b) => b && b.id === 'bt-azar-50');
+    if (hasLegacyBats) {
+      state.batteries = base.batteries.map((bb) => ({ ...bb, oldPrice: null }));
+    } else {
+      const baseMap = new Map(base.batteries.map((b) => [b.id, b]));
+      const seenIds = new Set();
+      const synced = base.batteries.map((bb) => {
+        const prev = curBats.find((x) => x && x.id === bb.id);
+        seenIds.add(bb.id);
+        if (!prev) return { ...bb, oldPrice: null };
+        const isCustomDataUrl = typeof prev.image === 'string' && prev.image.startsWith('data:');
+        const officialPrice = OFFICIAL_CHART_PRICES[bb.id];
+        return {
+          ...bb,
+          price: officialPrice || (Number(prev.price) > 0 ? Number(prev.price) : bb.price),
+          oldPrice: null,
+          stock: prev.stock || bb.stock,
+          active: prev.active !== false,
+          image: isCustomDataUrl ? prev.image : bb.image
+        };
+      });
+      const extras = curBats
+        .filter((b) => b && b.id && !LEGACY_BATTERY_IDS.has(b.id) && !baseMap.has(b.id) && !seenIds.has(b.id))
+        .map((b) => ({ ...b, oldPrice: null, image: fixImgPath(b.image) }));
+      state.batteries = [...synced, ...extras];
+    }
+
+    state.offers = base.offers.map((o) => ({
+      ...o,
+      code: '',
+      discountPercent: 0,
+      oldPrice: null,
+      newPrice: null
+    }));
+
+    state.banners = base.banners.map((bn) => ({ ...bn, discount: '' }));
+    state.slides = base.slides;
+
+    if (!state.homeContent) state.homeContent = { ...base.homeContent };
+    const curOffSec = state.homeContent.offers || {};
+    if (
+      !curOffSec.title ||
+      /آفر|تخفیف/.test(String(curOffSec.title || '')) ||
+      /آفر|تخفیف/.test(String(curOffSec.desc || '')) ||
+      /آفر|تخفیف/.test(String(curOffSec.badge || ''))
+    ) {
+      state.homeContent.offers = { ...base.homeContent.offers };
+    }
+  }
+
+  state.__v = 19;
 
   if (Array.isArray(state.batteries)) {
-    state.batteries = state.batteries.map((b) => ({ ...b, image: fixImgPath(b.image) }));
+    state.batteries = state.batteries.map((b) => ({
+      ...b,
+      oldPrice: null,
+      image: fixImgPath(b.image)
+    }));
   }
   if (Array.isArray(state.offers)) {
-    state.offers = state.offers.map((o) => ({
-      ...o,
-      image: fixImgPath(o.image),
-      ribbonEnabled: o.ribbonEnabled !== false,
-      highlight: o.highlight !== undefined ? o.highlight : (o.badge || ''),
-      code: o.code ? String(o.code).trim().toUpperCase() : '',
-      discountPercent: Number(o.discountPercent ?? 0),
-      end: o.end || Date.now() + 30 * 86400000
+    state.offers = state.offers
+      .filter((o) => o && !LEGACY_OFFER_CODES.has(String(o.code || '').trim().toUpperCase()) && !/آفر ویژه/.test(String(o.title || '')) && !/آفر ویژه/.test(String(o.highlight || '')))
+      .map((o) => ({
+        ...o,
+        image: fixImgPath(o.image),
+        ribbonEnabled: o.ribbonEnabled !== false,
+        highlight: /آفر|تخفیف/.test(String(o.highlight || o.badge || '')) ? '' : (o.highlight !== undefined ? o.highlight : (o.badge || '')),
+        code: '',
+        discountPercent: 0,
+        oldPrice: null,
+        newPrice: null,
+        end: o.end || Date.now() + 365 * 86400000
+      }));
+  }
+  if (Array.isArray(state.banners)) {
+    state.banners = state.banners.map((bn) => ({
+      ...bn,
+      discount: '',
+      imageDesktop: fixImgPath(bn.imageDesktop),
+      imageMobile: fixImgPath(bn.imageMobile)
     }));
   }
   if (Array.isArray(state.slides)) {
@@ -280,6 +364,18 @@ function loadLocal() {
       const s = JSON.parse(raw);
       if (s && s.__v) return migrate(s);
     }
+    for (const legacyKey of LEGACY_STORAGE_KEYS) {
+      const oldRaw = localStorage.getItem(legacyKey);
+      if (oldRaw) {
+        const oldParsed = JSON.parse(oldRaw);
+        localStorage.removeItem(legacyKey);
+        if (oldParsed && typeof oldParsed === 'object') {
+          const upgraded = migrate(oldParsed);
+          try { localStorage.setItem(KEY, JSON.stringify(upgraded)); } catch { /* ignore */ }
+          return upgraded;
+        }
+      }
+    }
   } catch (e) { /* ignore */ }
   return seed();
 }
@@ -290,7 +386,7 @@ function loadCart() {
     if (raw) {
       const parsed = JSON.parse(raw);
       if (Array.isArray(parsed)) {
-        return parsed.map((it) => ({ ...it, image: fixImgPath(it.image) }));
+        return parsed.map((it) => ({ ...it, oldPrice: null, image: fixImgPath(it.image) }));
       }
     }
   } catch (e) { /* ignore */ }
@@ -301,7 +397,7 @@ const REPORTS = [
   { battery: 'آذر AZAR ۶۰ آمپر', oldState: 'سلول معیوب — غیرقابل شارژ', price: 6450000, note: 'باتری تعویض؛ دینام تست شد و سالم بود.' },
   { battery: 'آذر AZAR ۵۵ آمپر', oldState: 'تخلیه کامل — نیازمند تعویض', price: 5850000, note: 'تعویض انجام شد؛ قطب‌ها سرویس شد.' },
   { battery: '—', oldState: 'باتری سالم؛ اتصالات شل', price: 250000, note: 'سرویس اتصالات و تست شارژ؛ بدون نیاز به تعویض باتری.' },
-  { battery: 'کارپیل CARPILE ۷۴ آمپر', oldState: 'فرسودگی کامل — پایان عمر مفید', price: 8700000, note: 'نصب و تست دیجیتال انجام شد؛ گارانتی تحویل شد.' }
+  { battery: 'کارپیل CARPILE ۷۰ آمپر', oldState: 'فرسودگی کامل — پایان عمر مفید', price: 8150000, note: 'نصب و تست دیجیتال انجام شد؛ گارانتی تحویل شد.' }
 ];
 const pick = (a) => a[Math.floor(Math.random() * a.length)];
 
@@ -587,23 +683,11 @@ export function StoreProvider({ children }) {
     [cartItemsResolved]
   );
 
-  const validateDiscountCode = (rawCode, basePrice = 0) => {
-    const clean = String(rawCode || '').trim().toUpperCase();
-    if (!clean) return { valid: false, error: 'کد تخفیف را وارد کنید.' };
-    const now = Date.now();
-    const offer = (state.offers || []).find(
-      (o) => o.active && o.code && String(o.code).trim().toUpperCase() === clean && Number(o.discountPercent) > 0
-    );
-    if (!offer) return { valid: false, error: 'کد تخفیف وارد شده معتبر نیست.' };
-    if (offer.start && Number(offer.start) > now) return { valid: false, error: 'زمان استفاده از این کد تخفیف هنوز فرا نرسیده است.' };
-    if (offer.end && Number(offer.end) <= now) return { valid: false, error: 'مهلت استفاده از این کد تخفیف به پایان رسیده است.' };
-    const pct = Math.min(90, Math.max(0, Number(offer.discountPercent || 0)));
-    const discountAmount = Math.round(((Number(basePrice) || 0) * pct) / 100 / 1000) * 1000;
-    const finalPrice = Math.max(0, (Number(basePrice) || 0) - discountAmount);
-    return { valid: true, offer, percent: pct, discountAmount, finalPrice };
+  const validateDiscountCode = () => {
+    return { valid: false, error: 'کد تخفیفی در سامانه تعریف نشده است؛ تمامی قیمت‌ها مصوب و به همراه ارسال و نصب رایگان است.' };
   };
 
-  const calculateInvoice = (reqCodeOrObj, discountCode = '') => {
+  const calculateInvoice = (reqCodeOrObj) => {
     const req = typeof reqCodeOrObj === 'string'
       ? (state.requests || []).find((r) => r.code === reqCodeOrObj.toUpperCase())
       : reqCodeOrObj;
@@ -623,24 +707,14 @@ export function StoreProvider({ children }) {
     const depositAmount = depositPaid ? Math.max(0, Number(req.deposit?.amount ?? depSetting.amount ?? 0)) : 0;
     const afterDeposit = Math.max(0, rawAmount - depositAmount);
 
-    let couponDiscount = 0;
-    let appliedOffer = null;
-    if (discountCode) {
-      const check = validateDiscountCode(discountCode, afterDeposit);
-      if (check.valid) {
-        couponDiscount = check.discountAmount;
-        appliedOffer = check.offer;
-      }
-    }
-    const finalAmount = Math.max(0, afterDeposit - couponDiscount);
     return {
       rawAmount,
       depositPaid,
       depositAmount,
       afterDeposit,
-      couponDiscount,
-      appliedOffer,
-      finalAmount
+      couponDiscount: 0,
+      appliedOffer: null,
+      finalAmount: afterDeposit
     };
   };
 

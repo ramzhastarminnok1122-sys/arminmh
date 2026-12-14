@@ -7,10 +7,15 @@ import { cn, toFa, fmtToman, uid, dt, getBestTech, telHref } from '../lib/utils'
 import { notifyOwner, fmMoney } from '../lib/notify';
 
 export default function Pay() {
-  const { state, isLoaded, update, toast, validateDiscountCode } = useStore();
+  const { state, isLoaded, update, toast } = useStore();
   const [sp, setSp] = useSearchParams();
   const nav = useNavigate();
   const verifyHandledRef = useRef('');
+
+  useEffect(() => {
+    document.body.classList.add('pay-page-open');
+    return () => document.body.classList.remove('pay-page-open');
+  }, []);
 
   const rawSearch = typeof window !== 'undefined' ? new URLSearchParams(window.location.search) : new URLSearchParams();
   const cbKind = sp.get('kind') || rawSearch.get('kind');
@@ -28,9 +33,6 @@ export default function Pay() {
 
   const [gatewayModal, setGatewayModal] = useState(null); // null | 'connecting' | 'success'
   const [lastRefCode, setLastRefCode] = useState('');
-  const [couponInput, setCouponInput] = useState('');
-  const [appliedCoupon, setAppliedCoupon] = useState(null);
-  const [couponErr, setCouponErr] = useState('');
 
   const dep = state.settings?.deposit || { enabled: true, amount: 80000 };
   const depStandardAmount = Number(dep.amount || 80000);
@@ -73,12 +75,8 @@ export default function Pay() {
     phone = req.phone;
   }
 
-  const orderAlreadyDiscounted = kind === 'order' && (Number(order?.discount || 0) > 0 || Boolean(order?.discountCode));
   const amountAfterDeposit = Math.max(0, rawAmount - deductedDeposit);
-  const couponDiscountAmount = !orderAlreadyDiscounted && appliedCoupon
-    ? Math.round((amountAfterDeposit * Number(appliedCoupon.discountPercent || 0)) / 100 / 1000) * 1000
-    : 0;
-  const amount = Math.max(0, amountAfterDeposit - couponDiscountAmount);
+  const amount = amountAfterDeposit;
 
   useEffect(() => {
     if (!isLoaded) return;
@@ -259,10 +257,6 @@ export default function Pay() {
           });
 
           restoreCleanParams();
-          setTimeout(() => {
-            if (vKind === 'order' && orderId) nav('/account');
-            else if (orderId) nav('/track/' + String(orderId).toUpperCase());
-          }, 2000);
         } else {
           setGatewayModal(null);
           restoreCleanParams();
@@ -281,7 +275,7 @@ export default function Pay() {
       const p = (state.payments || []).find((x) => x.kind === 'order' && x.refId === order.id && x.status === 'approved');
       if (p) return p;
       const st = String(order.status || '');
-      if (order.paid || order.paymentRef || st.startsWith('پرداخت شد') || st === 'ارسال شد' || st === 'تحویل و نصب شد') {
+      if (order.paid || order.paymentRef || order.paidAt || st.startsWith('پرداخت شد')) {
         return {
           id: 'ord-' + order.id,
           kind: 'order',
@@ -337,7 +331,13 @@ export default function Pay() {
     return (state.payments || []).find((p) => p.kind === kind && p.refId === targetId && p.status === 'rejected') || null;
   }, [state.payments, order, req, kind]);
 
-  if (!isLoaded && (paramOrder || paramReq || isVerifyPending)) {
+  let activeCustomer = null;
+  try { activeCustomer = JSON.parse(localStorage.getItem('chb_customer') || 'null'); } catch { activeCustomer = null; }
+  const customerPhoneKey = String(activeCustomer?.phone || '').replace(/\D/g, '');
+  const openPayOrders = customerPhoneKey ? (state.orders || []).filter((o) => String(o.phone || '').replace(/\D/g, '') === customerPhoneKey && !o.paid && !o.paymentRef && !o.paidAt && !String(o.status || '').startsWith('پرداخت شد')) : [];
+  const openPayInvoices = customerPhoneKey ? (state.requests || []).filter((r) => { const paidDep = r.deposit?.paid || r.deposit?.status === 'approved' || r.deposit?.status === 'paid'; const due = Math.max(0, Number(r.report?.price || 0) - (paidDep ? Number(r.deposit?.amount || depStandardAmount) : 0)); return String(r.phone || '').replace(/\D/g, '') === customerPhoneKey && r.report && due > 0 && !r.invoicePaid && !((state.payments || []).some((p) => p.kind === 'service' && p.refId === r.code && p.status === 'approved')); }) : [];
+
+  if (!isLoaded && (paramOrder || paramReq || isVerifyPending || !kind)) {
     return (
       <div className="page">
         <div className="container" style={{ maxWidth: 640, textAlign: 'center', padding: '64px 20px' }}>
@@ -349,34 +349,21 @@ export default function Pay() {
 
   if (!kind) {
     return (
-      <div className="page">
-        <div className="container">
-          <Empty
-            icon="banknote"
-            title="صورت‌حسابی برای پرداخت یافت نشد"
-            desc="از حساب کاربری، فروشگاه باتری یا صفحه پیگیری، سفارش مورد نظر خود را انتخاب کنید."
-            action={<Btn to="/account" variant="primary" icon="user">حساب کاربری من</Btn>}
-          />
+      <div className="page pay-page">
+        <div className="container" style={{ maxWidth: 740 }}>
+          {(openPayOrders.length || openPayInvoices.length) ? (
+            <div className="admin-panel">
+              <div className="panel-head"><div><h2>پرداخت‌های باز شما</h2><p>سفارش‌ها و فاکتورهای پرداخت‌نشده مرتبط با حساب واردشده</p></div></div>
+              {openPayOrders.map((o) => <div className="req-row" key={o.id}><div><b>{o.batteryLabel || 'سفارش باتری'}</b><div style={{ color: 'var(--muted)', fontSize: '.84rem' }}>{fmtToman(o.price)}</div></div><Btn to={`/pay?order=${o.id}`} variant="yellow" size="sm" icon="banknote">پرداخت سفارش</Btn></div>)}
+              {openPayInvoices.map((r) => { const paidDep = r.deposit?.paid || r.deposit?.status === 'approved' || r.deposit?.status === 'paid'; const due = Math.max(0, Number(r.report.price || 0) - (paidDep ? Number(r.deposit?.amount || depStandardAmount) : 0)); return <div className="req-row" key={r.id}><div><b>فاکتور امداد — {r.code}</b><div style={{ color: 'var(--muted)', fontSize: '.84rem' }}>{fmtToman(due)}</div></div><Btn to={`/pay?req=${r.code}`} variant="yellow" size="sm" icon="banknote">پرداخت فاکتور</Btn></div>; })}
+            </div>
+          ) : (
+            <Empty icon="banknote" title="صورت‌حسابی برای پرداخت یافت نشد" desc="از حساب کاربری، فروشگاه باتری یا صفحه پیگیری، سفارش مورد نظر خود را انتخاب کنید." action={<Btn to="/account" variant="primary" icon="user">حساب کاربری من</Btn>} />
+          )}
         </div>
       </div>
     );
   }
-
-  const handleApplyCoupon = () => {
-    setCouponErr('');
-    if (orderAlreadyDiscounted) {
-      setCouponErr('روی این سفارش قبلاً تخفیف اعمال شده است.');
-      return;
-    }
-    const res = validateDiscountCode(couponInput, amountAfterDeposit);
-    if (!res.valid) {
-      setAppliedCoupon(null);
-      setCouponErr(res.error);
-      return;
-    }
-    setAppliedCoupon(res.offer);
-    toast(`کد تخفیف ${res.offer.code} (${toFa(res.percent)}٪) با موفقیت اعمال شد! 🎉`);
-  };
 
   const startZibalPayment = async () => {
     if (navigator.onLine === false) {
@@ -417,8 +404,7 @@ export default function Pay() {
           amount: amount * 10,
           callbackUrl,
           description: 'پرداخت ' + (kind === 'deposit' ? 'بیعانه امداد' : kind === 'order' ? 'سفارش باتری' : 'فاکتور'),
-          orderId,
-          couponCode: appliedCoupon?.code || null
+          orderId
         })
       });
       const data = await res.json().catch(() => ({}));
@@ -441,13 +427,9 @@ export default function Pay() {
   }[kind];
 
   const assignedTechObj = req?.technicianId ? (state.technicians || []).find((t) => t.id === req.technicianId) : null;
-  const nowOfferCheck = Date.now();
-  const hasAnyValidOffer = (state.offers || []).some(
-    (o) => o.active && o.code && Number(o.discountPercent) > 0 && (!o.start || Number(o.start) <= nowOfferCheck) && Number(o.end || 0) > nowOfferCheck
-  );
 
   return (
-    <div className="page">
+    <div className="page pay-page">
       <div className="container" style={{ maxWidth: 740 }}>
         <div className="page-head" style={{ textAlign: 'center' }}>
           <span className="kicker">{kindChip} — درگاه امن شاپرک</span>
@@ -649,20 +631,9 @@ export default function Pay() {
                 </div>
               )}
               <div className="sum-row">
-                <span>مبلغ ناخالص صورت‌حساب</span>
+                <span>مبلغ صورت‌حساب</span>
                 <b style={{ fontSize: '1.05rem' }}>{fmtToman(rawAmount)}</b>
               </div>
-
-              {orderAlreadyDiscounted && (
-                <div className="sum-row">
-                  <span style={{ color: 'var(--green)', fontWeight: 700 }}>
-                    تخفیف اعمال‌شده روی سفارش {order.discountCode ? `(${order.discountCode})` : ''}
-                  </span>
-                  <b style={{ color: 'var(--green)', fontWeight: 800 }}>
-                    {toFa(order.discount)}٪ لحاظ شده ✔
-                  </b>
-                </div>
-              )}
 
               {kind === 'service' && depApproved && deductedDeposit > 0 && (
                 <div className="sum-row deposit-deduct-row">
@@ -678,17 +649,6 @@ export default function Pay() {
                 </div>
               )}
 
-              {appliedCoupon && couponDiscountAmount > 0 && (
-                <div className="sum-row">
-                  <span style={{ color: 'var(--green)', fontWeight: 700 }}>
-                    کسر کد تخفیف ({appliedCoupon.code} — {toFa(appliedCoupon.discountPercent)}٪)
-                  </span>
-                  <b style={{ color: 'var(--green)', fontWeight: 900, direction: 'ltr', display: 'inline-block' }}>
-                    - {fmtToman(couponDiscountAmount)}
-                  </b>
-                </div>
-              )}
-
               <div className="sum-row invoice-total-row">
                 <span style={{ fontWeight: 800, color: 'var(--ink)', fontSize: '1.02rem' }}>مبلغ نهایی قابل پرداخت</span>
                 <b data-testid="final-payable" style={{ color: 'var(--brand)', fontSize: '1.4rem', fontWeight: 900 }}>
@@ -697,29 +657,8 @@ export default function Pay() {
               </div>
             </div>
 
-            {/* بخش اعمال کد تخفیف روی فاکتور (فقط در صورتی که قبلاً روی سفارش تخفیف نخورده باشد) */}
-            {kind !== 'deposit' && !orderAlreadyDiscounted && hasAnyValidOffer && (
-              <div className="coupon-box" style={{ marginBottom: 24 }}>
-                <label className="field-label" style={{ display: 'block', marginBottom: 8, fontSize: '0.88rem' }}>
-                  <Icon name="tag" size={15} /> کد تخفیف دارید؟
-                </label>
-                <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
-                  <input
-                    className="input"
-                    style={{ flex: 1, minWidth: 180, direction: 'ltr', textAlign: 'left', fontWeight: 700, letterSpacing: 1 }}
-                    value={couponInput}
-                    onChange={(e) => setCouponInput(e.target.value.toUpperCase())}
-                    placeholder="کد تخفیف"
-                    onKeyDown={(e) => e.key === 'Enter' && handleApplyCoupon()}
-                  />
-                  <Btn variant="ghost" icon="check" onClick={handleApplyCoupon}>اعمال کد تخفیف</Btn>
-                </div>
-                {couponErr && <p className="field-error" style={{ marginTop: 6 }}><Icon name="alert" size={13} /> {couponErr}</p>}
-              </div>
-            )}
-
             {/* دکمه اصلی پرداخت زیبال */}
-            <div style={{ textAlign: 'center', marginTop: 10 }}>
+            <div className="pay-action-wrap" style={{ textAlign: 'center', marginTop: 10 }}>
               <Btn
                 variant="primary"
                 size="lg"

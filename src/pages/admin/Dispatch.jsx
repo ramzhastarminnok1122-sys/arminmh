@@ -56,8 +56,25 @@ export default function Dispatch() {
 
   const setStatus = (st) => {
     const nowTs = Date.now();
+    const depositSetting = state.settings?.deposit || { enabled: true, amount: 80000 };
+    const depositCleared = !depositSetting.enabled || Number(depositSetting.amount || 0) <= 0 ||
+      req.deposit?.status === 'approved' || req.deposit?.status === 'paid' || req.deposit?.status === 'waived' || req.deposit?.paid === true;
+    if (RANK[st] >= 3 && !depositCleared) {
+      toast('برای اعزام، ابتدا بیعانه را تایید یا مشتری را از پرداخت معاف کنید.', 'error');
+      return;
+    }
+    if (st === 'done' && !req.report) {
+      toast('برای بستن پرونده، ابتدا امدادگر باید گزارش و مبلغ نهایی را ثبت کند.', 'error');
+      return;
+    }
+    const autoPaidByDeposit = st === 'done' && req.report && (Number(req.report.price || 0) <= 0 || (depositCleared &&
+      (req.deposit?.status === 'approved' || req.deposit?.status === 'paid' || req.deposit?.paid === true) &&
+      Number(req.report.price || 0) <= Number(req.deposit.amount || depositSetting.amount || 0)));
     patch('requests', req.id, {
       status: st,
+      adminStatusOverride: st,
+      adminStatusOverrideAt: nowTs,
+      invoicePaid: req.invoicePaid || autoPaidByDeposit,
       manualHold: true,
       enrouteAt: st === 'enroute' ? (req.enrouteAt || nowTs) : req.enrouteAt,
       arrivedAt: st === 'arrived' ? (req.arrivedAt || nowTs) : req.arrivedAt,
@@ -69,12 +86,20 @@ export default function Dispatch() {
 
   const assign = (techId) => {
     const nowTs = Date.now();
+    const depSetting = state.settings?.deposit || { enabled: true, amount: 80000 };
+    const depCleared = !depSetting.enabled || Number(depSetting.amount || 0) <= 0 || req.deposit?.status === 'approved' || req.deposit?.status === 'paid' || req.deposit?.status === 'waived' || req.deposit?.paid === true;
+    if (techId && !depCleared) {
+      toast('پیش از تخصیص و اعزام، بیعانه را تایید کنید یا پرونده را از پرداخت معاف کنید.', 'error');
+      return;
+    }
     if (!techId) {
       const revertStatus = req.status === 'assigned' ? 'reviewing' : req.status;
       patch('requests', req.id, {
         technicianId: null,
         manualHold: true,
         status: revertStatus,
+        adminStatusOverride: revertStatus,
+        adminStatusOverrideAt: nowTs,
         timeline: req.status === 'assigned' ? (req.timeline || []).filter((t) => t.status !== 'assigned') : req.timeline
       });
       toast('تخصیص امدادگر برداشته شد.');

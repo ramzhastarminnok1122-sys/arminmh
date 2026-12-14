@@ -14,8 +14,8 @@ const MENU = [
   { label: 'محتوای سامانه', items: [
     { to: '/admin/home-content', label: 'محتوای صفحه اصلی', icon: 'edit' },
     { to: '/admin/services', label: 'خدمات', icon: 'wrench' },
-    { to: '/admin/offers', label: 'آفرها و تایمرها', icon: 'tag' },
-    { to: '/admin/banners', label: 'بنرهای تبلیغاتی', icon: 'image' },
+    { to: '/admin/offers', label: 'مزایای خرید', icon: 'shield' },
+    { to: '/admin/banners', label: 'بنرهای اطلاع‌رسانی', icon: 'image' },
     { to: '/admin/slides', label: 'اسلایدشو صفحه اصلی', icon: 'sparkle' },
     { to: '/admin/pricing', label: 'فروشگاه و قیمت‌ها', icon: 'battery' },
     { to: '/admin/gallery', label: 'گالری', icon: 'grid' },

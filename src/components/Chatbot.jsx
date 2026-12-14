@@ -29,7 +29,7 @@ const ALL_SHORTCUTS = [
   { label: '🚗 حساب و گاراژ من', to: '/account' },
   { label: '📍 پیگیری امداد', to: '/track' },
   { label: '⭐ نظرات مشتریان', to: '/reviews' },
-  { label: '🎁 طرح‌های ویژه', to: '/offers' },
+  { label: '✅ مزایای خرید', to: '/offers' },
   { label: '🗺️ مناطق پوشش', to: '/areas' },
   { label: '🛠️ همه خدمات', to: '/services' },
   { label: '📞 پشتیبانی و تماس', to: '/contact' },
@@ -172,8 +172,8 @@ export default function Chatbot() {
     if (q.includes('ریمدان') || q.includes('کنارک') || q.includes('تیس') || q.includes('منطقه') || q.includes('آدرس')) {
       add({ label: '🗺️ مناطق تحت پوشش', to: '/areas' });
     }
-    if (q.includes('تخفیف') || q.includes('طرح') || q.includes('آفر')) {
-      add({ label: '🎁 طرح‌های ویژه', to: '/offers' });
+    if (q.includes('ضمانت') || q.includes('گارانتی') || q.includes('رایگان') || q.includes('مزایا')) {
+      add({ label: '✅ مزایای خرید و ضمانت‌ها', to: '/offers' });
     }
     if (acts.length === 0) {
       add({ label: '🔋 فروشگاه باتری', to: '/batteries' });
@@ -216,7 +216,7 @@ export default function Chatbot() {
     }
 
     // ۳. راهنمای تصویری گام‌به‌گام سامانه
-    if (q.includes('راهنمای') || q.includes('تور') || q.includes('آموزش')) {
+    if (q.includes('راهنمای') || /(^|[\s،,.!?؛:])تور(?=$|[\s،,.!?؛:])/u.test(q) || q.includes('آموزش')) {
       setTimeout(() => {
         setOpen(false);
         window.dispatchEvent(new CustomEvent('open-tour'));
@@ -340,7 +340,7 @@ export default function Chatbot() {
         content:
           'در بخش «حساب من» می‌توانید:\n' +
           '🚗 خودروهای خودتان را در «گاراژ من» ذخیره کنید تا موقع درخواست امداد با یک لمس انتخاب شوند.\n' +
-          '🏆 کارت عضویت باشگاه مشتریان و تخفیف وفاداری (نقره‌ای و طلایی) خودتان را ببینید.\n' +
+          '🏆 کارت عضویت باشگاه مشتریان و امتیاز فعالیت خودتان را ببینید.\n' +
           '📋 تاریخچه سفارش‌ها، درخواست‌های امداد و رسیدهای پرداخت را مدیریت کنید.',
         actions: [
           { label: '🚗 ورود به حساب و گاراژ من', to: '/account' },

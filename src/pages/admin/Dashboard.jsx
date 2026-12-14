@@ -50,7 +50,7 @@ export default function Dashboard() {
   const max = Math.max(3, ...week.map((d) => d.n));
 
   const quick = [
-    { to: '/admin/offers?new=1', label: 'آفر جدید', icon: 'tag', bg: 'var(--brand-soft)', c: 'var(--brand)' },
+    { to: '/admin/offers?new=1', label: 'مزیت خرید جدید', icon: 'shield', bg: 'var(--brand-soft)', c: 'var(--brand)' },
     { to: '/admin/banners?new=1', label: 'بنر جدید', icon: 'image', bg: 'var(--yellow-soft)', c: '#9a6b00' },
     { to: '/admin/pricing?new=1', label: 'افزودن باتری', icon: 'battery', bg: 'rgba(23,178,106,.12)', c: 'var(--green)' },
     { to: '/admin/technicians?new=1', label: 'افزودن امدادگر', icon: 'users', bg: 'rgba(139,92,246,.12)', c: 'var(--violet)' }

@@ -38,7 +38,7 @@ export default function AdminLogin() {
           <span className="hero-badge"><i className="dot" /> سامانه مدیریت عملیات</span>
           <h1 style={{ fontSize: '2rem', marginBottom: 10 }}>مرکز فرماندهی امداد</h1>
           <p style={{ color: 'rgba(255,255,255,.75)', maxWidth: 420 }}>
-            از اینجا، نبض کسب‌وکار در دست شماست: درخواست‌ها، امدادگران، آفرها، قیمت‌ها و محتوای سامانه.
+            از اینجا، نبض کسب‌وکار در دست شماست: درخواست‌ها، امدادگران، خدمات، قیمت‌ها و محتوای سامانه.
           </p>
         </div>
       </div>

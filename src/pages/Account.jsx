@@ -85,7 +85,7 @@ export default function Account() {
             </div>
             <div className="mc-face mc-back">
               <span className="mc-shine" />
-              <div className="mc-brand"><span>امتیاز و تخفیف وفاداری</span><Icon name="battery" size={20} /></div>
+              <div className="mc-brand"><span>امتیاز باشگاه مشتریان</span><Icon name="battery" size={20} /></div>
               <div>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', marginBottom: 8 }}>
                   <span style={{ fontSize: '.85rem', opacity: .85 }}>امتیاز شما</span>
@@ -94,7 +94,7 @@ export default function Account() {
                 <div className="mc-bar"><i style={{ width: `${loy.progress}%` }} /></div>
                 <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '.78rem', marginTop: 6, opacity: .85 }}>
                   <span>{loy.next ? `تا ${loy.next.name}: ${toFa(loy.next.min - loy.points)} امتیاز` : 'بالاترین سطح! 🏆'}</span>
-                  <span>تخفیف فعلی: {toFa(loy.discount)}٪</span>
+                  <span>سطح عضویت: {loy.tier.name}</span>
                 </div>
               </div>
             </div>
@@ -167,7 +167,7 @@ export default function Account() {
                     <div style={{ fontSize: '.82rem', color: 'var(--muted)' }}>{dt(r.createdAt)} — {r.location.desc}</div>
                   </div>
                   <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
-                    {r.report && r.report.price > 0 && !r.invoicePaid && <Badge tone="amber">فاکتور پرداخت‌نشده</Badge>}
+                    {r.report && r.report.price > 0 && !r.invoicePaid && (() => { const dep = r.deposit || {}; const depPaid = dep.paid || dep.status === 'approved' || dep.status === 'paid'; const due = Math.max(0, Number(r.report.price || 0) - (depPaid ? Number(dep.amount || state.settings?.deposit?.amount || 0) : 0)); return due > 0 ? <Badge tone="amber">فاکتور پرداخت‌نشده — {fmtToman(due)}</Badge> : null; })()}
                     <StatusBadge status={r.status} />
                     <Link className="btn btn-ghost btn-sm" to={`/track/${r.code}`}>پیگیری</Link>
                   </div>
@@ -185,7 +185,8 @@ export default function Account() {
               myOrders.map((o) => {
                 const p = payStatus(o);
                 const isRejectedOrder = p?.status === 'rejected' || String(o.status || '').includes('رد شد');
-                const canPayOrder = o.status === 'در انتظار پرداخت' || isRejectedOrder;
+                const paidOrder = Boolean(o.paid || o.paymentRef || o.paidAt || p?.status === 'approved' || String(o.status || '').startsWith('پرداخت شد'));
+                const canPayOrder = !paidOrder && (o.status === 'در انتظار پرداخت' || isRejectedOrder);
                 return (
                   <div key={o.id} className="req-row">
                     <div>

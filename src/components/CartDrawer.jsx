@@ -1,18 +1,19 @@
 import React, { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { useStore } from '../lib/store';
 import { Btn, Icon, Field, Badge } from './ui';
-import { cn, toFa, fmtToman, isMobile, normPhone, uid, loyaltyOf } from '../lib/utils';
+import { cn, toFa, fmtToman, isMobile, normPhone, uid } from '../lib/utils';
 import { notifyOwner, fmMoney } from '../lib/notify';
 
 const CUST_KEY = 'chb_customer';
 
 export default function CartDrawer() {
   const {
-    state, update, toast, validateDiscountCode,
+    state, update, toast,
     cart, cartOpen, setCartOpen, setCartQty, removeFromCart, clearCart, cartCount, cartTotal
   } = useStore();
   const nav = useNavigate();
+  const location = useLocation();
 
   const acct = (() => {
     try { return JSON.parse(localStorage.getItem(CUST_KEY)) || null; } catch { return null; }
@@ -20,8 +21,6 @@ export default function CartDrawer() {
 
   const [stepCheckout, setStepCheckout] = useState(false);
   const [touched, setTouched] = useState(false);
-  const [couponCode, setCouponCode] = useState('');
-  const [appliedOffer, setAppliedOffer] = useState(null);
   const [form, setForm] = useState({
     name: acct?.name || '',
     phone: acct?.phone || '',
@@ -30,54 +29,48 @@ export default function CartDrawer() {
   });
 
   React.useEffect(() => {
-    if (!cartOpen) return;
-    try {
-      const curAcct = JSON.parse(localStorage.getItem(CUST_KEY)) || null;
-      if (curAcct) {
-        setForm((prev) => ({
-          ...prev,
-          name: prev.name || curAcct.name || '',
-          phone: prev.phone || curAcct.phone || ''
-        }));
-      }
-    } catch { /* ignore */ }
-  }, [cartOpen]);
+    const syncCustomer = () => {
+      try {
+        const curAcct = JSON.parse(localStorage.getItem(CUST_KEY)) || null;
+        setForm(curAcct ? { name: curAcct.name || '', phone: curAcct.phone || '', address: '', note: '' } : { name: '', phone: '', address: '', note: '' });
+      } catch { setForm({ name: '', phone: '', address: '', note: '' }); }
+    };
+    window.addEventListener('customer_changed', syncCustomer);
+    window.addEventListener('storage', syncCustomer);
+    return () => { window.removeEventListener('customer_changed', syncCustomer); window.removeEventListener('storage', syncCustomer); };
+  }, []);
+
+  const routeKey = `${location.pathname}${location.search}${location.hash}`;
+  const previousRoute = React.useRef(routeKey);
+  React.useEffect(() => {
+    if (previousRoute.current !== routeKey) setCartOpen(false);
+    previousRoute.current = routeKey;
+  }, [routeKey, setCartOpen]);
 
   if (!cartOpen) return null;
 
-  const loy = acct ? loyaltyOf(state, acct.phone) : null;
-  const loyDisc = loy?.discount || 0;
-  const totalDiscPercent = Math.min(50, loyDisc + Number(appliedOffer?.discountPercent || 0));
-  const finalPayable = totalDiscPercent > 0
-    ? Math.round((cartTotal * (1 - totalDiscPercent / 100)) / 1000) * 1000
-    : cartTotal;
+  const finalPayable = cartTotal;
 
   const unavailableItems = cart.filter((it) => it.stock === 'out' || it.active === false);
+  const invalidPriceItems = cart.filter((it) => !Number.isFinite(Number(it.price)) || Number(it.price) <= 0);
   const validCart = cart.filter((it) => it.stock !== 'out' && it.active !== false);
   const validCount = validCart.reduce((s, it) => s + (it.qty || 1), 0);
   const totalAmps = validCart.reduce((s, it) => s + Number(it.capacity || 0) * (it.qty || 1), 0);
-
-  const nowTs = Date.now();
-  const hasActiveCoupon = (state.offers || []).some(
-    (o) => o.active && o.code && Number(o.discountPercent) > 0 && (!o.start || Number(o.start) <= nowTs) && Number(o.end || 0) > nowTs
-  );
-
-  const applyCoupon = () => {
-    const res = validateDiscountCode(couponCode, cartTotal);
-    if (!res.valid) {
-      setAppliedOffer(null);
-      toast(res.error, 'error');
-      return;
-    }
-    setAppliedOffer(res.offer);
-    toast(`کد تخفیف ${res.offer.code} (${toFa(res.percent)}٪) روی صندوق باتری اعمال شد!`);
-  };
 
   const formOk = form.name.trim().length >= 3 && isMobile(form.phone) && form.address.trim().length >= 5;
 
   const submitCartOrder = () => {
     if (!navigator.onLine) {
       toast('اتصال اینترنت برقرار نیست.', 'error');
+      return;
+    }
+    if (normPhone(form.phone) && (state.users || []).some((u) => normPhone(u.phone) === normPhone(form.phone) && u.blocked)) {
+      toast('امکان ثبت سفارش برای این شماره به‌دلیل محدودیت حساب وجود ندارد.', 'error');
+      return;
+    }
+    if (invalidPriceItems.length > 0) {
+      toast('قیمت یک یا چند باتری معتبر نیست؛ صندوق را به‌روزرسانی یا اقلام را حذف کنید.', 'error');
+      setStepCheckout(false);
       return;
     }
     if (unavailableItems.length > 0) {
@@ -119,8 +112,8 @@ export default function CartDrawer() {
       address: form.address.trim(),
       price: finalPayable,
       listPrice: cartTotal,
-      discount: totalDiscPercent,
-      discountCode: appliedOffer?.code || null,
+      discount: 0,
+      discountCode: null,
       paid: false,
       status: 'در انتظار پرداخت',
       createdAt: Date.now()
@@ -220,19 +213,6 @@ export default function CartDrawer() {
                 <div><Icon name="gauge" size={15} /> تست دیجیتال سلامت دینام رایگان در محل</div>
                 <div><Icon name="bolt" size={15} /> مجموع ظرفیت انتخابی: <b>{toFa(totalAmps)} آمپرساعت</b></div>
               </div>
-
-              {hasActiveCoupon && (
-                <div style={{ marginTop: 12, display: 'flex', gap: 8 }}>
-                  <input
-                    className="input"
-                    style={{ flex: 1, direction: 'ltr', textAlign: 'left' }}
-                    value={couponCode}
-                    onChange={(e) => setCouponCode(e.target.value.toUpperCase())}
-                    placeholder="کد تخفیف..."
-                  />
-                  <Btn variant="ghost" size="sm" onClick={applyCoupon}>اعمال</Btn>
-                </div>
-              )}
             </>
           ) : (
             <div className="cart-checkout-form">
@@ -289,9 +269,6 @@ export default function CartDrawer() {
             <div className="cart-total-row">
               <span>مبلغ قابل پرداخت ({toFa(validCount)} باتری):</span>
               <div>
-                {totalDiscPercent > 0 && (
-                  <s style={{ color: 'var(--muted-2)', fontSize: '0.84rem', marginInlineEnd: 8 }}>{fmtToman(cartTotal)}</s>
-                )}
                 <strong style={{ color: 'var(--brand)', fontSize: '1.24rem', fontWeight: 900 }}>{fmtToman(finalPayable)}</strong>
               </div>
             </div>
@@ -303,7 +280,7 @@ export default function CartDrawer() {
                   className="cart-submit-btn"
                   style={{ flex: 1, justifyContent: 'center' }}
                   icon="check"
-                  disabled={unavailableItems.length > 0 || validCart.length === 0}
+                  disabled={unavailableItems.length > 0 || invalidPriceItems.length > 0 || validCart.length === 0}
                   onClick={() => setStepCheckout(true)}
                 >
                   ادامه و تکمیل آدرس ارسال
@@ -316,7 +293,7 @@ export default function CartDrawer() {
                 className="cart-submit-btn"
                 style={{ width: '100%', justifyContent: 'center' }}
                 icon="shield"
-                disabled={unavailableItems.length > 0 || validCart.length === 0}
+                disabled={unavailableItems.length > 0 || invalidPriceItems.length > 0 || validCart.length === 0}
                 onClick={submitCartOrder}
               >
                 ثبت نهایی و انتقال به درگاه زیبال

@@ -268,7 +268,7 @@ export default function Settings() {
 
       <div className="admin-panel" style={{ borderColor: 'var(--brand)' }}>
         <div className="panel-head">
-          <div><h2 style={{ color: 'var(--brand)' }}>پشتیبان‌گیری و بازیابی اطلاعات</h2><p>دانلود کل اطلاعات سامانه (تنظیمات، آفرها، تصاویر و...) به عنوان یک فایل امن، و یا بازگردانی آن‌ها</p></div>
+          <div><h2 style={{ color: 'var(--brand)' }}>پشتیبان‌گیری و بازیابی اطلاعات</h2><p>دانلود کل اطلاعات سامانه (تنظیمات، خدمات، قیمت‌ها، تصاویر و...) به عنوان یک فایل امن، و یا بازگردانی آن‌ها</p></div>
         </div>
         <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap' }}>
           <Btn variant="primary" icon="download" onClick={() => {
@@ -316,7 +316,7 @@ export default function Settings() {
           <Btn variant="ghost" onClick={() => setResetOpen(false)}>انصراف</Btn>
           <Btn variant="red" icon="alert" onClick={() => { localStorage.clear(); location.reload(); }}>بله، همه‌چیز بازنشانی شود</Btn>
         </>}>
-        <p className="confirm-text">همه درخواست‌ها، آفرها، قیمت‌ها و تنظیمات به وضعیت اولیه برمی‌گردند. این کار قابل بازگشت نیست.</p>
+        <p className="confirm-text">همه درخواست‌ها، خدمات، قیمت‌ها و تنظیمات به وضعیت اولیه برمی‌گردند. این کار قابل بازگشت نیست.</p>
       </Modal>
     </>
   );

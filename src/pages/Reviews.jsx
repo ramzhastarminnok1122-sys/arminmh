@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useStore } from '../lib/store';
 import { Btn, Icon, Stars, Badge, Reveal, Empty, Field, PhoneInput } from '../components/ui';
@@ -8,6 +8,7 @@ import { notifyOwner } from '../lib/notify';
 const AV = ['#1e6bff', '#17b26a', '#ffb800', '#8b5cf6', '#ee3a2c', '#0a94c8'];
 const MY_REVIEWS_KEY = 'chb_my_review_ids';
 const CUST_KEY = 'chb_customer';
+const REVIEW_DRAFT_KEY = 'chb_review_draft_v1';
 
 export default function ReviewsPage() {
   const { state, update, toast } = useStore();
@@ -19,14 +20,16 @@ export default function ReviewsPage() {
     try { return JSON.parse(localStorage.getItem(MY_REVIEWS_KEY)) || []; } catch { return []; }
   });
 
-  const [form, setForm] = useState({
-    name: acct?.name || '',
-    phone: acct?.phone || '',
-    rating: 5,
-    text: '',
-    acceptedTerms: false,
-    hp: ''
+  const [form, setForm] = useState(() => {
+    try {
+      const draft = JSON.parse(sessionStorage.getItem(REVIEW_DRAFT_KEY) || 'null');
+      if (draft && typeof draft === 'object') return { name: draft.name || acct?.name || '', phone: draft.phone || acct?.phone || '', rating: Number(draft.rating) || 5, text: draft.text || '', acceptedTerms: Boolean(draft.acceptedTerms), hp: '' };
+    } catch {}
+    return { name: acct?.name || '', phone: acct?.phone || '', rating: 5, text: '', acceptedTerms: false, hp: '' };
   });
+  useEffect(() => {
+    try { sessionStorage.setItem(REVIEW_DRAFT_KEY, JSON.stringify({ name: form.name, phone: form.phone, rating: form.rating, text: form.text, acceptedTerms: form.acceptedTerms })); } catch {}
+  }, [form.name, form.phone, form.rating, form.text, form.acceptedTerms]);
   const [touched, setTouched] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [serverErr, setServerErr] = useState('');
@@ -120,6 +123,7 @@ export default function ReviewsPage() {
     setSubmittedSuccess(true);
     setTouched(false);
     setForm((prev) => ({ ...prev, text: '' }));
+    try { sessionStorage.removeItem(REVIEW_DRAFT_KEY); } catch {}
     toast('دیدگاه شما ثبت شد و در وضعیت «در انتظار تایید» قرار گرفت. 🙏');
   };
 

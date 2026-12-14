@@ -14,9 +14,9 @@ export default function Payments() {
 
   const approve = (p) => {
     patch('payments', p.id, { status: 'approved', note: '' });
-    if (p.kind === 'order') update((s) => ({ ...s, orders: s.orders.map((o) => o.id === p.refId ? { ...o, status: 'پرداخت شد — در حال آماده‌سازی' } : o) }));
+    if (p.kind === 'order') update((s) => ({ ...s, orders: s.orders.map((o) => o.id === p.refId ? { ...o, paid: true, paidAt: o.paidAt || Date.now(), paymentRef: p.refCode || o.paymentRef, status: 'پرداخت شد — در حال آماده‌سازی' } : o) }));
     else if (p.kind === 'deposit') update((s) => ({ ...s, requests: s.requests.map((r) => r.code === p.refId ? { ...r, deposit: { ...(r.deposit || {}), status: 'approved', paid: true } } : r) }));
-    else update((s) => ({ ...s, requests: s.requests.map((r) => r.code === p.refId ? { ...r, invoicePaid: true } : r) }));
+    else update((s) => ({ ...s, requests: s.requests.map((r) => r.code === p.refId ? { ...r, invoicePaid: true, invoiceRejected: false, invoiceOverrideAt: Date.now() } : r) }));
     toast(p.kind === 'deposit' ? 'بیعانه تایید شد؛ اعزام فعال شد.' : 'پرداخت تایید شد و به مشتری منعکس شد.');
     setViewing(null);
   };
@@ -24,7 +24,7 @@ export default function Payments() {
     patch('payments', p.id, { status: 'rejected', note: rejectNote.trim() });
     if (p.kind === 'order') update((s) => ({ ...s, orders: s.orders.map((o) => o.id === p.refId ? { ...o, status: 'رد شد — بازآپلود رسید' } : o) }));
     else if (p.kind === 'deposit') update((s) => ({ ...s, requests: s.requests.map((r) => r.code === p.refId ? { ...r, deposit: { ...(r.deposit || {}), status: 'rejected' } } : r) }));
-    else update((s) => ({ ...s, requests: s.requests.map((r) => r.code === p.refId ? { ...r, invoicePaid: false, invoiceRejected: true } : r) }));
+    else update((s) => ({ ...s, requests: s.requests.map((r) => r.code === p.refId ? { ...r, invoicePaid: false, invoiceRejected: true, invoiceOverrideAt: Date.now() } : r) }));
     setRejectNote('');
     toast('فیش رد شد؛ مشتری می‌تواند مجدد آپلود کند.');
     setViewing(null);
@@ -82,7 +82,7 @@ export default function Payments() {
                   {orders.map((o) => (
                     <tr key={o.id}>
                       <td><b>{o.name}</b><br /><small style={{ color: 'var(--muted-2)' }}>{toFa(o.phone)}</small></td>
-                      <td>{o.batteryLabel}</td>
+                      <td>{o.batteryLabel}{o.note && <><br /><small style={{ color: 'var(--muted-2)' }}>یادداشت: {o.note}</small></>}</td>
                       <td style={{ fontSize: '.82rem', maxWidth: 180 }}>{o.address}</td>
                       <td><b>{fmtToman(o.price)}</b></td>
                       <td>
