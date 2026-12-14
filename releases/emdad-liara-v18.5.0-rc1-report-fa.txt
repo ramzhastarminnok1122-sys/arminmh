@@ -40,7 +40,7 @@
 - برچسب GitHub: `v18.5.0-rc1` (Pre-release).
 - صفحهٔ انتشار: `https://github.com/ramzhastarminnok1122-sys/arminmh/releases/tag/v18.5.0-rc1`
 - ZIP مستقیم: `https://github.com/ramzhastarminnok1122-sys/arminmh/releases/download/v18.5.0-rc1/emdad-liara-v18.5.0-rc1.zip`
-- SHA-256 بسته: `c8ed011dae8c47f28625158c54654899b718ddc65bbbc626d5a3cc17c138549a`
+- SHA-256 بسته: `19e9a4dcb59c49c87f71be442aace6f56f7cf3a346a8de1dbf34818c6622ad26`
 - commit کد: `4a13f27`.
 - نسخه‌های قدیمی از جمله v18.0، v18.1 و v18.4 جایگزین یا حذف نشده‌اند.
 - هیچ دادهٔ واقعی، پرداخت واقعی یا اعزام واقعی در توسعه/تست این نامزد استفاده نشده است.
