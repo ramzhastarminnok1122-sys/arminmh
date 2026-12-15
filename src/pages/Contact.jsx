@@ -1,30 +1,38 @@
 import React, { useState } from 'react';
 import { useStore } from '../lib/store';
 import { Btn, Icon, PhotoIcon, Field, Reveal } from '../components/ui';
-import { cn, isMobile, normPhone, toFa, uid } from '../lib/utils';
+import { cn, isMobile, normPhone, toFa, uid, telHref, waHref } from '../lib/utils';
+import { persistCustomerRecord } from '../lib/customerRecords';
 
 export default function Contact() {
   const { state, update, toast } = useStore();
   const s = state.settings;
   const [form, setForm] = useState({ name: '', phone: '', text: '' });
   const [touched, setTouched] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
   const valid = form.name.trim().length >= 3 && isMobile(form.phone) && form.text.trim().length >= 10;
 
-  const send = () => {
+  const send = async () => {
     if (!navigator.onLine) {
       toast('شما آفلاین هستید. لطفاً اینترنت خود را بررسی کنید.', 'error');
       return;
     }
-    if (!valid) { setTouched(true); return; }
-    update((st) => ({
-      ...st,
-      messages: [{ id: uid(), name: form.name.trim(), phone: normPhone(form.phone), text: form.text.trim(), at: Date.now(), read: false }, ...st.messages]
-    }));
-    setForm({ name: '', phone: '', text: '' }); setTouched(false);
-    toast('پیام شما ثبت شد؛ در اولین فرصت تماس می‌گیریم.');
+    if (!valid || submitting) { setTouched(true); return; }
+    setSubmitting(true);
+    const message = { id: uid(), name: form.name.trim(), phone: normPhone(form.phone), text: form.text.trim() };
+    try {
+      const saved = await persistCustomerRecord('message', message);
+      update((st) => ({ ...st, messages: [saved, ...(st.messages || []).filter((x) => x.id !== saved.id)] }));
+      setForm({ name: '', phone: '', text: '' }); setTouched(false);
+      toast('پیام شما با تأیید سرور ثبت شد؛ در اولین فرصت تماس می‌گیریم.');
+    } catch (error) {
+      toast(error.message || 'سرور ثبت پیام را تأیید نکرد؛ پیام ذخیره نشده است.', 'error');
+    } finally {
+      setSubmitting(false);
+    }
   };
 
-  const wa = `https://wa.me/98${s.whatsapp.replace(/\D/g, '').replace(/^0/, '')}`;
+  const wa = waHref(s.whatsapp);
 
   return (
     <div className="page">
@@ -36,7 +44,7 @@ export default function Contact() {
         </div>
 
         <div className="cards-grid" style={{ marginBottom: 40 }} data-bg-zone="1">
-          <Reveal><a className="card contact-card" href={`tel:${s.emergencyPhone.replace(/\s/g, '')}`} style={{ height: '100%' }}>
+          <Reveal><a className="card contact-card" href={telHref(s.emergencyPhone)} style={{ height: '100%' }}>
             <PhotoIcon name="phone" size={54} />
             <div><span>خط امداد شبانه‌روزی</span><b>{toFa(s.emergencyPhone)}</b></div>
           </a></Reveal>
@@ -44,7 +52,7 @@ export default function Contact() {
             <PhotoIcon name="whatsapp" size={54} />
             <div><span>واتساپ (ارسال عکس و موقعیت)</span><b>{toFa(s.whatsapp)}</b></div>
           </a></Reveal>
-          <Reveal delay={140}><a className="card contact-card" href={`tel:${s.officePhone.replace(/\s/g, '')}`} style={{ height: '100%' }}>
+          <Reveal delay={140}><a className="card contact-card" href={telHref(s.officePhone)} style={{ height: '100%' }}>
             <PhotoIcon name="headset" size={54} />
             <div><span>تماس مستقیم مدیریت</span><b>{toFa(s.officePhone)}</b></div>
           </a></Reveal>
@@ -69,7 +77,7 @@ export default function Contact() {
                 <textarea className={cn('input', touched && form.text.trim().length < 10 && 'err')} rows={4} value={form.text} onChange={(e) => setForm({ ...form, text: e.target.value })} />
               </Field>
             </div>
-            <Btn variant="primary" icon="check" onClick={send} style={{ width: '100%', justifyContent: 'center', marginTop: 8 }}>ارسال پیام</Btn>
+            <Btn variant="primary" icon="check" onClick={send} disabled={submitting} style={{ width: '100%', justifyContent: 'center', marginTop: 8 }}>{submitting ? 'در حال ارسال…' : 'ارسال پیام'}</Btn>
           </Reveal>
 
           <div style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>

@@ -14,8 +14,8 @@ const MENU = [
   { label: 'محتوای سامانه', items: [
     { to: '/admin/home-content', label: 'محتوای صفحه اصلی', icon: 'edit' },
     { to: '/admin/services', label: 'خدمات', icon: 'wrench' },
-    { to: '/admin/offers', label: 'آفرها و تایمرها', icon: 'tag' },
-    { to: '/admin/banners', label: 'بنرهای تبلیغاتی', icon: 'image' },
+    { to: '/admin/offers', label: 'مزایای خرید', icon: 'shield' },
+    { to: '/admin/banners', label: 'بنرهای اطلاع‌رسانی', icon: 'image' },
     { to: '/admin/slides', label: 'اسلایدشو صفحه اصلی', icon: 'sparkle' },
     { to: '/admin/pricing', label: 'فروشگاه و قیمت‌ها', icon: 'battery' },
     { to: '/admin/gallery', label: 'گالری', icon: 'grid' },
@@ -36,6 +36,12 @@ export default function AdminLayout() {
   const loc = useLocation();
   const [open, setOpen] = useState(false);
   useEffect(() => { setOpen(false); }, [loc.pathname]);
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e) => { if (e.key === 'Escape') setOpen(false); };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [open]);
 
   useEffect(() => {
     if (localStorage.getItem('chb_admin') !== '1') nav('/admin/login', { replace: true });

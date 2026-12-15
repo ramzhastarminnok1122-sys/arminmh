@@ -31,8 +31,8 @@ const MODULES = {
   },
   offers: {
     coll: 'offers',
-    title: 'آفرها، مزایای خرید و لیبل‌های روی عکس',
-    desc: 'مدیریت کارت‌های آفر و مزایای خرید به همراه قابلیت فعال/غیرفعال‌سازی و تغییر متن لیبل گوشه بالای عکس',
+    title: 'مزایای خرید، تعهدات خدماتی و لیبل روی عکس',
+    desc: 'مدیریت کارت‌های مزایای خرید و تضمین‌های خدماتی به همراه قابلیت فعال/غیرفعال‌سازی و تغییر متن لیبل گوشه بالای عکس',
     defaults: {
       title: '',
       desc: '',
@@ -44,54 +44,46 @@ const MODULES = {
       oldPrice: null,
       newPrice: null,
       start: Date.now(),
-      end: Date.now() + 30 * 86400000,
+      end: Date.now() + 365 * 86400000,
       active: true
     },
     schema: [
-      { key: 'title', label: 'عنوان طرح / آفر', type: 'text', required: true },
+      { key: 'title', label: 'عنوان تعهد / مزیت خرید', type: 'text', required: true },
       { key: 'ribbonEnabled', label: 'نمایش لیبل گوشه بالا سمت راست عکس', type: 'switch' },
       { key: 'highlight', label: 'متن لیبل گوشه بالا سمت راست عکس', type: 'text', hint: 'مثلاً: ارسال رایگان یا پوشش ۱۵۰ کیلومتری (کادر دقیقاً هم‌اندازه متنی که بنویسید تنظیم می‌شود؛ اگر خالی باشد یا کلید بالا خاموش شود، نمایش داده نمی‌شود)' },
-      { key: 'code', label: 'کد تخفیف (اختیاری)', type: 'text', required: false, hint: 'در صورت خالی گذاشتن، طرح بدون کد تخفیف نمایش داده می‌شود' },
-      { key: 'discountPercent', label: 'درصد تخفیف (٪)', type: 'number', hint: 'مثلاً: ۱۰' },
       { key: 'desc', label: 'توضیح', type: 'textarea', full: true },
       { key: 'image', label: 'تصویر', type: 'image', full: true, hint: 'پیشنهاد: 800x600 پیکسل' },
-      { key: 'oldPrice', label: 'قیمت اصلی قبل از تخفیف (خط‌خورده)', type: 'number' },
-      { key: 'newPrice', label: 'قیمت پس از تخفیف (تومان)', type: 'number' },
-      { key: 'start', label: 'تاریخ شروع', type: 'datetime' },
-      { key: 'end', label: 'تاریخ انقضا (تایمر معکوس)', type: 'datetime', required: true },
       { key: 'active', label: 'فعال', type: 'switch' }
     ],
     columns: [
-      { key: 'title', label: 'عنوان آفر', bold: true },
+      { key: 'image', label: 'پیش‌نمایش', type: 'thumb' },
+      { key: 'title', label: 'عنوان مزیت خرید', bold: true },
       { key: 'highlight', label: 'لیبل روی عکس' },
-      { key: 'code', label: 'کد تخفیف', type: 'code' },
-      { key: 'end', label: 'تایمر معکوس تا انقضا', type: 'countdown' },
       { key: 'active', label: 'فعال', type: 'active' }
     ]
   },
   banners: {
-    coll: 'banners', title: 'بنرهای تبلیغاتی', desc: 'بنرهای صفحه آفرها و صفحه اصلی — نسخه موبایل و دسکتاپ جداگانه',
-    defaults: { title: '', subtitle: '', discount: '', imageDesktop: '', imageMobile: '', link: '/offers', order: 99, active: true },
+    coll: 'banners', title: 'بنرهای اطلاع‌رسانی', desc: 'بنرهای صفحه مزایای خرید و صفحه اصلی — نسخه موبایل و دسکتاپ جداگانه',
+    defaults: { title: '', subtitle: '', discount: '', imageDesktop: '', imageMobile: '', link: '/batteries', ctaText: '', order: 99, active: true },
     schema: [
       { key: 'title', label: 'عنوان', type: 'text', required: true },
-      { key: 'subtitle', label: 'زیرتیتر', type: 'text', hint: 'متن توضیحی، مثلاً: کد تخفیف CHB15' },
-      { key: 'discount', label: 'درصد/برچسب تخفیف', type: 'text', hint: 'مثلاً: ۱۵٪' },
+      { key: 'subtitle', label: 'زیرتیتر توضیحی', type: 'text', hint: 'مثلاً: پوشش کامل چابهار، کنارک و مرز ریمدان' },
       { key: 'imageDesktop', label: 'تصویر دسکتاپ', type: 'image', full: true, hint: 'ابعاد پیشنهادی: 1920x800' },
       { key: 'imageMobile', label: 'تصویر موبایل', type: 'image', full: true, hint: 'ابعاد پیشنهادی: 1080x1920' },
       { key: 'link', label: 'لینک مقصد', type: 'text', hint: 'مثلاً: /batteries' },
+      { key: 'ctaText', label: 'متن دکمه (اختیاری)', type: 'text', hint: 'در صورت خالی بودن، متناسب با مقصد ساخته می‌شود.' },
       { key: 'order', label: 'ترتیب نمایش', type: 'number' },
       { key: 'active', label: 'فعال', type: 'switch' }
     ],
     columns: [
       { key: 'imageDesktop', label: 'پیش‌نمایش', type: 'thumb' },
       { key: 'title', label: 'عنوان', bold: true },
-      { key: 'discount', label: 'تخفیف' },
       { key: 'order', label: 'ترتیب' },
       { key: 'active', label: 'فعال', type: 'active' }
     ]
   },
   batteries: {
-    coll: 'batteries', title: 'فروشگاه و قیمت‌گذاری', desc: 'باتری‌ها و قیمت‌های دوحالته (قیمت اصلی خط‌خورده + قیمت فروش) — تغییر قیمت در «تاریخچه» ثبت می‌شود',
+    coll: 'batteries', title: 'فروشگاه و قیمت‌گذاری', desc: 'مدیریت باتری‌ها و قیمت مصوب فروش — تغییر قیمت در «تاریخچه» ثبت می‌شود',
     defaults: { brand: '', model: '', capacity: 60, cca: 500, type: '', warranty: 12, price: 0, oldPrice: null, stock: 'in', suitable: '', image: imgBatteryDefault, active: true },
     schema: [
       { key: 'brand', label: 'برند', type: 'text', required: true },
@@ -100,8 +92,7 @@ const MODULES = {
       { key: 'cca', label: 'جریان استارت (CCA)', type: 'number' },
       { key: 'type', label: 'نوع باتری (اختیاری — در صورت خالی بودن نمایش داده نمی‌شود)', type: 'select', options: [['', 'بدون درج نوع (خالی)'], ['سیلد اتمی (MF)', 'سیلد اتمی (MF)'], ['اسیدی (آبی)', 'اسیدی (آبی)'], ['AGM', 'AGM'], ['ژل', 'ژل']] },
       { key: 'warranty', label: 'گارانتی (ماه)', type: 'number' },
-      { key: 'price', label: 'قیمت فروش پس از تخفیف (تومان)', type: 'number', required: true },
-      { key: 'oldPrice', label: 'قیمت اصلی قبل از تخفیف — خط‌خورده (تومان)', type: 'number' },
+      { key: 'price', label: 'قیمت مصوب فروش (تومان)', type: 'number', required: true },
       { key: 'stock', label: 'موجودی', type: 'select', options: [['in', 'موجود'], ['low', 'آخرین موجودی'], ['out', 'ناموجود']] },
       { key: 'suitable', label: 'مناسب برای', type: 'text', full: true },
       { key: 'image', label: 'تصویر', type: 'image', full: true, hint: 'پیشنهاد: مربع 600x600 پیکسل' },
@@ -111,7 +102,7 @@ const MODULES = {
       { key: 'image', label: '', type: 'thumb' },
       { key: 'brand', label: 'برند / مدل', bold: true, join: 'model' },
       { key: 'capacity', label: 'آمپر', type: 'amp' },
-      { key: 'price', label: 'قیمت فروش / قیمت قبل', type: 'price' },
+      { key: 'price', label: 'قیمت مصوب فروش', type: 'price' },
       { key: 'stock', label: 'موجودی', type: 'stock' },
       { key: 'active', label: 'فعال', type: 'active' }
     ],
@@ -210,8 +201,9 @@ export default function Crud({ moduleKey }) {
 
   const savePriceInline = (it) => {
     const val = Number(priceEdit.val);
-    if (!val || val === it.price) { setPriceEdit(null); return; }
-    upsert('batteries', { ...it, oldPrice: it.price > val ? it.price : it.oldPrice, price: val });
+    if (!Number.isFinite(val) || val <= 0) { toast('قیمت باتری باید عددی بزرگ‌تر از صفر باشد.', 'error'); return; }
+    if (val === Number(it.price)) { setPriceEdit(null); return; }
+    upsert('batteries', { ...it, oldPrice: null, price: val });
     upsert('priceHistory', { id: uid(), batteryId: it.id, label: `${it.brand} ${it.model}`, at: Date.now(), old: it.price, price: val });
     setPriceEdit(null);
     toast('قیمت تغییر کرد و در تاریخچه ثبت شد.');
@@ -227,10 +219,20 @@ export default function Crud({ moduleKey }) {
       if (f.required && (e[f.key] === '' || e[f.key] == null)) { setTouched(true); return; }
     }
     if (mod.coll === 'offers') {
-      e.code = String(e.code || '').trim().toUpperCase();
-      e.expiresAt = new Date(Number(e.end || Date.now())).toISOString();
+      e.code = '';
+      e.discountPercent = 0;
+      e.oldPrice = null;
+      e.newPrice = null;
+      e.expiresAt = new Date(Number(e.end || (Date.now() + 365 * 86400000))).toISOString();
+    }
+    if (mod.coll === 'banners') {
+      e.discount = '';
     }
     if (mod.coll === 'batteries') {
+      const positivePrice = Number(e.price);
+      if (!Number.isFinite(positivePrice) || positivePrice <= 0) { setTouched(true); toast('قیمت باتری باید عددی بزرگ‌تر از صفر باشد.', 'error'); return; }
+      e.price = positivePrice;
+      e.oldPrice = null;
       const old = (state.batteries || []).find((b) => b.id === e.id);
       if (old && old.price !== e.price) {
         upsert('batteries', e);
@@ -290,11 +292,6 @@ export default function Crud({ moduleKey }) {
                                   <b style={{ color: 'var(--brand)' }}>{fmtToman(it.price)}</b>
                                   <Icon name="edit" size={13} />
                                 </button>
-                                {it.oldPrice && (
-                                  <div>
-                                    <s style={{ textDecoration: 'line-through', color: '#94a3b8', fontSize: '0.76rem' }}>{fmtToman(it.oldPrice)}</s>
-                                  </div>
-                                )}
                               </div>
                             )}
                           </td>
@@ -375,7 +372,7 @@ function Cell({ c, it }) {
   const v = c.join ? `${it[c.key]} ${it[c.join]}` : it[c.key];
   switch (c.type) {
     case 'icon': return <td><span className="svc-ic" style={{ width: 38, height: 38, borderRadius: 11, margin: 0 }}><Icon name={v} size={18} /></span></td>;
-    case 'thumb': return <td>{v ? <img src={v} alt="" style={{ width: 58, height: 40, objectFit: 'cover', borderRadius: 8 }} /> : '—'}</td>;
+    case 'thumb': return <td className="tbl-thumb-cell">{v ? <img src={v} alt="" style={{ width: 60, height: 48, objectFit: 'cover', borderRadius: 8, display: 'block' }} /> : '—'}</td>;
     case 'date': return <td style={{ fontSize: '.83rem', color: 'var(--muted)' }}>{dt(v)}</td>;
     case 'code': return <td><Badge tone="brand">{v || '—'} {it.discountPercent ? `(${toFa(it.discountPercent)}٪)` : ''}</Badge></td>;
     case 'countdown': return <td><LiveCountdown end={v} compact /></td>;

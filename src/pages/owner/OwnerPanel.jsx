@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useStore, RANK, LABEL, ORDER } from '../../lib/store';
 import { Icon, StatusBadge, Badge, Modal, Btn } from '../../components/ui';
-import { cn, toFa, dt, dOnly, isToday, uid } from '../../lib/utils';
+import { cn, toFa, dt, dOnly, isToday, uid, telHref } from '../../lib/utils';
 import { beep, askNotifyPermission, browserNotify, speak } from '../../lib/notify';
 
 const KEY_O = 'chb_owner';
@@ -86,21 +86,38 @@ export default function OwnerPanel() {
 
   /* ---- عملیات واقعی: تایید/رد فیش ---- */
   const approvePay = (p) => {
+    if (p.status === 'approved') {
+      toast('این پرداخت قبلاً تایید شده است.');
+      return;
+    }
     update((st) => {
       let next = { ...st, payments: st.payments.map((x) => x.id === p.id ? { ...x, status: 'approved' } : x) };
-      if (p.kind === 'order') next.orders = st.orders.map((o) => o.id === p.refId ? { ...o, status: 'پرداخت شد — در حال آماده‌سازی' } : o);
+      if (p.kind === 'order') next.orders = st.orders.map((o) => {
+        if (o.id !== p.refId) return o;
+        const delivered = o.status === 'تحویل و نصب شد' || Boolean(o.deliveredAt);
+        return { ...o, paid: true, paidAt: o.paidAt || Date.now(), paymentRef: p.refCode || o.paymentRef,
+          status: delivered ? o.status : 'پرداخت شد — در حال آماده‌سازی' };
+      });
       else if (p.kind === 'deposit') next.requests = st.requests.map((r) => r.code === p.refId ? { ...r, deposit: { ...(r.deposit || {}), status: 'approved', paid: true } } : r);
-      else next.requests = st.requests.map((r) => r.code === p.refId ? { ...r, invoicePaid: true } : r);
+      else next.requests = st.requests.map((r) => r.code === p.refId ? { ...r, invoicePaid: true, invoiceRejected: false, invoiceOverrideAt: Date.now() } : r);
       return next;
     });
     toast(p.kind === 'deposit' ? 'بیعانه تایید شد؛ اعزام فعال شد.' : 'پرداخت تایید شد.');
   };
   const rejectPay = (p) => {
+    if (p.status === 'approved') {
+      toast('پرداخت تاییدشده را نمی‌توان رد کرد.');
+      return;
+    }
     update((st) => {
       let next = { ...st, payments: st.payments.map((x) => x.id === p.id ? { ...x, status: 'rejected' } : x) };
-      if (p.kind === 'order') next.orders = st.orders.map((o) => o.id === p.refId ? { ...o, status: 'رد شد — بازآپلود رسید' } : o);
+      if (p.kind === 'order') next.orders = st.orders.map((o) => {
+        if (o.id !== p.refId) return o;
+        const delivered = o.status === 'تحویل و نصب شد' || Boolean(o.deliveredAt);
+        return { ...o, status: delivered ? o.status : 'رد شد — بازآپلود رسید' };
+      });
       else if (p.kind === 'deposit') next.requests = st.requests.map((r) => r.code === p.refId ? { ...r, deposit: { ...(r.deposit || {}), status: 'rejected' } } : r);
-      else next.requests = st.requests.map((r) => r.code === p.refId ? { ...r, invoicePaid: false } : r);
+      else next.requests = st.requests.map((r) => r.code === p.refId ? { ...r, invoicePaid: false, invoiceRejected: true, invoiceOverrideAt: Date.now() } : r);
       return next;
     });
     toast('فیش رد شد؛ مشتری می‌تواند مجدد آپلود کند.');
@@ -108,13 +125,37 @@ export default function OwnerPanel() {
 
   /* ---- تخصیص امدادگر ---- */
   const assign = (r, techId) => {
+    const nowTs = Date.now();
+    const depSetting = s.deposit || { enabled: true, amount: 80000 };
+    const depCleared = !depSetting.enabled || Number(depSetting.amount || 0) <= 0 || r.deposit?.status === 'approved' || r.deposit?.status === 'paid' || r.deposit?.status === 'waived' || r.deposit?.paid === true;
+    if (techId && !depCleared) { toast('ابتدا بیعانه را تایید یا مشتری را از پرداخت معاف کنید.', 'error'); return; }
+    if (!techId) {
+      update((st) => ({
+        ...st,
+        requests: st.requests.map((x) =>
+          x.id === r.id
+            ? {
+                ...x,
+                technicianId: null,
+                manualHold: true,
+                status: x.status === 'assigned' ? 'reviewing' : x.status,
+                adminStatusOverride: x.status === 'assigned' ? 'reviewing' : x.status,
+                adminStatusOverrideAt: nowTs,
+                timeline: x.status === 'assigned' ? (x.timeline || []).filter((tl) => tl.status !== 'assigned') : x.timeline
+              }
+            : x
+        )
+      }));
+      toast('تخصیص برداشته شد.');
+      return;
+    }
     update((st) => ({ ...st, requests: st.requests.map((x) => x.id === r.id ? {
-      ...x, technicianId: techId || null, manualHold: true,
+      ...x, technicianId: techId, manualHold: true,
       status: RANK[x.status] < 2 ? 'assigned' : x.status,
-      timeline: RANK[x.status] < 2 ? [...(x.timeline || []), { status: 'assigned', at: Date.now() }] : x.timeline
+      timeline: RANK[x.status] < 2 ? [...(x.timeline || []).filter((tl) => tl.status !== 'assigned'), { status: 'assigned', at: nowTs }] : x.timeline
     } : x) }));
     const t = techs.find((x) => x.id === techId);
-    toast(t ? `${t.name} برای ${r.code} تخصیص یافت.` : 'تخصیص برداشته شد.');
+    toast(t ? `${t.name} برای ${r.code} تخصیص یافت.` : 'تخصیص انجام شد.');
   };
 
   /* ---- گفتگو با مشتری (پاسخ یا شروع) ---- */
@@ -154,9 +195,9 @@ export default function OwnerPanel() {
           {(dep?.status === 'pending' || (!dep && r.deposit?.status === 'pending')) && <Badge tone="amber" dot>بیعانه منتظر</Badge>}
           <small>{dt(r.createdAt)}</small>
         </div>
-        <p><Icon name="user" size={14} /> {r.name} — <a href={`tel:${r.phone}`} style={{ direction: 'ltr', color: 'var(--brand)', fontWeight: 700 }}>{toFa(r.phone)}</a></p>
+        <p><Icon name="user" size={14} /> {r.name} — <a href={telHref(r.phone)} style={{ direction: 'ltr', color: 'var(--brand)', fontWeight: 700 }}>{toFa(r.phone)}</a></p>
         <p><Icon name="car" size={14} /> {r.problem} — {r.vehicle?.brand} {r.vehicle?.model}</p>
-        <p><Icon name="pin" size={14} /> {r.location?.desc}</p>
+        <p><Icon name="pin" size={14} /> {r.location?.desc}{r.location?.note ? ` — (${r.location.note})` : ''}</p>
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 6, alignItems: 'center' }}>
           {dep && payChip(dep, 'بیعانه')}
           {inv && payChip(inv, 'فاکتور')}
@@ -216,8 +257,9 @@ export default function OwnerPanel() {
     return (
       <div className="own-item">
         <div className="own-item-head"><b>🛒 {o.batteryLabel}</b><small>{dt(o.createdAt)}</small></div>
-        <p><Icon name="user" size={14} /> {o.name} — <a href={`tel:${o.phone}`} style={{ direction: 'ltr', color: 'var(--brand)', fontWeight: 700 }}>{toFa(o.phone)}</a></p>
+        <p><Icon name="user" size={14} /> {o.name} — <a href={telHref(o.phone)} style={{ direction: 'ltr', color: 'var(--brand)', fontWeight: 700 }}>{toFa(o.phone)}</a></p>
         <p><Icon name="pin" size={14} /> {o.address} — {o.vehicle}</p>
+        {o.note && <p><Icon name="info" size={14} /> یادداشت سفارش: {o.note}</p>}
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 6 }}>
           <span className="own-pay amount">{toFa((o.price || 0).toLocaleString('en-US'))} تومان</span>
           <span className={cn('own-pay', o.status === 'پرداخت شد — در حال آماده‌سازی' ? 'approved' : o.status === 'رد شد — بازآپلود رسید' ? 'rejected' : 'pending')}>{o.status}</span>
@@ -244,7 +286,7 @@ export default function OwnerPanel() {
             <button type="button" className="icon-btn" onClick={() => setShow(!show)} aria-label="نمایش رمز"><Icon name="eye" size={17} /></button>
           </div>
           {pwErr && <p className="field-error"><Icon name="alert" size={14} /> رمز درست نیست</p>}
-          <button className="btn btn-primary" style={{ width: 280, justifyContent: 'center', marginTop: 14 }} onClick={login}>ورود</button>
+          <button className="btn btn-primary" style={{ width: 'min(280px, 100%)', justifyContent: 'center', marginTop: 14 }} onClick={login}>ورود</button>
         </div>
       </div>
     );
@@ -341,7 +383,7 @@ export default function OwnerPanel() {
                 <Badge tone={p.status === 'approved' ? 'green' : p.status === 'rejected' ? 'red' : 'amber'} dot>{p.status === 'approved' ? 'تایید شد' : p.status === 'rejected' ? 'رد شد' : 'منتظر تایید شما'}</Badge>
                 <small>{dt(p.at)}</small>
               </div>
-              <p><Icon name="user" size={14} /> {p.name} — <a href={`tel:${p.phone}`} style={{ direction: 'ltr', color: 'var(--brand)', fontWeight: 700 }}>{toFa(p.phone)}</a></p>
+              <p><Icon name="user" size={14} /> {p.name} — <a href={telHref(p.phone)} style={{ direction: 'ltr', color: 'var(--brand)', fontWeight: 700 }}>{toFa(p.phone)}</a></p>
               <p><Icon name="banknote" size={14} /> <b>{toFa((p.amount || 0).toLocaleString('en-US'))} تومان</b> — {p.label}</p>
               <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 8 }}>
                 {p.receipt && <button className="chip" onClick={() => setFishView(p)}><Icon name="eye" size={14} /> عکس فیش</button>}

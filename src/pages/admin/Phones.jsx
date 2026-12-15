@@ -1,12 +1,12 @@
 import React from 'react';
 import { useStore } from '../../lib/store';
 import { Icon, Field } from '../../components/ui';
-import { toFa } from '../../lib/utils';
+import { toFa, toEn } from '../../lib/utils';
 
 export default function Phones() {
-  const { state, update, toast } = useStore();
+  const { state, update } = useStore();
   const s = state.settings;
-  const set = (k, v) => update((st) => ({ ...st, settings: { ...st.settings, [k]: v } }));
+  const set = (k, v) => update((st) => ({ ...st, settings: { ...st.settings, [k]: toEn(v) } }));
 
   const fields = [
     { k: 'emergencyPhone', label: 'شماره امداد (مهم‌ترین شماره سامانه)', hint: 'همه دکمه‌های «تماس امداد» به این شماره وصل است', icon: 'phone' },

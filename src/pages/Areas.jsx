@@ -5,6 +5,16 @@ import { Btn, Icon, PhotoIcon, Badge, Reveal } from '../components/ui';
 import RealChabaharMap from '../components/RealChabaharMap';
 import { toFa } from '../lib/utils';
 
+const prefillStorageKey = () => {
+  try {
+    const account = JSON.parse(localStorage.getItem('chb_customer') || 'null');
+    const identity = account && (account.id || account.phone);
+    return identity ? `chb_prefill_loc:${encodeURIComponent(String(identity))}` : 'chb_prefill_loc:guest';
+  } catch {
+    return 'chb_prefill_loc:guest';
+  }
+};
+
 const AREA_PHOTOS = [
   '/assets/images/hero-van.webp',
   '/assets/images/about-team.webp',
@@ -37,7 +47,7 @@ export default function Areas() {
             onChange={(nx) => setMapLoc((p) => ({ ...p, ...nx }))}
             onAddressApproved={(approved) => {
               try {
-                sessionStorage.setItem('chb_prefill_loc', JSON.stringify({ ...approved, confirmed: true }));
+                sessionStorage.setItem(prefillStorageKey(), JSON.stringify({ ...approved, confirmed: true }));
               } catch {}
               toast('موقعیت شما ذخیره شد — خودرو و مشکل را انتخاب کنید');
               nav('/emergency');

@@ -1,7 +1,7 @@
 import React from 'react';
 import { useStore } from '../lib/store';
 import { Btn, Icon, PhotoIcon, Reveal, useFakeLoad, Skeleton } from '../components/ui';
-import { toFa } from '../lib/utils';
+import { toFa, bannerCtaText } from '../lib/utils';
 
 const DEFAULT_PERKS = [
   ['تست دیجیتال شارژ دینام قبل از تعویض', 'نصب استاندارد بدون ریست شدن حافظه ECU', 'اعزام سریع شبانه‌روزی در شهر و جاده'],
@@ -42,13 +42,13 @@ export default function Offers() {
             {banners.map((b, i) => (
               <Reveal key={b.id} delay={i * 50} style={{ marginBottom: 28 }}>
                 <div className="banner-hero" data-bg-zone="1">
-                  <img src={b.imageDesktop} alt={b.title} />
+                  <picture><source media="(max-width: 640px)" srcSet={b.imageMobile || b.imageDesktop} /><img src={b.imageDesktop} alt={b.title} /></picture>
                   <div className="banner-ov">
                     <div>
                       <h3>{b.title}</h3>
                       <p>{b.subtitle}</p>
                     </div>
-                    <Btn to={b.link || '/batteries'} variant="yellow" iconEnd="chevron">مشاهده لیست قیمت باتری‌ها</Btn>
+                    <Btn to={b.link || '/batteries'} variant="yellow" iconEnd="chevron">{bannerCtaText(b.link, b.ctaText)}</Btn>
                   </div>
                 </div>
               </Reveal>

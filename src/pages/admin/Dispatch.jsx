@@ -2,7 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useStore, ORDER, LABEL, RANK } from '../../lib/store';
 import { Btn, Icon, Modal, StatusBadge, Field, Empty, Badge } from '../../components/ui';
-import { cn, toFa, dt, ago, uid, normPhone, isToday } from '../../lib/utils';
+import { cn, toFa, toEn, dt, ago, uid, normPhone, isToday } from '../../lib/utils';
 
 export default function Dispatch() {
   const { state, update, patch, toast } = useStore();
@@ -18,7 +18,12 @@ export default function Dispatch() {
     if (range === 'today' && !isToday(r.createdAt)) return false;
     if (q.trim()) {
       const s = q.trim();
-      if (!(r.code.includes(s.toUpperCase()) || r.name.includes(s) || normPhone(r.phone).includes(normPhone(s)))) return false;
+      const sEn = toEn(s).toUpperCase();
+      const pDigits = normPhone(s);
+      const matchCode = (r.code || '').toUpperCase().includes(sEn);
+      const matchName = (r.name || '').includes(s);
+      const matchPhone = pDigits.length > 0 && normPhone(r.phone).includes(pDigits);
+      if (!(matchCode || matchName || matchPhone)) return false;
     }
     return true;
   }), [reqs, statusF, q, range]);
@@ -50,20 +55,64 @@ export default function Dispatch() {
   const depPay = req ? (state.payments || []).find((p) => p.kind === 'deposit' && p.refId === req.code) : null;
 
   const setStatus = (st) => {
+    const nowTs = Date.now();
+    const depositSetting = state.settings?.deposit || { enabled: true, amount: 80000 };
+    const depositCleared = !depositSetting.enabled || Number(depositSetting.amount || 0) <= 0 ||
+      req.deposit?.status === 'approved' || req.deposit?.status === 'paid' || req.deposit?.status === 'waived' || req.deposit?.paid === true;
+    if (RANK[st] >= 3 && !depositCleared) {
+      toast('برای اعزام، ابتدا بیعانه را تایید یا مشتری را از پرداخت معاف کنید.', 'error');
+      return;
+    }
+    if (st === 'done' && !req.report) {
+      toast('برای بستن پرونده، ابتدا امدادگر باید گزارش و مبلغ نهایی را ثبت کند.', 'error');
+      return;
+    }
+    const autoPaidByDeposit = st === 'done' && req.report && (Number(req.report.price || 0) <= 0 || (depositCleared &&
+      (req.deposit?.status === 'approved' || req.deposit?.status === 'paid' || req.deposit?.paid === true) &&
+      Number(req.report.price || 0) <= Number(req.deposit.amount || depositSetting.amount || 0)));
     patch('requests', req.id, {
-      status: st, manualHold: true,
-      timeline: [...(req.timeline || []).filter((t) => t.status !== st), { status: st, at: Date.now() }]
+      status: st,
+      adminStatusOverride: st,
+      adminStatusOverrideAt: nowTs,
+      invoicePaid: req.invoicePaid || autoPaidByDeposit,
+      manualHold: true,
+      enrouteAt: st === 'enroute' ? (req.enrouteAt || nowTs) : req.enrouteAt,
+      arrivedAt: st === 'arrived' ? (req.arrivedAt || nowTs) : req.arrivedAt,
+      doneAt: st === 'done' ? (req.doneAt || nowTs) : req.doneAt,
+      timeline: [...(req.timeline || []).filter((t) => t.status !== st), { status: st, at: nowTs }]
     });
     toast(`وضعیت به «${LABEL[st]}» تغییر کرد.`);
   };
 
   const assign = (techId) => {
+    const nowTs = Date.now();
+    const depSetting = state.settings?.deposit || { enabled: true, amount: 80000 };
+    const depCleared = !depSetting.enabled || Number(depSetting.amount || 0) <= 0 || req.deposit?.status === 'approved' || req.deposit?.status === 'paid' || req.deposit?.status === 'waived' || req.deposit?.paid === true;
+    if (techId && !depCleared) {
+      toast('پیش از تخصیص و اعزام، بیعانه را تایید کنید یا پرونده را از پرداخت معاف کنید.', 'error');
+      return;
+    }
+    if (!techId) {
+      const revertStatus = req.status === 'assigned' ? 'reviewing' : req.status;
+      patch('requests', req.id, {
+        technicianId: null,
+        manualHold: true,
+        status: revertStatus,
+        adminStatusOverride: revertStatus,
+        adminStatusOverrideAt: nowTs,
+        timeline: req.status === 'assigned' ? (req.timeline || []).filter((t) => t.status !== 'assigned') : req.timeline
+      });
+      toast('تخصیص امدادگر برداشته شد.');
+      return;
+    }
     patch('requests', req.id, {
-      technicianId: techId || null, manualHold: true,
+      technicianId: techId,
+      manualHold: true,
       status: RANK[req.status] < 2 ? 'assigned' : req.status,
-      timeline: RANK[req.status] < 2 ? [...(req.timeline || []), { status: 'assigned', at: Date.now() }] : req.timeline
+      timeline: RANK[req.status] < 2 ? [...(req.timeline || []).filter((t) => t.status !== 'assigned'), { status: 'assigned', at: nowTs }] : req.timeline
     });
-    toast('امدادگر تخصیص داده شد.');
+    const chosen = (state.technicians || []).find((x) => x.id === techId);
+    toast(chosen ? `${chosen.name} به پرونده ${req.code} تخصیص داده شد.` : 'امدادگر تخصیص داده شد.');
   };
 
   /* سورپرایز: نمودار ۷ روز اخیر — واقعی از درخواست‌های ثبت‌شده */
@@ -172,6 +221,7 @@ export default function Dispatch() {
               <div className="sum-row"><span>مشکل</span><b>{req.problem}</b></div>
               <div className="sum-row"><span>خودرو</span><b>{req.vehicle.brand} {req.vehicle.model} {req.vehicle.year && `— ${toFa(req.vehicle.year)}`}</b></div>
               <div className="sum-row"><span>موقعیت</span><b style={{ textAlign: 'left' }}>{req.location.desc}</b></div>
+              {req.location?.note && <div className="sum-row"><span>نشانه محل / پلاک</span><b style={{ textAlign: 'left', color: 'var(--brand)' }}>{req.location.note}</b></div>}
               {req.aiCheck && (
                 <div className="sum-row"><span>بررسی هوشمند موقعیت</span><b>{req.aiCheck.area ? `نزدیک ${req.aiCheck.area} — ` : ''}دقت {toFa(req.aiCheck.confidence)}٪ {(req.aiCheck.flags || []).length > 0 && '(دارای هشدار)'}</b></div>
               )}

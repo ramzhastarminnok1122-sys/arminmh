@@ -29,7 +29,7 @@ const ALL_SHORTCUTS = [
   { label: '🚗 حساب و گاراژ من', to: '/account' },
   { label: '📍 پیگیری امداد', to: '/track' },
   { label: '⭐ نظرات مشتریان', to: '/reviews' },
-  { label: '🎁 طرح‌های ویژه', to: '/offers' },
+  { label: '✅ مزایای خرید', to: '/offers' },
   { label: '🗺️ مناطق پوشش', to: '/areas' },
   { label: '🛠️ همه خدمات', to: '/services' },
   { label: '📞 پشتیبانی و تماس', to: '/contact' },
@@ -53,6 +53,10 @@ export default function Chatbot() {
   const { state, setCartOpen, cartCount } = useStore();
   const nav = useNavigate();
   const s = state.settings || {};
+  const configuredDepositAmount = s.deposit && s.deposit.amount != null ? Number(s.deposit.amount) : 80000;
+  const depositInfo = s.deposit?.enabled !== false && configuredDepositAmount > 0
+    ? `بیعانه ثبت درخواست امداد: ${fmtToman(configuredDepositAmount)}`
+    : 'برای درخواست‌های جدید بیعانه‌ای دریافت نمی‌شود؛ پرونده‌های باز را از پیگیری بررسی کنید';
   const activeBatteries = useMemo(
     () => (state.batteries || []).filter((b) => b.active !== false && b.stock !== 'out'),
     [state.batteries]
@@ -131,7 +135,7 @@ export default function Chatbot() {
       `آدرس شعبه مرکزی: ${s.address || 'چابهار، کمربندی به سمت منطقه آزاد، بریدگی دوم'}\n` +
       `ساعات کاری: شبانه‌روزی ۲۴ ساعته حتی تعطیلات\n` +
       `پوشش امداد و ارسال رایگان: سراسر چابهار، منطقه آزاد، تیس، کنارک، دشتیاری و مرز ریمدان (ارسال باتری سنگین تا شعاع ۱۵۰ کیلومتری)\n` +
-      `بیعانه ثبت درخواست اعزام امدادگر: ${(s.deposit?.amount || 80000).toLocaleString('en-US')} تومان از طریق درگاه امن زیبال\n` +
+      `${depositInfo} از طریق درگاه امن زیبال\n` +
       `امکانات سامانه: فروشگاه باتری (خرید تکی یا افزودن چندتایی به صندوق باتری)، درخواست امداد ۳ مرحله‌ای با نقشه واقعی و GPS خودکار، درگاه پرداخت زیبال، حساب کاربری و گاراژ من (ذخیره خودروها و کارت باشگاه مشتریان)، پیگیری زنده کد درخواست و بخش نظرات مشتریان.\n` +
       `لیست دقیق باتری‌های موجود:\n${batLines}`
     );
@@ -172,8 +176,8 @@ export default function Chatbot() {
     if (q.includes('ریمدان') || q.includes('کنارک') || q.includes('تیس') || q.includes('منطقه') || q.includes('آدرس')) {
       add({ label: '🗺️ مناطق تحت پوشش', to: '/areas' });
     }
-    if (q.includes('تخفیف') || q.includes('طرح') || q.includes('آفر')) {
-      add({ label: '🎁 طرح‌های ویژه', to: '/offers' });
+    if (q.includes('ضمانت') || q.includes('گارانتی') || q.includes('رایگان') || q.includes('مزایا')) {
+      add({ label: '✅ مزایای خرید و ضمانت‌ها', to: '/offers' });
     }
     if (acts.length === 0) {
       add({ label: '🔋 فروشگاه باتری', to: '/batteries' });
@@ -216,7 +220,7 @@ export default function Chatbot() {
     }
 
     // ۳. راهنمای تصویری گام‌به‌گام سامانه
-    if (q.includes('راهنمای') || q.includes('تور') || q.includes('آموزش')) {
+    if (q.includes('راهنمای') || /(^|[\s،,.!?؛:])تور(?=$|[\s،,.!?؛:])/u.test(q) || q.includes('آموزش')) {
       setTimeout(() => {
         setOpen(false);
         window.dispatchEvent(new CustomEvent('open-tour'));
@@ -340,7 +344,7 @@ export default function Chatbot() {
         content:
           'در بخش «حساب من» می‌توانید:\n' +
           '🚗 خودروهای خودتان را در «گاراژ من» ذخیره کنید تا موقع درخواست امداد با یک لمس انتخاب شوند.\n' +
-          '🏆 کارت عضویت باشگاه مشتریان و تخفیف وفاداری (نقره‌ای و طلایی) خودتان را ببینید.\n' +
+          '🏆 کارت عضویت باشگاه مشتریان و امتیاز فعالیت خودتان را ببینید.\n' +
           '📋 تاریخچه سفارش‌ها، درخواست‌های امداد و رسیدهای پرداخت را مدیریت کنید.',
         actions: [
           { label: '🚗 ورود به حساب و گاراژ من', to: '/account' },
@@ -353,7 +357,7 @@ export default function Chatbot() {
     if (q.includes('پرداخت') || q.includes('درگاه') || q.includes('زیبال') || q.includes('بیعانه') || q.includes('فاکتور') || q.includes('پیگیری')) {
       return {
         content:
-          `💳 تمامی پرداخت‌ها (سفارش فروشگاه، صندوق باتری، بیعانه حضور ${fmtToman(s.deposit?.amount || 80000)} و تسویه نهایی) از طریق درگاه امن شاپرک (زیبال) انجام می‌شود.\n` +
+          `💳 پرداخت سفارش فروشگاه، صندوق باتری و تسویهٔ فاکتور از طریق درگاه امن شاپرک (زیبال) انجام می‌شود. ${depositInfo}.\n` +
           'همچنین در بخش «پیگیری» می‌توانید با کد رهگیری، وضعیت لحظه‌ای حرکت امدادگر را ببینید.',
         actions: [
           { label: '💳 رفتن به درگاه پرداخت', to: '/pay' },

@@ -13,18 +13,37 @@ export default function Payments() {
   const orders = state.orders || [];
 
   const approve = (p) => {
+    if (p.status === 'approved') {
+      toast('این پرداخت قبلاً تایید شده است.');
+      setViewing(null);
+      return;
+    }
     patch('payments', p.id, { status: 'approved', note: '' });
-    if (p.kind === 'order') update((s) => ({ ...s, orders: s.orders.map((o) => o.id === p.refId ? { ...o, status: 'پرداخت شد — در حال آماده‌سازی' } : o) }));
+    if (p.kind === 'order') update((s) => ({ ...s, orders: s.orders.map((o) => {
+      if (o.id !== p.refId) return o;
+      const delivered = o.status === 'تحویل و نصب شد' || Boolean(o.deliveredAt);
+      return { ...o, paid: true, paidAt: o.paidAt || Date.now(), paymentRef: p.refCode || o.paymentRef,
+        status: delivered ? o.status : 'پرداخت شد — در حال آماده‌سازی' };
+    }) }));
     else if (p.kind === 'deposit') update((s) => ({ ...s, requests: s.requests.map((r) => r.code === p.refId ? { ...r, deposit: { ...(r.deposit || {}), status: 'approved', paid: true } } : r) }));
-    else update((s) => ({ ...s, requests: s.requests.map((r) => r.code === p.refId ? { ...r, invoicePaid: true } : r) }));
+    else update((s) => ({ ...s, requests: s.requests.map((r) => r.code === p.refId ? { ...r, invoicePaid: true, invoiceRejected: false, invoiceOverrideAt: Date.now() } : r) }));
     toast(p.kind === 'deposit' ? 'بیعانه تایید شد؛ اعزام فعال شد.' : 'پرداخت تایید شد و به مشتری منعکس شد.');
     setViewing(null);
   };
   const reject = (p) => {
+    if (p.status === 'approved') {
+      toast('پرداخت تاییدشده را نمی‌توان رد کرد.');
+      setViewing(null);
+      return;
+    }
     patch('payments', p.id, { status: 'rejected', note: rejectNote.trim() });
-    if (p.kind === 'order') update((s) => ({ ...s, orders: s.orders.map((o) => o.id === p.refId ? { ...o, status: 'رد شد — بازآپلود رسید' } : o) }));
+    if (p.kind === 'order') update((s) => ({ ...s, orders: s.orders.map((o) => {
+      if (o.id !== p.refId) return o;
+      const delivered = o.status === 'تحویل و نصب شد' || Boolean(o.deliveredAt);
+      return { ...o, status: delivered ? o.status : 'رد شد — بازآپلود رسید' };
+    }) }));
     else if (p.kind === 'deposit') update((s) => ({ ...s, requests: s.requests.map((r) => r.code === p.refId ? { ...r, deposit: { ...(r.deposit || {}), status: 'rejected' } } : r) }));
-    else update((s) => ({ ...s, requests: s.requests.map((r) => r.code === p.refId ? { ...r, invoicePaid: false, invoiceRejected: true } : r) }));
+    else update((s) => ({ ...s, requests: s.requests.map((r) => r.code === p.refId ? { ...r, invoicePaid: false, invoiceRejected: true, invoiceOverrideAt: Date.now() } : r) }));
     setRejectNote('');
     toast('فیش رد شد؛ مشتری می‌تواند مجدد آپلود کند.');
     setViewing(null);
@@ -82,13 +101,14 @@ export default function Payments() {
                   {orders.map((o) => (
                     <tr key={o.id}>
                       <td><b>{o.name}</b><br /><small style={{ color: 'var(--muted-2)' }}>{toFa(o.phone)}</small></td>
-                      <td>{o.batteryLabel}</td>
+                      <td>{o.batteryLabel}{o.note && <><br /><small style={{ color: 'var(--muted-2)' }}>یادداشت: {o.note}</small></>}</td>
                       <td style={{ fontSize: '.82rem', maxWidth: 180 }}>{o.address}</td>
                       <td><b>{fmtToman(o.price)}</b></td>
                       <td>
                         <select className="input" style={{ width: 'auto', padding: '6px 10px', fontSize: '.82rem' }} value={o.status}
                           onChange={(e) => { patch('orders', o.id, { status: e.target.value }); toast('وضعیت سفارش به‌روز شد.'); }}>
-                          {['در انتظار پرداخت', 'در انتظار تایید پرداخت', 'رد شد — بازآپلود رسید', 'پرداخت شد — در حال آماده‌سازی', 'ارسال شد', 'تحویل و نصب شد'].map((st) => <option key={st}>{st}</option>)}
+                          {o.status === 'پرداخت شد — در حال آماده‌سازی' && <option value={o.status} disabled>{o.status} — فقط با تأیید پرداخت</option>}
+                          {['در انتظار پرداخت', 'در انتظار تایید پرداخت', 'رد شد — بازآپلود رسید', 'ارسال شد', 'تحویل و نصب شد'].map((st) => <option key={st}>{st}</option>)}
                         </select>
                       </td>
                       <td style={{ fontSize: '.8rem', color: 'var(--muted)' }}>{dt(o.createdAt)}</td>
@@ -102,15 +122,34 @@ export default function Payments() {
       )}
 
       {/* مودال مشاهده فیش */}
-      <Modal open={!!viewing} onClose={() => setViewing(null)} width={520} title="بررسی فیش واریز"
-        footer={viewing && <>
-          {viewing.status !== 'rejected' && <Btn variant="ghost" onClick={() => { setRejectNote(''); setViewing(null); }}>بستن</Btn>}
-          <Btn variant="green" icon="check" onClick={() => approve(viewing)}>تایید پرداخت</Btn>
-          <span style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
-            <input className="input" style={{ width: 170 }} value={rejectNote} onChange={(e) => setRejectNote(e.target.value)} placeholder="دلیل رد (اختیاری)" />
-            <Btn variant="red" icon="x" onClick={() => reject(viewing)}>رد</Btn>
-          </span>
-        </>}>
+      <Modal
+        open={!!viewing}
+        onClose={() => setViewing(null)}
+        width={520}
+        title="بررسی فیش واریز"
+        footer={
+          viewing && (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 10, width: '100%' }}>
+              <div style={{ display: 'flex', gap: 8, width: '100%', flexWrap: 'wrap' }}>
+                <input
+                  className="input"
+                  style={{ flex: '1 1 170px', minWidth: 0 }}
+                  value={rejectNote}
+                  onChange={(e) => setRejectNote(e.target.value)}
+                  placeholder="دلیل رد (اختیاری)"
+                />
+                <Btn variant="red" icon="x" onClick={() => reject(viewing)}>رد</Btn>
+              </div>
+              <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end', flexWrap: 'wrap', width: '100%' }}>
+                {viewing.status !== 'rejected' && (
+                  <Btn variant="ghost" onClick={() => { setRejectNote(''); setViewing(null); }}>بستن</Btn>
+                )}
+                <Btn variant="green" icon="check" onClick={() => approve(viewing)}>تایید پرداخت</Btn>
+              </div>
+            </div>
+          )
+        }
+      >
         {viewing && (
           <>
             <div className="summary-box" style={{ marginBottom: 14 }}>
@@ -119,7 +158,13 @@ export default function Payments() {
               <div className="sum-row"><span>مبلغ</span><b>{fmtToman(viewing.amount)}</b></div>
               <div className="sum-row"><span>زمان ثبت</span><b>{dt(viewing.at)}</b></div>
             </div>
-            <img src={viewing.receipt} alt="فیش واریز" style={{ width: '100%', borderRadius: 14, border: '1px solid var(--line)' }} />
+            {(viewing.receipt || viewing.receiptDataUrl) ? (
+              <img src={viewing.receipt || viewing.receiptDataUrl} alt="فیش واریز" style={{ width: '100%', borderRadius: 14, border: '1px solid var(--line)' }} />
+            ) : (
+              <div className="note-box" style={{ justifyContent: 'center', color: 'var(--muted)' }}>
+                تصویر فیش برای این تراکنش پیوست نشده است (شماره پیگیری: <b dir="ltr">{viewing.refCode || '—'}</b>)
+              </div>
+            )}
           </>
         )}
       </Modal>

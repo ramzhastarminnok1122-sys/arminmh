@@ -85,7 +85,7 @@ export default function Account() {
             </div>
             <div className="mc-face mc-back">
               <span className="mc-shine" />
-              <div className="mc-brand"><span>امتیاز و تخفیف وفاداری</span><Icon name="battery" size={20} /></div>
+              <div className="mc-brand"><span>امتیاز باشگاه مشتریان</span><Icon name="battery" size={20} /></div>
               <div>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', marginBottom: 8 }}>
                   <span style={{ fontSize: '.85rem', opacity: .85 }}>امتیاز شما</span>
@@ -94,7 +94,7 @@ export default function Account() {
                 <div className="mc-bar"><i style={{ width: `${loy.progress}%` }} /></div>
                 <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '.78rem', marginTop: 6, opacity: .85 }}>
                   <span>{loy.next ? `تا ${loy.next.name}: ${toFa(loy.next.min - loy.points)} امتیاز` : 'بالاترین سطح! 🏆'}</span>
-                  <span>تخفیف فعلی: {toFa(loy.discount)}٪</span>
+                  <span>سطح عضویت: {loy.tier.name}</span>
                 </div>
               </div>
             </div>
@@ -167,7 +167,7 @@ export default function Account() {
                     <div style={{ fontSize: '.82rem', color: 'var(--muted)' }}>{dt(r.createdAt)} — {r.location.desc}</div>
                   </div>
                   <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
-                    {r.report && r.report.price > 0 && !r.invoicePaid && <Badge tone="amber">فاکتور پرداخت‌نشده</Badge>}
+                    {r.report && r.report.price > 0 && !r.invoicePaid && (() => { const dep = r.deposit || {}; const depPaid = dep.paid || dep.status === 'approved' || dep.status === 'paid'; const due = Math.max(0, Number(r.report.price || 0) - (depPaid ? Number(dep.amount || state.settings?.deposit?.amount || 0) : 0)); return due > 0 ? <Badge tone="amber">فاکتور پرداخت‌نشده — {fmtToman(due)}</Badge> : null; })()}
                     <StatusBadge status={r.status} />
                     <Link className="btn btn-ghost btn-sm" to={`/track/${r.code}`}>پیگیری</Link>
                   </div>
@@ -184,17 +184,29 @@ export default function Account() {
               action={<Btn to="/batteries" variant="dark" icon="battery">مشاهده فروشگاه</Btn>} /> : (
               myOrders.map((o) => {
                 const p = payStatus(o);
+                const isRejectedOrder = p?.status === 'rejected' || String(o.status || '').includes('رد شد');
+                const paidOrder = Boolean(o.paid || o.paymentRef || o.paidAt || (p?.kind === 'order' && p?.status === 'approved'));
+                const canPayOrder = !paidOrder && o.status !== 'لغو شده';
                 return (
                   <div key={o.id} className="req-row">
                     <div>
                       <b>{o.batteryLabel}</b>
                       <div style={{ fontSize: '.82rem', color: 'var(--muted)' }}>{dt(o.createdAt)} — {o.address}</div>
+                      {isRejectedOrder && p?.note && (
+                        <div style={{ fontSize: '.8rem', color: 'var(--red)', marginTop: 4 }}>علت رد: {p.note}</div>
+                      )}
                     </div>
                     <div style={{ display: 'flex', gap: 12, alignItems: 'center', flexWrap: 'wrap' }}>
                       <b style={{ fontSize: '.95rem' }}>{fmtToman(o.price)}</b>
-                      {o.status === 'در انتظار پرداخت' && <Link to={`/pay?order=${o.id}`} className="btn btn-yellow btn-sm">پرداخت فاکتور</Link>}
+                      {canPayOrder && (
+                        <Link to={`/pay?order=${o.id}`} className="btn btn-yellow btn-sm">
+                          {isRejectedOrder ? 'پرداخت آنلاین مجدد' : 'پرداخت فاکتور'}
+                        </Link>
+                      )}
                       {p?.status === 'approved' && <Badge tone="green" dot>پرداخت تایید شد</Badge>}
-                      <Badge tone={o.status.includes('تحویل') || o.status.includes('آماده') ? 'green' : 'gray'}>{o.status}</Badge>
+                      <Badge tone={o.status.includes('تحویل') || o.status.includes('آماده') ? 'green' : isRejectedOrder ? 'red' : 'gray'}>
+                        {isRejectedOrder ? 'رد شد — آماده پرداخت مجدد' : o.status}
+                      </Badge>
                     </div>
                   </div>
                 );
@@ -207,20 +219,33 @@ export default function Account() {
           <div className="admin-panel">
             <h2 style={{ fontSize: '1.05rem', marginBottom: 8 }}>فاکتورها و پرداخت‌های من</h2>
             {myPays.length === 0 ? <Empty icon="banknote" title="پرداختی ثبت نشده" desc="رسید تراکنش‌های درگاه زیبال در این بخش نمایش داده می‌شود." /> : (
-              myPays.map((p) => (
-                <div key={p.id} className="req-row">
-                  <div>
-                    <b>{p.label}</b>
-                    <div style={{ fontSize: '.82rem', color: 'var(--muted)' }}>{dt(p.at)}</div>
+              myPays.map((p) => {
+                const retryHref = p.status === 'rejected'
+                  ? (p.kind === 'order'
+                      ? `/pay?order=${p.refId}`
+                      : p.kind === 'deposit'
+                        ? `/pay?req=${p.refId}&kind=deposit`
+                        : `/pay?req=${p.refId}`)
+                  : null;
+                return (
+                  <div key={p.id} className="req-row">
+                    <div>
+                      <b>{p.label}</b>
+                      <div style={{ fontSize: '.82rem', color: 'var(--muted)' }}>{dt(p.at)}</div>
+                      {p.status === 'rejected' && p.note && (
+                        <div style={{ fontSize: '.8rem', color: 'var(--red)', marginTop: 4 }}>علت رد: {p.note}</div>
+                      )}
+                    </div>
+                    <div style={{ display: 'flex', gap: 12, alignItems: 'center', flexWrap: 'wrap' }}>
+                      <b>{fmtToman(p.amount)}</b>
+                      {retryHref && <Link to={retryHref} className="btn btn-yellow btn-sm">پرداخت آنلاین مجدد</Link>}
+                      <Badge tone={p.status === 'approved' ? 'green' : p.status === 'rejected' ? 'red' : 'amber'} dot>
+                        {p.status === 'approved' ? 'تایید شد' : p.status === 'rejected' ? 'رد شد' : 'در انتظار تایید'}
+                      </Badge>
+                    </div>
                   </div>
-                  <div style={{ display: 'flex', gap: 12, alignItems: 'center', flexWrap: 'wrap' }}>
-                    <b>{fmtToman(p.amount)}</b>
-                    <Badge tone={p.status === 'approved' ? 'green' : p.status === 'rejected' ? 'red' : 'amber'} dot>
-                      {p.status === 'approved' ? 'تایید شد' : p.status === 'rejected' ? 'رد شد' : 'در انتظار تایید'}
-                    </Badge>
-                  </div>
-                </div>
-              ))
+                );
+              })
             )}
           </div>
         )}
