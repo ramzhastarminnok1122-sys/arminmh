@@ -39,16 +39,45 @@ function text(v, max = 500, min = 0) {
 }
 const staff = a => ['admin', 'owner'].includes(a?.role);
 const validPassword = x => typeof x === 'string' && x.trim().length >= 12 && x.length <= 128;
-const validDigest = encoded => typeof encoded === 'string' && /^s1\.[\w-]{43}\.[\w-]{86}$/.test(encoded);
+// A short PIN is an explicit operator-only configuration. Never accept one for a
+// standard s1 password, a technician record, or as a replacement for the SMS check.
+const managementRoles = ['admin', 'owner'];
+const validPin = value => typeof value === 'string' && /^\d{6}$/.test(digits(value));
+const passwordFormat = /^s1\.[\w-]{43}\.[\w-]{86}$/;
+const pinFormat = /^p1\.(admin|owner)\.[\w-]{43}\.[\w-]{86}$/;
+function validDigest(encoded, role) {
+  if (typeof encoded !== 'string') return false;
+  if (passwordFormat.test(encoded)) return true;
+  const pin = pinFormat.exec(encoded);
+  return pin !== null && pin[1] === role;
+}
+async function keyFor(input, salt) {
+  return (await derive(input, salt, 64, cost)).toString('base64url');
+}
 async function hashPassword(pw) {
   check(validPassword(pw), 400, 'رمز باید بین ۱۲ و ۱۲۸ نویسه باشد.');
   const salt = token();
-  return `s1.${salt}.${(await derive(pw, salt, 64, cost)).toString('base64url')}`;
+  return `s1.${salt}.${await keyFor(pw, salt)}`;
 }
-async function passwordMatches(pw, encoded) {
-  if (!validPassword(pw) || !validDigest(encoded)) return false;
+async function hashPanelPin(pin) {
+  check(validPin(pin), 400, 'پین مدیریت باید دقیقاً ۶ رقم باشد.');
+  const hashes = {};
+  for (const role of managementRoles) {
+    const salt = `p1.${role}.${token()}`;
+    hashes[`${role.toUpperCase()}_PASSWORD_HASH`] = `${salt}.${await keyFor(digits(pin), salt)}`;
+  }
+  return hashes;
+}
+async function passwordMatches(pw, encoded, role) {
+  if (!validDigest(encoded, role)) return false;
+  if (encoded.startsWith('p1.')) {
+    if (!validPin(pw)) return false;
+    const end = encoded.lastIndexOf('.');
+    return same(encoded.slice(end + 1), await keyFor(digits(pw), encoded.slice(0, end)));
+  }
+  if (!validPassword(pw)) return false;
   const [, salt, digest] = encoded.split('.');
-  return same(digest, (await derive(pw, salt, 64, cost)).toString('base64url'));
+  return same(digest, await keyFor(pw, salt));
 }
 function createLimiter(now) {
   const windows = new Map();
@@ -66,4 +95,4 @@ function createLimiter(now) {
     check(++record.n <= count, 429, 'تعداد تلاش زیاد است. لطفاً کمی بعد تلاش کنید.', 'RATE', { retryAfter: Math.ceil((record.end - time) / 1000) });
   };
 }
-module.exports = { Problem, check, permit, pick, id, token, sha, same, digits, mobile, text, staff, validPassword, validDigest, hashPassword, passwordMatches, createLimiter };
+module.exports = { Problem, check, permit, pick, id, token, sha, same, digits, mobile, text, staff, validPassword, validPin, validDigest, hashPassword, hashPanelPin, passwordMatches, createLimiter };

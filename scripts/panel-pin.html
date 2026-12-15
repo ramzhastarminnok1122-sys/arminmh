@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+  <title>پین مدیر و مالک | امداد باتری ایرانیان</title>
+  <style>
+    * { box-sizing: border-box }
+    body { margin: 0; padding: 32px 14px; font: 16px/1.9 Tahoma, Arial, sans-serif; background: #f1f4f8; color: #132541 }
+    main { max-width: 540px; margin: auto; padding: clamp(18px, 5vw, 34px); border-radius: 20px; background: white; box-shadow: 0 12px 32px #182f5212 }
+    header { display: flex; align-items: center; justify-content: space-between; font-size: 14px; font-weight: bold }
+    header span { background: #e5f6ee; color: #155c42; padding: 1px 12px; border-radius: 22px }
+    h1 { font-size: 23px; margin: 20px 0 6px }
+    p { margin: 6px 0 14px; color: #43536c }
+    label { display: block; margin: 12px 0 4px; font-weight: bold }
+    input, button { font: inherit; padding: 10px; min-width: 0; border: 1px solid #b9c5d6; border-radius: 10px; width: 100% }
+    input { direction: ltr; font: 15px/1.75 monospace; color: #142645 }
+    input[type=password] { letter-spacing: 6px; text-align: center; font-size: 18px }
+    button { font-weight: bold; border: none; cursor: pointer; background: #194baf; color: white }
+    form button { margin-top: 20px }
+    button:disabled { opacity: .55; cursor: progress }
+    button:focus-visible, input:focus-visible { outline: 3px solid #3474d8; outline-offset: 3px }
+    section div { display: flex; gap: 8px }
+    section div button { width: auto; flex: none; padding-inline: 18px }
+    #clear { color: #194baf; background: #edf3ff; margin: 16px 0 0 }
+    #status { font-size: 15px; color: #1e4f92; margin: 10px 0 0 }
+    #status.error { color: #a32020 }
+    footer { margin-top: 20px; padding-top: 14px; border-top: 1px solid #dbe2eb; font-size: 14px; color: #5a6478 }
+    code { direction: ltr; display: inline-block; font-size: 14px }
+  </style>
+</head>
+<body>
+<main>
+  <header>امداد باتری ایرانیان <span>ابزار آفلاین</span></header>
+  <h1>پین مدیر و مالک</h1>
+  <form autocomplete="off" hidden>
+    <p>یک پین ۶ رقمی برای هر دو پنل وارد کنید. این فایل چیزی به اینترنت نمی‌فرستد. برای ورود به هر پنل، کد پیامکی آن شماره هم لازم است.</p>
+    <label for="pin">پین ۶ رقمی</label>
+    <input id="pin" type="password" inputmode="numeric" autocomplete="off" maxlength="12" required>
+    <label for="confirm">تکرار پین</label>
+    <input id="confirm" type="password" inputmode="numeric" autocomplete="off" maxlength="12" required>
+    <button type="submit">ساخت تنظیمات هر دو پنل</button>
+  </form>
+  <section id="results" hidden>
+    <p>در <strong>لیارا ← برنامه ← متغیرهای محیطی</strong> مقدار هر ردیف را با نام همان ردیف ذخیره کنید. خود پین را در لیارا ننویسید.</p>
+    <label for="admin">مدیر · <code>ADMIN_PASSWORD_HASH</code></label>
+    <div><input id="admin" readonly autocomplete="off"><button type="button" data-copy="admin" aria-label="کپی مقدار مدیر">کپی</button></div>
+    <label for="owner">مالک · <code>OWNER_PASSWORD_HASH</code></label>
+    <div><input id="owner" readonly autocomplete="off"><button type="button" data-copy="owner" aria-label="کپی مقدار مالک">کپی</button></div>
+    <p>شماره‌های <code>ADMIN_PHONE</code> و <code>OWNER_PHONE</code> را بررسی و برنامه را دوباره راه‌اندازی کنید. این فایل خودش تنظیمات سرور را تغییر نمی‌دهد.</p>
+    <button id="clear" type="button">پاک کردن مقادیر از صفحه</button>
+  </section>
+  <p id="status" role="status">ابتدا بسته را از حالت فشرده خارج کنید و فایل panel-pin.html را مستقیم در مرورگر باز کنید.</p>
+  <footer>پین مشترک از دو رمز بلند و متفاوت ضعیف‌تر است. پین و مقادیر ساخته‌شده را خصوصی نگه دارید. بعد از انتقال، حافظهٔ کپی را پاک کنید.</footer>
+</main>
+<script src="../node_modules/scrypt-js/scrypt.js"></script>
+<script src="panel-pin.js"></script>
+</body>
+</html>

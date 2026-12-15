@@ -13,7 +13,7 @@ function operatorConfig(env, role) {
   const phone = mobile(env[`${prefix}_PHONE`]);
   const digest = env[`${prefix}_PASSWORD_HASH`];
   if (!phone && !digest && !env[`${prefix}_PHONE`]) return null;
-  if (!phone || !validDigest(digest)) throw Error(`Configure ${prefix}_PHONE and ${prefix}_PASSWORD_HASH together`);
+  if (!phone || !validDigest(digest, role)) throw Error(`Configure ${prefix}_PHONE and ${prefix}_PASSWORD_HASH together`);
   return { id: role, phone, digest };
 }
 function sessions({ db, env, services, limit, now }) {
@@ -75,14 +75,16 @@ function sessions({ db, env, services, limit, now }) {
     check(phone && allowed.includes(role), 400, 'شماره موبایل معتبر وارد کنید.');
     const s = req.session;
     limit('start-ip:'+req.ip, 25, 10*minute);
-    limit('start:'+role+phone, 10, 10*minute);
+    // Throttle by role and number across devices, before deriving any keys.
+    const maxStarts = operators[role]?.digest.startsWith('p1.') ? 5 : 10;
+    limit('start:'+role+phone, maxStarts, 10*minute);
     let subject, credential;
     if (role !== 'customer') {
       if (role === 'tech') {
         subject = db.read().technicians.find(t => mobile(t.phone) === phone && !t.disabled && t.digest);
       } else if (operators[role]?.phone === phone) subject = operators[role];
       credential = subject?.digest;
-      check(subject && await passwordMatches(password, credential), 401, bad, 'CREDENTIALS');
+      check(subject && await passwordMatches(password, credential, role), 401, bad, 'CREDENTIALS');
     } else {
       subject = findUser(phone);
       check(!subject?.blocked, 403, 'این حساب غیرفعال است. با پشتیبانی تماس بگیرید.');

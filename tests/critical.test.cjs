@@ -13,7 +13,7 @@ function catalog(rows) {
 }
 test('fresh runtime has the full application and exactly 12 prices, no demo users or customer data',async t=>{
   const h = harness(t);const c = await h.client();
-  assert.equal((await h.raw('/api/health')).json().version,'18.7.0');
+  assert.equal((await h.raw('/api/health')).json().version,'18.7.1');
   assert.equal((await h.raw('/')).statusCode,200);
   catalog(c.state.batteries); catalog((await h.raw('/api/catalog')).json().batteries);
   for (const k of ['users','technicians','orders','requests','payments','messages','garage']) assert.deepEqual(h.db()[k],[]);
@@ -193,4 +193,73 @@ test('optional dispatch SMS destinations are selected by the server; no PII or d
     assert.equal(notice.token,r.code.replace('-',''));
     assert.equal(JSON.stringify(notice).includes(phones.customer),false);
   }
+});
+
+test('optional shared management PIN is scoped to each role; SMS remains required and sessions stay separate', async t => {
+  const { hashPanelPin, validDigest, passwordMatches } = require(path.join(root,'backend/common.js'));
+  const value = String(require('node:crypto').randomInt(1000000)).padStart(6,'0');
+  const persian = value.replace(/\d/g, d => '۰۱۲۳۴۵۶۷۸۹'[d]);
+  const hashes = await hashPanelPin(persian);
+  const h = harness(t);
+  assert.equal(validDigest(hashes.ADMIN_PASSWORD_HASH,'admin'),true);
+  assert.equal(validDigest(hashes.OWNER_PASSWORD_HASH,'owner'),true);
+  assert.equal(validDigest(hashes.OWNER_PASSWORD_HASH,'admin'),false);
+  assert.equal(await passwordMatches(value,hashes.ADMIN_PASSWORD_HASH,'tech'),false);
+  const relabeled = hashes.OWNER_PASSWORD_HASH.replace('p1.owner.', 'p1.admin.');
+  assert.equal(await passwordMatches(value,relabeled,'admin'),false);
+  assert.notEqual(hashes.ADMIN_PASSWORD_HASH.split('.')[2],hashes.OWNER_PASSWORD_HASH.split('.')[2]);
+  Object.assign(h.env, hashes, { KAVENEGAR_TEMPLATE:'test-login' });
+  h.restart();
+  const a = await h.client(), owner = await h.client();
+  await a.call('auth/start',{role:'admin',phone:phones.owner,password:value},401);
+  assert.equal(h.sms.size,0);
+  const {ticket} = await a.call('auth/start',{role:'admin',phone:phones.admin,password:persian});
+  await a.refresh();
+  assert.equal(a.state.viewer.role,'guest');
+  const code = h.sms.get(phones.admin);
+  await owner.call('auth/confirm',{ticket,code},400);
+  await a.call('auth/confirm',{ticket,code:'invalid'},400);
+  await a.call('auth/confirm',{ticket,code,role:'owner'});
+  assert.equal(a.state.viewer.role,'admin');
+  await owner.login('owner','owner',value);
+  await owner.act('settings',{patch:{brandShort:'نمونه'}},403);
+  await a.act('save',{list:'technicians',item:{name:'همکار آزمایشی',phone:phones.tech,password:value}},400);
+  for (const hash of Object.values(hashes)) {
+    for (const output of [a.state,owner.state,h.db()]) assert.ok(!JSON.stringify(output).includes(hash));
+  }
+  h.env.ADMIN_PASSWORD_HASH = hashes.OWNER_PASSWORD_HASH;
+  assert.throws(h.restart,/ADMIN_PASSWORD_HASH/);
+});
+
+test('no default PIN, no short standard passwords, no PIN-only fallback when SMS fails; limited attempts', async t => {
+  const { hashPanelPin, hashPassword } = require(path.join(root,'backend/common.js'));
+  const pin = String(require('node:crypto').randomInt(1000000)).padStart(6,'0');
+  const h = harness(t);
+  const a = await h.client();
+  const start = {role:'admin',phone:phones.admin,password:pin};
+  await a.call('auth/start', start, 401);
+  await assert.rejects(hashPassword(pin));
+  for (const invalid of [null,pin.slice(1),pin+'0',pin.slice(1)+'x',Number(pin)]) await assert.rejects(hashPanelPin(invalid));
+  h.env.ADMIN_PASSWORD_HASH = pin;
+  assert.throws(h.restart, /ADMIN_PASSWORD_HASH/);
+  Object.assign(h.env, await hashPanelPin(pin));
+  h.restart();
+  await a.refresh();
+  const wrong = String((Number(pin)+1)%1000000).padStart(6,'0');
+  for (let attempt=0; attempt<5; attempt++) await a.call('auth/start',{...start,password:wrong},401);
+  await a.call('auth/start', start, 429);
+  assert.equal(h.sms.size,0);
+  h.advance(600001);
+  h.options.smsFail = true;
+  await a.call('auth/start', start, 502);
+  await a.refresh();
+  assert.equal(a.state.viewer.role,'guest');
+  h.options.smsFail = false;
+  h.advance(61000);
+  await a.login('admin','admin',pin);
+  delete h.env.KAVENEGAR_API_KEY;
+  h.restart();
+  await a.refresh();
+  await a.call('auth/start', start, 503);
+  assert.equal(a.state.viewer.role,'guest');
 });

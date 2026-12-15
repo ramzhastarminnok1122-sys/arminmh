@@ -36,12 +36,13 @@ function harness(t, { legacy, emptyConfig = false, alerts = false } = {}) {
   async function transport(url, request) {
     assert.equal(request.method,'POST');
     if (url.startsWith('https://api.kavenegar.com/')) {
+      assert.ok(url === `https://api.kavenegar.com/v1/${encodeURIComponent(env.KAVENEGAR_API_KEY)}/verify/lookup.json`);
       const form = new URLSearchParams(request.body);
       if (alerts && form.get('template') === env.KAVENEGAR_ALERT_TEMPLATE) {
         notices.push(Object.fromEntries(form));
         return Response.json({return:{status:200},entries:[{status:1}]});
       }
-      assert.equal(form.get('template'),'chabahar-auth');
+      assert.equal(form.get('template'),env.KAVENEGAR_TEMPLATE || 'chabahar-auth');
       if (options.smsFail) return Response.json({return:{status:401}});
       sms.set(form.get('receptor'),form.get('token'));
       return Response.json({ return:{status:200}, entries:[{status:1}] });

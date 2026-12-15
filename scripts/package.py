@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Package an already-built Liara app, never the working directory or a database."""
+import base64
 import csv
 import hashlib
 import json
@@ -18,6 +19,30 @@ def require(ok, reason):
 
 def read_json(name):
     return json.loads((ROOT / name).read_text(encoding='utf-8'))
+
+
+def offline_panel_page(template):
+    # Bundle only into the ZIP root. Express serves dist/, not this private setup utility.
+    page = template.read_text(encoding='utf-8')
+    library = ROOT / 'node_modules' / 'scrypt-js'
+    sources = {
+        '../node_modules/scrypt-js/scrypt.js': library / 'scrypt.js',
+        'panel-pin.js': ROOT / 'scripts' / 'panel-pin.js',
+    }
+    hashes = []
+    for src, path in sources.items():
+        require(path.is_file() and path.resolve().is_relative_to(ROOT), 'Missing setup input: run npm ci')
+        script = path.read_text(encoding='utf-8')
+        if path.parent == library:
+            script = '/*\n' + (library / 'LICENSE.txt').read_text(encoding='utf-8') + '*/\n' + script
+        tag = f'<script src="{src}"></script>'
+        require(page.count(tag) == 1 and '</script' not in script.lower(), 'Check offline setup scripts')
+        page = page.replace(tag, f'<script>{script}</script>')
+        digest = base64.b64encode(hashlib.sha256(script.encode('utf-8')).digest()).decode('ascii')
+        hashes.append(f"'sha256-{digest}'")
+    page = page.replace("script-src 'self'", 'script-src ' + ' '.join(hashes))
+    require("script-src 'sha256-" in page and ' src=' not in page, 'Setup tool must work offline')
+    return page.encode('utf-8')
 
 
 def inputs():
@@ -65,10 +90,12 @@ def inputs():
                 'Unexpected file in dist: ' + name)
         if name.endswith('.js'):
             code = p.read_text(encoding='utf-8')
-            for marker in ['/api/db','/api/sms','api.kavenegar.com','ZIBAL_MERCHANT','KAVENEGAR_API_KEY','adminPassword','chb#']:
+            for marker in ['/api/db','/api/sms','api.kavenegar.com','ZIBAL_MERCHANT','KAVENEGAR_API_KEY',
+                           'ADMIN_PASSWORD_HASH','OWNER_PASSWORD_HASH','adminPassword','chb#']:
                 require(marker not in code, 'Legacy API or server setting in the browser build: ' + marker)
         names.append('dist/' + name)
     files = {name: ROOT / name for name in names}
+    files['panel-pin.html'] = ROOT / 'scripts' / 'panel-pin.html'
     files['package.json'] = ROOT / 'package-prod.json'
     files['package-lock.json'] = ROOT / 'package-prod-lock.json'
     return version, files
@@ -85,7 +112,10 @@ def main():
                 info = ZipInfo(name, date_time=(1980, 1, 1, 0, 0, 0))
                 info.create_system = 3
                 info.external_attr = 0o100644 << 16
-                z.writestr(info, path.read_bytes(), compress_type=ZIP_DEFLATED, compresslevel=9)
+                payload = offline_panel_page(path) if name == 'panel-pin.html' else path.read_bytes()
+                require(not re.search(rb'(?:s1|p1\.(?:admin|owner))\.[\w-]{43}\.[\w-]{86}', payload),
+                        'Credential digest found in ' + name)
+                z.writestr(info, payload, compress_type=ZIP_DEFLATED, compresslevel=9)
         with ZipFile(tmp) as z:
             require(z.testzip() is None and z.namelist() == sorted(files), 'ZIP validation failed')
         tmp.replace(dest)

@@ -2,7 +2,8 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { chromium } = require('playwright-core');
-const { harness, phones, origin } = require('./harness.cjs');
+const { root, harness, phones, origin } = require('./harness.cjs');
+const { pathToFileURL } = require('node:url');
 const fs = require('node:fs');
 const path = require('node:path');
 const captures = process.env.TEST_SHOTS;
@@ -68,7 +69,7 @@ async function createBrowser(t, h) {
     t.after(async()=>{if(errors.length)console.log('browser errors',errors.slice(0,5));});
     return { page,ctx,login,goto,button,pay };
   }
-  return { site,errors };
+  return { browser,site,errors };
 }
 
 test('mobile: shop, guest checkout, bank return and readback; form, customer, rescue, staff, dispatch and final payment', {timeout:90000},async t=>{
@@ -255,6 +256,56 @@ test('fresh navigation: public pages, receipt recovery after a session restart, 
   const admin=await site('admin-routes',false);await admin.goto('admin');await admin.login('admin');
   for (const path of ['customers','home-content','services','offers','banners','slides','gallery','areas','faq','phones']) {
     await admin.goto('admin/'+path);await admin.page.locator('.admin-panel').first().waitFor();
+  }
+  assert.deepEqual(errors,[]);
+});
+
+test('offline PIN setup works without network or storage; admin and owner still need their own SMS', {timeout:45000}, async t=>{
+  const h = harness(t);
+  const { browser, site, errors } = await createBrowser(t, h);
+  const pin = String(require('node:crypto').randomInt(100000)).padStart(6,'0');
+  const persian = pin.replace(/\d/g, d => '۰۱۲۳۴۵۶۷۸۹'[d]);
+  const page = await browser.newPage({offline:true, viewport:{width:390,height:844}});
+  page.on('request', req => { if (!req.url().startsWith('file:')) errors.push('external request from setup'); });
+  page.on('pageerror', () => errors.push('offline script error'));
+  const file = path.join(root, process.env.TEST_PACKAGE ? '' : 'scripts', 'panel-pin.html');
+  await page.goto(pathToFileURL(file).href);
+  await page.locator('form').waitFor({timeout:3000});
+  await snap(page,'pin-setup');
+  const generate = async (first, second) => {
+    await page.fill('#pin', first);
+    await page.fill('#confirm', second);
+    await page.click('button[type=submit]');
+  };
+  await generate(pin.slice(1),pin.slice(1));
+  assert.ok(await page.isVisible('#status.error'));
+  await generate(persian, '1'+pin.slice(1));
+  assert.ok(await page.isVisible('#status.error'));
+  assert.ok(await page.isHidden('#results'));
+  await generate(persian, pin);
+  await page.locator('#results').waitFor({timeout:18000});
+  assert.ok(await page.evaluate(() => !localStorage.length && !sessionStorage.length && !location.search && !location.hash));
+  for (const field of ['#pin','#confirm']) assert.ok(!(await page.inputValue(field)));
+  // Don't write even synthetic hashes to the host clipboard.
+  await page.evaluate(() => Object.defineProperty(navigator, 'clipboard', {
+    value: { writeText(value) { window.copied = value; } }
+  }));
+  for (const role of ['admin','owner']) {
+    await page.click(`[data-copy=${role}]`);
+    h.env[`${role.toUpperCase()}_PASSWORD_HASH`] = await page.evaluate(() => window.copied);
+  }
+  await page.click('#clear');
+  for (const field of ['#admin','#owner']) assert.ok(!(await page.inputValue(field)));
+  await page.close();
+  h.passwords.admin = pin;
+  h.passwords.owner = persian;
+  h.restart();
+  assert.equal((await h.raw('/panel-pin.html')).statusCode,404);
+  for (const role of ['admin','owner']) {
+    const client=await site('pin-'+role);
+    await client.goto(role);await client.login(role);
+    await client.page.locator('.'+role+'-shell').waitFor();
+    assert.ok(h.sms.has(phones[role]));
   }
   assert.deepEqual(errors,[]);
 });

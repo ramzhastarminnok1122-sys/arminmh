@@ -17,6 +17,7 @@ export default function Auth({ role = 'customer' }) {
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const isCustomer = role === 'customer';
+  const loginLabel = role === 'admin' || role === 'owner' ? 'رمز یا پین مدیریت' : 'رمز ورود';
   const next = sp.get('next');
   const destination = isCustomer ? (/^\/(account|emergency|track|pay|batteries|reviews)(?:[/?]|$)/.test(next || '') ? next : '/account') : '/' + role;
   useEffect(() => {
@@ -64,7 +65,7 @@ export default function Auth({ role = 'customer' }) {
         {!ticket ? <>
           <p>{isCustomer ? 'برای ثبت امداد و دیدن سفارش‌های خود، با شماره موبایلتان وارد شوید.' : 'شمارهٔ ثبت‌شده و رمز خود را وارد کنید. در مرحله بعد، پیامک ورود را تأیید کنید.'}</p>
           <label>شماره همراه<input className="input" value={phone} onChange={e=>setPhone(toEn(e.target.value))} required dir="ltr" placeholder="09xxxxxxxxx" type="tel" autoComplete="tel" inputMode="tel" /></label>
-          {!isCustomer && <label>رمز ورود<input className="input" type="password" required value={password} onChange={e=>setPassword(e.target.value)} dir="ltr" autoComplete="current-password" maxLength={128} /></label>}
+          {!isCustomer && <label>{loginLabel}<input className="input" type="password" required value={password} onChange={e=>setPassword(e.target.value)} dir="ltr" autoComplete="current-password" maxLength={128} /></label>}
         </> : <>
           <p>کد ۶ رقمی به <b dir="ltr">{toFa(phone)}</b> ارسال شد. تا ۲ دقیقه معتبر است.</p>
           <label>کد پیامکی<input autoFocus dir="ltr" className="input otp-field" autoComplete="one-time-code" inputMode="numeric" maxLength={6} value={code} onChange={e=>setCode(toEn(e.target.value).replace(/\D/g,''))} required /></label>
