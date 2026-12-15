@@ -1,10 +1,10 @@
+import { customer } from '../lib/api';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useSearchParams, useLocation, Navigate } from 'react-router-dom';
 import { useStore } from '../lib/store';
 import { Btn, Icon, Field } from '../components/ui';
 import RealChabaharMap from '../components/RealChabaharMap';
-import { cn, toFa, uid, reqCode, addrError, declError, aiCheckLocation, aiCheckVehicle, detectPinAddressConflict, normPhone, BRAND_GROUPS, VEHICLE_DB, getBestTech, telHref } from '../lib/utils';
-import { notifyOwner } from '../lib/notify';
+import { cn, toFa, uid, addrError, declError, aiCheckLocation, aiCheckVehicle, detectPinAddressConflict, normPhone, BRAND_GROUPS, VEHICLE_DB, telHref } from '../lib/utils';
 import { persistCustomerRecord } from '../lib/customerRecords';
 
 const PROBLEMS = [
@@ -15,12 +15,11 @@ const PROBLEMS = [
   { key: 'سایر موارد برق', icon: 'info', hint: 'مورد دیگر' }
 ];
 const STEPS = ['مشکل و خودرو', 'نقشه آنلاین و تأیید آدرس', 'بیعانه و اعزام فوری'];
-const CUST_KEY = 'chb_customer';
 const DRAFT_KEY = 'chb_em_draft_v19';
 const PREFILL_KEY = 'chb_prefill_loc';
 const accountIdentity = () => {
   try {
-    const account = JSON.parse(localStorage.getItem(CUST_KEY) || 'null');
+    const account = customer();
     return account && (account.id || account.phone) ? String(account.id || account.phone) : '';
   } catch {
     return '';
@@ -45,7 +44,7 @@ function resolveInitialProblem(raw) {
 }
 
 export default function Emergency() {
-  const { state, update, toast } = useStore();
+  const { state, toast } = useStore();
   const nav = useNavigate();
   const locRoute = useLocation();
   const [sp, setSp] = useSearchParams();
@@ -204,12 +203,9 @@ export default function Emergency() {
     }
   }, [step]);
 
-  const rawAcct = useMemo(() => {
-    try { return JSON.parse(localStorage.getItem(CUST_KEY)) || null; } catch { return null; }
-  }, []);
+  const rawAcct = customer();
 
   const authNextTarget = encodeURIComponent(locRoute.pathname + (locRoute.search || ''));
-  if (!rawAcct && !isTourMode) return <Navigate to={`/auth?next=${authNextTarget}`} replace />;
   const acct = rawAcct || { id: 'tour', name: 'مهمان راهنما', phone: '09150000000' };
 
   const myGarage = (state.garage || []).filter((g) => g.phone === acct.phone);
@@ -333,16 +329,8 @@ export default function Emergency() {
 
     const g = (state.garage || []).find((x) => x.id === f.garageId);
     const vehicle = g ? { brand: g.brand, model: g.model, year: g.year || '' } : { brand: f.brand, model: f.model.trim(), year: '' };
-    const code = reqCode();
-    const check = ai?.result || aiCheckLocation({
-      desc: f.loc.desc,
-      point: hasExactCoords ? { lat: f.loc.lat, lng: f.loc.lng } : null
-    });
-    const defaultTech = getBestTech(state);
-    const nowTs = Date.now();
-
     const req = {
-      id: uid(), code, name: acct.name, phone: acct.phone,
+      id: uid(), name: acct.name, phone: acct.phone,
       problem: effectiveProblemLabel,
       serviceDetail: (f.serviceDetail || '').trim() || undefined,
       vehicle,
@@ -356,16 +344,6 @@ export default function Emergency() {
         note: (f.note || '').trim()
       },
       declaration: declT,
-      aiCheck: { confidence: check.confidence, area: check.area, flags: check.flags },
-      vehCheck: veh ? { modelState: veh.modelState, suggestion: veh.suggestion, override: modelOverride } : null,
-      deposit: depRequired ? { status: 'pending', amount: dep.amount } : { status: 'waived', amount: 0 },
-      status: 'new',
-      createdAt: nowTs,
-      updatedAt: nowTs,
-      timeline: [{ status: 'new', at: nowTs }],
-      technicianId: defaultTech ? defaultTech.id : null,
-      travel: 150 + Math.floor(Math.random() * 90),
-      manualHold: false, internalNotes: [], report: null, chat: []
     };
 
     submitLockRef.current = true;
@@ -380,31 +358,8 @@ export default function Emergency() {
       return;
     }
 
-    update((st) => {
-      const exists = (st.garage || []).some((x) => x.phone === acct.phone && x.brand === vehicle.brand && x.model === vehicle.model);
-      const garage = exists ? st.garage : [...(st.garage || []), { id: uid(), phone: acct.phone, brand: vehicle.brand, model: vehicle.model, year: '' }];
-      return { ...st, requests: [savedRequest, ...(st.requests || []).filter((x) => x.id !== savedRequest.id)], garage };
-    });
-
-    const isDepositPending = savedRequest.deposit && savedRequest.deposit.status === 'pending';
-    const assignedTech = (state.technicians || []).find((x) => x.id === savedRequest.technicianId);
-    if (!isDepositPending && assignedTech && assignedTech.phone) {
-      fetch('/api/sms', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          to: assignedTech.phone,
-          template: 'tech-alert',
-          token: acct.phone,
-          token2: (vehicle.brand + '-' + vehicle.model).replace(/\s+/g, '_').substring(0, 20),
-          token3: code.replace(/-/g, '')
-        })
-      }).catch(() => {});
-    }
-    notifyOwner(state, {
-      title: '🚨 درخواست امداد جدید — ' + code,
-      body: `${acct.name} — ${acct.phone}\n${effectiveProblemLabel} — ${vehicle.brand} ${vehicle.model}\nموقعیت: ${savedRequest.location.desc}${savedRequest.location.note ? ` (${savedRequest.location.note})` : ''}`
-    });
+    const code = savedRequest.code;
+    const isDepositPending = savedRequest.deposit?.status === 'pending';
     try {
       sessionStorage.removeItem(prefillKeyForAccount());
       sessionStorage.removeItem(draftKeyForAccount());
@@ -420,6 +375,7 @@ export default function Emergency() {
     setSubmittingRequest(false);
   };
 
+  if (!rawAcct && !isTourMode) return <Navigate to={`/auth?next=${authNextTarget}`} replace />;
   const modelList = VEHICLE_DB[f.brand] || [];
 
   return (

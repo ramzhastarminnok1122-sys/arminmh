@@ -266,24 +266,8 @@ export default function SiteLayout() {
   );
 }
 
-export const CUST_KEY = 'chb_customer';
-
 export function useCustomer() {
-  const [cust, setCust] = useState(() => {
-    try { return JSON.parse(localStorage.getItem(CUST_KEY)) || null; } catch { return null; }
-  });
-  useEffect(() => {
-    const handle = () => {
-      try { setCust(JSON.parse(localStorage.getItem(CUST_KEY)) || null); } catch { setCust(null); }
-    };
-    window.addEventListener('storage', handle);
-    window.addEventListener('customer_changed', handle);
-    return () => {
-      window.removeEventListener('storage', handle);
-      window.removeEventListener('customer_changed', handle);
-    };
-  }, []);
-  return [cust, setCust];
+  return [useStore().customer];
 }
 
 function AccountBtn() {

@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { NavLink, Link, Outlet, useNavigate, useLocation } from 'react-router-dom';
+import { Navigate, NavLink, Link, Outlet, useNavigate, useLocation } from 'react-router-dom';
 import { useStore } from '../../lib/store';
 import { Icon, Logo, Btn } from '../../components/ui';
 import { cn } from '../../lib/utils';
@@ -31,7 +31,7 @@ const MENU = [
 ];
 
 export default function AdminLayout() {
-  const { state, toast } = useStore();
+  const { state, logout } = useStore();
   const nav = useNavigate();
   const loc = useLocation();
   const [open, setOpen] = useState(false);
@@ -43,17 +43,7 @@ export default function AdminLayout() {
     return () => document.removeEventListener('keydown', onKey);
   }, [open]);
 
-  useEffect(() => {
-    if (localStorage.getItem('chb_admin') !== '1') nav('/admin/login', { replace: true });
-  }, [nav, loc.pathname]);
-
-  const logout = () => {
-    localStorage.removeItem('chb_admin');
-    toast('از حساب خارج شدید.');
-    nav('/admin/login', { replace: true });
-  };
-
-  if (localStorage.getItem('chb_admin') !== '1') return null;
+  if (state.viewer.role !== 'admin') return <Navigate to="/admin/login" replace />;
 
   const current = MENU.flatMap((m) => m.items).find((i) => i.to === loc.pathname);
 

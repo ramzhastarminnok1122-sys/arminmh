@@ -1,31 +1,18 @@
+import { post } from './api';
+
+// Reuse a retry key after a lost acknowledgement. Never cache the customer's details on disk.
+const retries = new Map();
 export async function persistCustomerRecord(kind, record) {
-  if (typeof navigator !== 'undefined' && navigator.onLine === false) {
-    const error = new Error('اتصال اینترنت برقرار نیست؛ هیچ ثبتی انجام نشد.');
-    error.code = 'OFFLINE';
-    throw error;
-  }
-  let response;
+  const key = JSON.stringify([kind, record.phone, record.items, record.batteryId, record.price, record.address,
+    record.note, record.text, record.problem, record.vehicle, record.location, record.declaration]);
+  const retryId = retries.get(key) || crypto.randomUUID();
+  retries.set(key, retryId);
   try {
-    response = await fetch('/api/customer-record', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      cache: 'no-store',
-      body: JSON.stringify({ kind: kind, record: record })
-    });
-  } catch (error) {
-    const offlineError = new Error('ارتباط با سرور برقرار نشد؛ ثبت انجام نشده است. اتصال را بررسی و دوباره تلاش کنید.');
-    offlineError.code = 'NETWORK';
-    throw offlineError;
+    const data = await post('customer-record', { kind, record:{ ...record, id:retryId } });
+    retries.delete(key);
+    return data.record;
+  } catch (err) {
+    if (err.status && err.status < 500) retries.delete(key);
+    throw err;
   }
-  let result = {};
-  try { result = await response.json(); } catch (error) {}
-  if (!response.ok || !result.ok || !result.record) {
-    const saveError = new Error(result.error || 'سرور ثبت پایدار را تأیید نکرد؛ دوباره تلاش کنید.');
-    saveError.code = result.code || 'SAVE_FAILED';
-    saveError.status = response.status;
-    saveError.currentPrice = result.currentPrice;
-    saveError.currentTotal = result.currentTotal;
-    throw saveError;
-  }
-  return result.record;
 }

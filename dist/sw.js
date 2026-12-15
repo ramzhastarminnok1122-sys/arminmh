@@ -1,5 +1,5 @@
-/* Emdad Battery Iranian — Zero-Stale Live Network Service Worker (v18.5) */
-const SW_VERSION = 'v18.5';
+/* Emdad Battery Iranian — Zero-Stale Live Network Service Worker (v18.7) */
+const SW_VERSION = 'v18.7';
 
 const OFFLINE_HTML =
   '<!DOCTYPE html><html lang="fa" dir="rtl"><head><meta charset="UTF-8"/>' +
@@ -16,19 +16,19 @@ const OFFLINE_HTML =
   '<button class="retry" onclick="location.reload()">تلاش مجدد و بارگذاری آنلاین</button>' +
   '</div></body></html>';
 
-function purgeAllCaches() {
+function purgeAppCaches() {
   if (!self.caches) return Promise.resolve();
-  return caches.keys().then((keys) => Promise.all(keys.map((k) => caches.delete(k))));
+  return caches.keys().then((keys) => Promise.all(keys.filter(k => /^(chb-|emdad-)/i.test(k)).map((k) => caches.delete(k))));
 }
 
 self.addEventListener('install', (event) => {
   self.skipWaiting();
-  event.waitUntil(purgeAllCaches());
+  event.waitUntil(purgeAppCaches());
 });
 
 self.addEventListener('activate', (event) => {
   event.waitUntil(
-    purgeAllCaches().then(() => self.clients.claim())
+    purgeAppCaches().then(() => self.clients.claim())
   );
 });
 

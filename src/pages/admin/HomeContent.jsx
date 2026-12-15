@@ -7,17 +7,10 @@ const DEFAULT_DESK = '/assets/images/hero-sign-desktop.webp?v=16';
 const DEFAULT_MOB = '/assets/images/hero-sign-mobile.webp?v=16';
 
 export default function HomeContent() {
-  const { state, update, toast } = useStore();
+  const { state, act, toast } = useStore();
   const [hc, setHc] = useState(() => JSON.parse(JSON.stringify(state.homeContent)));
 
-  useEffect(() => {
-    setHc(JSON.parse(JSON.stringify(state.homeContent)));
-  }, [state.homeContent]);
-
-  const save = () => {
-    update(s => ({ ...s, homeContent: hc }));
-    toast('تغییرات صفحه اصلی با موفقیت ذخیره شد.', 'success');
-  };
+  const save = () => act('home', { item:hc }, 'صفحهٔ اصلی ذخیره شد.');
 
   const setHero = (k, v) => setHc(s => ({ ...s, hero: { ...s.hero, [k]: v } }));
   const setSec = (sec, part) => setHc(s => ({ ...s, [sec]: { ...s[sec], ...part } }));

@@ -4,26 +4,15 @@ import { useStore } from '../lib/store';
 import { Btn, Icon, Field, Badge, StatusBadge, Empty } from '../components/ui';
 import { cn, toFa, fmtToman, dt, uid, loyaltyOf } from '../lib/utils';
 
-const ACCT_KEY = 'chb_customer';
 
 export default function Account() {
-  const { state, update, toast } = useStore();
+  const { state, act, logout, toast, customer:acct } = useStore();
   const [sp] = useSearchParams();
   const isTourMode = sp.get('tour') === '1';
 
-  const [acct, setAcct] = useState(() => {
-    try { return JSON.parse(localStorage.getItem(ACCT_KEY)) || null; } catch { return null; }
-  });
   const [tab, setTab] = useState('garage');
   const [veh, setVeh] = useState({ brand: '', model: '', year: '' });
   const [mcFlip, setMcFlip] = useState(false);
-
-  const logout = () => {
-    localStorage.removeItem(ACCT_KEY);
-    window.dispatchEvent(new Event('customer_changed'));
-    setAcct(null);
-    toast('از حساب خارج شدید.');
-  };
 
   if (!acct && !isTourMode) {
     return <Navigate to="/auth" replace />;
@@ -32,15 +21,15 @@ export default function Account() {
   const activeAcct = acct || { id: 'tour', name: 'کاربر نمونه (نمایش راهنما)', phone: '09150000000' };
   const myReqs = (state.requests || []).filter((r) => r.phone === activeAcct.phone);
   const myOrders = (state.orders || []).filter((o) => o.phone === activeAcct.phone);
-  const myPays = (state.payments || []).filter((p) => p.phone === activeAcct.phone);
+  const myPays = acct ? state.payments : [];
   const garage = (state.garage || []).filter((g) => g.phone === activeAcct.phone);
   const loy = loyaltyOf(state, activeAcct.phone);
   const memCode = 'CHB-' + (activeAcct.phone || '').replace(/\D/g, '').slice(-4) + '-' + String((activeAcct.id || 'x').replace(/\D/g, '').padStart(4, '7').slice(0, 4));
 
-  const addVeh = () => {
+  const addVeh = async () => {
     if (!acct) { toast('ابتدا وارد حساب خود شوید', 'error'); return; }
     if (!veh.brand.trim() || !veh.model.trim()) { toast('برند و مدل خودرو را وارد کنید', 'error'); return; }
-    update((s) => ({ ...s, garage: [...(s.garage || []), { id: uid(), phone: acct.phone, ...veh }] }));
+    if (!await act('addCar',{ vehicle:veh })) return;
     setVeh({ brand: '', model: '', year: '' });
     toast('خودرو به گاراژ من اضافه شد.');
   };
@@ -139,7 +128,7 @@ export default function Account() {
                     <span className="svc-ic"><Icon name="car" size={20} /></span>
                     <div><b>{g.brand} {g.model}</b><br /><small style={{ color: 'var(--muted)' }}>{g.year ? `سال ${toFa(g.year)}` : ''}</small></div>
                   </div>
-                  <button className="icon-btn" style={{ color: 'var(--red)' }} onClick={() => { update((s) => ({ ...s, garage: s.garage.filter((x) => x.id !== g.id) })); toast('خودرو حذف شد'); }} aria-label="حذف">
+                  <button className="icon-btn" style={{ color: 'var(--red)' }} onClick={() => { act('removeCar',{ id:g.id }, 'خودرو حذف شد.'); }} aria-label="حذف">
                     <Icon name="trash" size={17} />
                   </button>
                 </div>
@@ -186,7 +175,7 @@ export default function Account() {
                 const p = payStatus(o);
                 const isRejectedOrder = p?.status === 'rejected' || String(o.status || '').includes('رد شد');
                 const paidOrder = Boolean(o.paid || o.paymentRef || o.paidAt || (p?.kind === 'order' && p?.status === 'approved'));
-                const canPayOrder = !paidOrder && o.status !== 'لغو شده';
+                const canPayOrder = !o.legacyCheck && !paidOrder && o.status !== 'لغو شده';
                 return (
                   <div key={o.id} className="req-row">
                     <div>
@@ -203,10 +192,10 @@ export default function Account() {
                           {isRejectedOrder ? 'پرداخت آنلاین مجدد' : 'پرداخت فاکتور'}
                         </Link>
                       )}
-                      {p?.status === 'approved' && <Badge tone="green" dot>پرداخت تایید شد</Badge>}
-                      <Badge tone={o.status.includes('تحویل') || o.status.includes('آماده') ? 'green' : isRejectedOrder ? 'red' : 'gray'}>
+                      {!o.legacyCheck && p?.status === 'approved' && <Badge tone="green" dot>پرداخت تایید شد</Badge>}
+                      {o.legacyCheck ? <Badge tone="amber">در انتظار تطبیق بانکی</Badge> : <Badge tone={o.status?.includes('تحویل') || o.status?.includes('آماده') ? 'green' : isRejectedOrder ? 'red' : 'gray'}>
                         {isRejectedOrder ? 'رد شد — آماده پرداخت مجدد' : o.status}
-                      </Badge>
+                      </Badge>}
                     </div>
                   </div>
                 );
@@ -238,6 +227,7 @@ export default function Account() {
                     </div>
                     <div style={{ display: 'flex', gap: 12, alignItems: 'center', flexWrap: 'wrap' }}>
                       <b>{fmtToman(p.amount)}</b>
+                      {p.status === 'approved' && <Link className="btn btn-ghost btn-sm" to={p.kind === 'order' ? `/pay?order=${p.refId}` : `/pay?req=${p.refId}&kind=${p.kind}`}>مشاهده رسید</Link>}
                       {retryHref && <Link to={retryHref} className="btn btn-yellow btn-sm">پرداخت آنلاین مجدد</Link>}
                       <Badge tone={p.status === 'approved' ? 'green' : p.status === 'rejected' ? 'red' : 'amber'} dot>
                         {p.status === 'approved' ? 'تایید شد' : p.status === 'rejected' ? 'رد شد' : 'در انتظار تایید'}

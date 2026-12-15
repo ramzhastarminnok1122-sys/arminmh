@@ -9,13 +9,13 @@ const VEHICLE_AMP_MAP = [
   { keys: ['206', '207', 'رانا', 'ال90', 'ال 90', 'ال نود', 'تندر', 'برلیانس', 'جک j4'], amps: [55, 60], label: 'پژو ۲۰۶ / ۲۰۷ / رانا / ال۹۰' },
   { keys: ['405', 'پارس', 'پرشیا', 'سمند', 'سورن', 'دنا', 'تارا', 'شاهین', 'زانتیا'], amps: [66, 70, 74], label: 'پژو ۴۰۵ / پارس / سمند / دنا / شاهین / تارا' },
   { keys: ['نیسان', 'وانت', 'پیکان', 'مزدا', 'جک s5', 'تیگو', 'هایما', 'سراتو', 'النترا', 'توسان', 'اسپورتیج', 'سانتافه'], amps: [60, 66, 70, 74], label: 'شاسی‌بلند / کره‌ای / چینی / وانت' },
-  { keys: ['پرادو', 'لندکروز', 'هایلوکس', 'پاترول', 'رونیز', 'پیکاپ', 'ون'], amps: [74, 90], label: 'شاسی‌بلند دو دیفرانسیل / هایلوکس / لندکروزر' },
-  { keys: ['خاور', 'ایسوزو', 'کامیونت', 'مینی بوس', 'مینی‌بوس', 'ژنراتور'], amps: [90, 100], label: 'کامیونت / ایسوزو / خاور' },
-  { keys: ['کامیون', 'تریلی', 'کشنده', 'ولوو', 'اسکانیا', 'بنز', 'داف', 'اتوبوس', 'لودر', 'بیل', 'لنج', 'شناور', 'سنگین'], amps: [150, 200, 225], label: 'کامیون / تریلی / ماشین‌آلات سنگین / لنج' }
+  { keys: ['پرادو', 'لندکروز', 'هایلوکس', 'پاترول', 'رونیز', 'پیکاپ'], amps: [74], label: 'شاسی‌بلند دو دیفرانسیل / هایلوکس / لندکروزر' },
+  { keys: ['خاور', 'ایسوزو', 'کامیونت', 'مینی بوس', 'مینی‌بوس', 'ژنراتور'], amps: [], label: 'کامیونت / ایسوزو / خاور' },
+  { keys: ['کامیون', 'تریلی', 'کشنده', 'ولوو', 'اسکانیا', 'بنز', 'داف', 'اتوبوس', 'لودر', 'بیل', 'لنج', 'شناور', 'سنگین'], amps: [225], label: 'کامیون / تریلی / ماشین‌آلات سنگین / لنج' }
 ];
 
 const QUICK_QUESTIONS = [
-  'لیست قیمت باتری‌های آذر، کارپیل، کومهو و ای‌پلاس چنده؟',
+  'لیست قیمت باتری‌های آذر و کارپیل چنده؟',
   'ماشینم استارت نمی‌خوره، چقدر طول می‌کشه برسید؟',
   'تا مرز ریمدان هم ارسال و نصب رایگان دارید؟',
   'چطور چند تا باتری رو یکجا سفارش بدم؟'
@@ -42,8 +42,6 @@ function cleanQueryText(raw) {
     .replace(/[\u200c\u200b]/g, ' ')
     .replace(/باطری/g, 'باتری')
     .replace(/اذر/g, 'آذر')
-    .replace(/اي پلاس|ای پلاس|اپلاس|a plus|aplus/g, 'ای‌پلاس')
-    .replace(/کومهو|وایا|kumho/g, 'کومهو')
     .replace(/اشجع|carpile/g, 'کارپیل')
     .replace(/\s+/g, ' ')
     .trim();
@@ -66,13 +64,12 @@ export default function Chatbot() {
   const [showHub, setShowHub] = useState(false);
   const [input, setInput] = useState('');
   const [loading, setLoading] = useState(false);
-  const [onlineAiActive, setOnlineAiActive] = useState(false);
   const [msgs, setMsgs] = useState([
     {
       role: 'assistant',
       content:
         'سلام! 👋 من دستیار هوشمند «امداد باتری شبانه‌روزی ایرانیان» هستم.\n' +
-        'به تمام اطلاعات موجودی، قیمت روز باتری‌ها (آذر، کارپیل، کومهو و ای‌پلاس از ۵۰ تا ۲۲۵ آمپر)، امداد فوری در چابهار و مرز ریمدان و همه بخش‌ها مسلط هستم. سوالتان را راحت و محاوره‌ای بپرسید!',
+        'به تمام اطلاعات موجودی، قیمت روز باتری‌ها (آذر و کارپیل از ۵۰ تا ۲۲۵ آمپر)، امداد فوری در چابهار و مرز ریمدان و همه بخش‌ها مسلط هستم. سوالتان را راحت و محاوره‌ای بپرسید!',
       actions: [
         { label: '🔋 فروشگاه باتری', to: '/batteries' },
         { label: '⚡ درخواست امداد فوری', to: '/emergency' },
@@ -126,68 +123,6 @@ export default function Chatbot() {
   }, [msgs, open, loading, showHub]);
 
   // خلاصه کامل وضعیت زنده سامانه برای تغذیه به هوش مصنوعی آنلاین
-  const liveContextSummary = useMemo(() => {
-    const batLines = activeBatteries
-      .map((b) => `- ${b.brand} ${b.model} (${b.capacity} آمپر): ${b.price.toLocaleString('en-US')} تومان | گارانتی ${b.warranty} ماه | مناسب: ${b.suitable}`)
-      .join('\n');
-    return (
-      `شماره تماس امداد شبانه‌روزی (حمید): ${s.emergencyPhone || '0937 833 0096'}\n` +
-      `آدرس شعبه مرکزی: ${s.address || 'چابهار، کمربندی به سمت منطقه آزاد، بریدگی دوم'}\n` +
-      `ساعات کاری: شبانه‌روزی ۲۴ ساعته حتی تعطیلات\n` +
-      `پوشش امداد و ارسال رایگان: سراسر چابهار، منطقه آزاد، تیس، کنارک، دشتیاری و مرز ریمدان (ارسال باتری سنگین تا شعاع ۱۵۰ کیلومتری)\n` +
-      `${depositInfo} از طریق درگاه امن زیبال\n` +
-      `امکانات سامانه: فروشگاه باتری (خرید تکی یا افزودن چندتایی به صندوق باتری)، درخواست امداد ۳ مرحله‌ای با نقشه واقعی و GPS خودکار، درگاه پرداخت زیبال، حساب کاربری و گاراژ من (ذخیره خودروها و کارت باشگاه مشتریان)، پیگیری زنده کد درخواست و بخش نظرات مشتریان.\n` +
-      `لیست دقیق باتری‌های موجود:\n${batLines}`
-    );
-  }, [activeBatteries, s]);
-
-  // تشخیص هوشمند دکمه‌های میانبر متناسب با موضوع پیام کاربر یا پاسخ هوش مصنوعی
-  const inferSmartActions = (rawUserText, replyText = '') => {
-    const q = cleanQueryText(`${rawUserText} ${replyText}`);
-    const phone = s.emergencyPhone || '0937 833 0096';
-    const telHref = `tel:${normPhone(phone)}`;
-    const acts = [];
-    const add = (a) => {
-      if (!acts.some((x) => x.label === a.label)) acts.push(a);
-    };
-
-    if (q.includes('صندوق') || q.includes('چند تا') || q.includes('چندتا') || q.includes('صندوق')) {
-      add({ label: `🧰 باز کردن صندوق باتری${cartCount ? ` (${toFa(cartCount)})` : ''}`, event: 'open-cart' });
-    }
-    if (q.includes('باتری') || q.includes('قیمت') || q.includes('آمپر') || q.includes('کومهو') || q.includes('ای‌پلاس') || q.includes('آذر') || q.includes('کارپیل')) {
-      add({ label: '🔋 رفتن به فروشگاه باتری', to: '/batteries' });
-    }
-    if (q.includes('امداد') || q.includes('خوابیده') || q.includes('روشن') || q.includes('استارت') || q.includes('خراب') || q.includes('دینام')) {
-      add({ label: '⚡ ثبت درخواست امداد فوری', to: '/emergency' });
-      add({ label: `📞 تماس فوری: ${toFa(phone)}`, href: telHref });
-    }
-    if (q.includes('پرداخت') || q.includes('زیبال') || q.includes('درگاه') || q.includes('فاکتور') || q.includes('بیعانه')) {
-      add({ label: '💳 صفحه درگاه پرداخت', to: '/pay' });
-    }
-    if (q.includes('گاراژ') || q.includes('حساب') || q.includes('پروفایل') || q.includes('باشگاه') || q.includes('ثبت نام') || q.includes('ورود')) {
-      add({ label: '🚗 حساب کاربری و گاراژ من', to: '/account' });
-    }
-    if (q.includes('پیگیری') || q.includes('کد') || q.includes('کجاست')) {
-      add({ label: '📍 پیگیری وضعیت امداد', to: '/track' });
-    }
-    if (q.includes('نظر') || q.includes('رضایت') || q.includes('دیدگاه')) {
-      add({ label: '⭐ مشاهده و ثبت نظر', to: '/reviews' });
-    }
-    if (q.includes('ریمدان') || q.includes('کنارک') || q.includes('تیس') || q.includes('منطقه') || q.includes('آدرس')) {
-      add({ label: '🗺️ مناطق تحت پوشش', to: '/areas' });
-    }
-    if (q.includes('ضمانت') || q.includes('گارانتی') || q.includes('رایگان') || q.includes('مزایا')) {
-      add({ label: '✅ مزایای خرید و ضمانت‌ها', to: '/offers' });
-    }
-    if (acts.length === 0) {
-      add({ label: '🔋 فروشگاه باتری', to: '/batteries' });
-      add({ label: '⚡ درخواست امداد', to: '/emergency' });
-      add({ label: `📞 تماس: ${toFa(phone)}`, href: telHref });
-    }
-    return acts.slice(0, 4);
-  };
-
-  // موتور محاوره‌ای فارسی با درک کامل همه بخش‌ها (پشتیبان آنی در صورت عدم تنظیم کلید API خارجی)
   const buildConversationalReply = (rawText) => {
     const q = cleanQueryText(rawText);
     const phone = s.emergencyPhone || '0937 833 0096';
@@ -244,34 +179,18 @@ export default function Chatbot() {
       };
     }
 
-    // ۵. برندهای جدید کومهو و ای‌پلاس + آذر و کارپیل
-    if (q.includes('کومهو') || q.includes('ای‌پلاس')) {
-      const list = activeBatteries.filter((b) =>
-        (q.includes('کومهو') && b.brand.includes('کومهو')) ||
-        (q.includes('ای‌پلاس') && b.brand.includes('ای‌پلاس'))
-      );
-      const shown = list.length ? list : activeBatteries.filter((b) => b.brand.includes('کومهو') || b.brand.includes('ای‌پلاس'));
-      return {
-        content:
-          'موجودی باتری‌های جدید فروشگاه با ارسال، نصب و تست دینام رایگان:\n\n' +
-          shown.map((b) => `• ${b.brand} — ${b.model}: ${fmtToman(b.price)} (${toFa(b.warranty)} ماه گارانتی)`).join('\n'),
-        actions: [
-          { label: '🔋 مشاهده و خرید در فروشگاه', to: '/batteries' },
-          { label: '🧰 باز کردن صندوق باتری', event: 'open-cart' }
-        ]
-      };
-    }
-
     // ۶. استعلام دقیق آمپراژ (۵۰ تا ۲۲۵ آمپر)
-    const ampMatches = [...q.matchAll(/\b(50|55|60|66|70|74|90|100|150|200|225)\b/g)].map((m) => Number(m[1]));
+    const ampMatches = [...q.matchAll(/\b(50|55|60|66|70|74|225)\b/g)].map((m) => Number(m[1]));
     if (ampMatches.length > 0) {
       const uniqueAmps = [...new Set(ampMatches)];
-      const found = activeBatteries.filter((b) => uniqueAmps.includes(Number(b.capacity)));
+      const found = activeBatteries.filter((b) => uniqueAmps.includes(Number(b.capacity)) &&
+        (!q.includes('آذر') || b.brand.includes('آذر')) && (!q.includes('کارپیل') || b.brand.includes('کارپیل')));
+      if (!found.length) return { content:'این مدل برای فروش موجود نیست. فهرست باتری‌ها را ببینید یا تماس بگیرید.', actions:[{label:'فروشگاه',to:'/batteries'}] };
       if (found.length > 0) {
         const lines = found.map((b) => `• ${b.brand} (${b.model}): ${fmtToman(b.price)} — ${toFa(b.warranty)} ماه گارانتی`);
         return {
           content:
-            `قیمت روز باتری ${uniqueAmps.map((a) => toFa(a)).join(' و ')} آمپر در انبار:\n\n` +
+            `قیمت روز باتری ${[...new Set(found.map(b=>b.capacity))].map((a) => toFa(a)).join(' و ')} آمپر در انبار:\n\n` +
             lines.join('\n') +
             '\n\n✅ به همراه ارسال، نصب و تست دینام رایگان در چابهار و مرز ریمدان.',
           actions: [
@@ -283,14 +202,16 @@ export default function Chatbot() {
       }
     }
 
+    if (/\b\d{2,3}\s*آمپر/.test(q)) return { content:'این آمپر در فهرست فروش نیست.', actions:[{label:'مشاهدهٔ فهرست',to:'/batteries'}] };
     // ۷. تشخیص هوشمند خودرو
     for (const group of VEHICLE_AMP_MAP) {
       if (group.keys.some((k) => q.includes(k))) {
         const recommended = activeBatteries.filter((b) => group.amps.includes(Number(b.capacity)));
+        if (!recommended.length) return { content:'برای بررسی سازگاری باتری با خودرو، لطفاً با ما تماس بگیرید.', actions:[{label:'تماس با امداد',href:telHref}] };
         const lines = recommended.slice(0, 7).map((b) => `• ${b.brand} ${toFa(b.capacity)} آمپر: ${fmtToman(b.price)}`);
         return {
           content:
-            `برای «${group.label}» باتری‌های ${group.amps.map((a) => toFa(a)).join(' یا ')} آمپر بهترین گزینه هستند:\n\n` +
+            `برای «${group.label}» باتری‌های ${[...new Set(recommended.map(b => b.capacity))].map((a) => toFa(a)).join(' یا ')} آمپر بهترین گزینه هستند:\n\n` +
             lines.join('\n') +
             '\n\nمی‌توانید مستقیم از فروشگاه سفارش دهید یا اگر خودرویتان خاموش شده درخواست اعزام فوری ثبت کنید.',
           actions: [
@@ -395,13 +316,14 @@ export default function Chatbot() {
 
     // ۱۴. استعلام کلی قیمت باتری
     if (q.includes('قیمت') || q.includes('لیست') || q.includes('چنده') || q.includes('چند') || q.includes('باتری')) {
-      const minP = activeBatteries.length ? Math.min(...activeBatteries.map((b) => b.price)) : 5350000;
-      const maxP = activeBatteries.length ? Math.max(...activeBatteries.map((b) => b.price)) : 26300000;
+      if (!activeBatteries.length) return { content:'در حال حاضر باتری موجود نیست. برای مشاوره تماس بگیرید.', actions:[{label:'تماس با امداد',href:telHref}] };
+      const minP = Math.min(...activeBatteries.map((b) => b.price));
+      const maxP = Math.max(...activeBatteries.map((b) => b.price));
       return {
         content:
-          `عرضه مستقیم ${toFa(activeBatteries.length)} مدل باتری آکبند «آذر»، «کارپیل (اشجع)»، «کومهو (وایا باتری)» و «ای‌پلاس (دورنا باتری)» از ۵۰ تا ۲۲۵ آمپر:\n\n` +
-          `• شروع قیمت سواری (۵۰ آمپر): از ${fmtToman(minP)}\n` +
-          `• باتری‌های سنگین و تریلی تا ۲۲۵ آمپر: تا ${fmtToman(maxP)}\n\n` +
+          `عرضه مستقیم ${toFa(activeBatteries.length)} مدل باتری آکبند از فهرست آذر و کارپیل (اشجع):\n\n` +
+          `• کمترین قیمت موجود: ${fmtToman(minP)}\n` +
+          `• بیشترین قیمت موجود: ${fmtToman(maxP)}\n\n` +
           '✅ به همراه ارسال، نصب و تست دینام رایگان در چابهار و مرز ریمدان! نام خودرو یا آمپر مورد نظرتان را بنویسید تا دقیق بگویم.',
         actions: [
           { label: '🔋 مشاهده کامل فروشگاه', to: '/batteries' },
@@ -454,26 +376,6 @@ export default function Chatbot() {
     setShowHub(false);
     setLoading(true);
 
-    // تلاش اول: هوش مصنوعی متفکر آنلاین (/api/ai-chat) — در صورت نبود کلید API بدون مکث روی موتور محاوره‌ای هوشمند سوییچ می‌شود
-    try {
-      const r = await fetch('/api/ai-chat', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          messages: nextHistory.map((m) => ({ role: m.role, content: m.content })),
-          contextSummary: liveContextSummary
-        })
-      });
-      const data = await r.json();
-      if (data?.ok && data.reply) {
-        setOnlineAiActive(true);
-        const actions = inferSmartActions(text, data.reply);
-        setMsgs((prev) => [...prev, { role: 'assistant', content: data.reply, actions }]);
-        setLoading(false);
-        return;
-      }
-    } catch {}
-
     const localReply = buildConversationalReply(text);
     setMsgs((prev) => [...prev, { role: 'assistant', content: localReply.content, actions: localReply.actions }]);
     setLoading(false);
@@ -493,7 +395,7 @@ export default function Chatbot() {
               </b>
               <small style={{ color: 'rgba(255,255,255,0.92)', fontSize: '0.73rem', display: 'flex', alignItems: 'center', gap: 5 }}>
                 <i className="chatbot-online-dot" />
-                {onlineAiActive ? 'متصل به هوش مصنوعی آنلاین' : 'پاسخگویی آنی • موجودی و راهنمای کامل'}
+                {'پاسخگویی آنی • موجودی و راهنمای کامل'}
               </small>
             </div>
           </div>

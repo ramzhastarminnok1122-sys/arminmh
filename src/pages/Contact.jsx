@@ -5,12 +5,12 @@ import { cn, isMobile, normPhone, toFa, uid, telHref, waHref } from '../lib/util
 import { persistCustomerRecord } from '../lib/customerRecords';
 
 export default function Contact() {
-  const { state, update, toast } = useStore();
+  const { state, customer, toast } = useStore();
   const s = state.settings;
-  const [form, setForm] = useState({ name: '', phone: '', text: '' });
+  const [form, setForm] = useState({ name: customer?.name || '', phone: customer?.phone || '', text: '' });
   const [touched, setTouched] = useState(false);
   const [submitting, setSubmitting] = useState(false);
-  const valid = form.name.trim().length >= 3 && isMobile(form.phone) && form.text.trim().length >= 10;
+  const valid = form.name.trim().length >= 3 && (!!customer || isMobile(form.phone)) && form.text.trim().length >= 10;
 
   const send = async () => {
     if (!navigator.onLine) {
@@ -21,9 +21,8 @@ export default function Contact() {
     setSubmitting(true);
     const message = { id: uid(), name: form.name.trim(), phone: normPhone(form.phone), text: form.text.trim() };
     try {
-      const saved = await persistCustomerRecord('message', message);
-      update((st) => ({ ...st, messages: [saved, ...(st.messages || []).filter((x) => x.id !== saved.id)] }));
-      setForm({ name: '', phone: '', text: '' }); setTouched(false);
+      await persistCustomerRecord('message', message);
+      setForm({ name: customer?.name || '', phone: customer?.phone || '', text: '' }); setTouched(false);
       toast('پیام شما با تأیید سرور ثبت شد؛ در اولین فرصت تماس می‌گیریم.');
     } catch (error) {
       toast(error.message || 'سرور ثبت پیام را تأیید نکرد؛ پیام ذخیره نشده است.', 'error');
@@ -68,10 +67,10 @@ export default function Contact() {
             <p style={{ color: 'var(--muted)', fontSize: '.88rem', marginBottom: 18 }}>سؤال، پیشنهاد یا انتقاد — همه خوانده می‌شود.</p>
             <div className="form-grid">
               <Field label="نام شما" error={touched && form.name.trim().length < 3 && 'نام را کامل بنویسید'}>
-                <input className={cn('input', touched && form.name.trim().length < 3 && 'err')} value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
+                <input className={cn('input', touched && form.name.trim().length < 3 && 'err')} readOnly={!!customer} value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
               </Field>
-              <Field label="شماره موبایل" error={touched && !isMobile(form.phone) && 'شماره معتبر وارد کنید'}>
-                <input className={cn('input', touched && !isMobile(form.phone) && 'err')} value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} placeholder="0912 345 6789" />
+              <Field label="شماره موبایل" error={touched && !(!!customer || isMobile(form.phone)) && 'شماره معتبر وارد کنید'}>
+                <input className={cn('input', touched && !(!!customer || isMobile(form.phone)) && 'err')} readOnly={!!customer} value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} placeholder="0912 345 6789" />
               </Field>
               <Field label="پیام شما" className="span2" error={touched && form.text.trim().length < 10 && 'پیام را کامل‌تر بنویسید'}>
                 <textarea className={cn('input', touched && form.text.trim().length < 10 && 'err')} rows={4} value={form.text} onChange={(e) => setForm({ ...form, text: e.target.value })} />

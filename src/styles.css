@@ -5033,3 +5033,28 @@ body.chatbot-is-open .speed-dial {
     text-align: left;
   }
 }
+
+/* ورود مشترک مشتری و کارکنان */
+.secure-entry,.secure-loading{min-height:73svh;display:grid;place-items:center;padding:32px 16px 108px;color:#0c2142;background:linear-gradient(165deg,#e7effe 0,#f5f7fb 56%)}
+.secure-loading{align-content:center;gap:18px;text-align:center}
+.secure-card{width:min(100%,438px);background:white;border:1px solid #d9e3f3;border-radius:24px;padding:clamp(20px,5vw,34px);box-shadow:0 16px 56px #10387315}
+.secure-title,.secure-title span{display:flex;align-items:center;gap:10px;font-weight:900}
+.secure-title span{justify-content:center;background:#ffbe22;border-radius:12px;width:40px;height:40px}
+.secure-card h1{font-size:1.44rem;margin:26px 0 10px}
+.secure-card p{color:#4d607b;line-height:1.95;font-size:.93rem;margin-bottom:14px}
+.secure-card label{font-size:.92rem;font-weight:750;display:block;margin:14px 0}
+.secure-card .input{margin-top:7px;font-size:16px;min-height:48px;width:100%}
+.secure-card .otp-field{font-size:22px;text-align:center;letter-spacing:7px;font-weight:800}
+.secure-card .btn{width:100%;min-height:48px;margin-top:8px}
+.secure-card .btn:disabled,.secure-actions button:disabled{opacity:.62}
+.secure-actions,.secure-card footer{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;font-size:.85rem;font-weight:700;color:var(--brand)}
+.secure-actions button,.secure-card footer a{min-height:44px;display:inline-flex;align-items:center;color:#174da0}
+.secure-card footer{border-top:1px solid #e4eaf4;margin-top:16px;padding-top:8px}
+.secure-card footer a:last-child,.secure-error{color:#ab1533}
+.secure-error{background:#fff0f3;border-radius:10px;padding:11px;font-size:.9rem;margin-block:14px}
+.stock-line,.secure-options{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-block:14px}
+.secure-row,.stock-line{border-top:1px solid var(--line);padding-block:15px;overflow-wrap:anywhere}
+.secure-row{display:grid;gap:6px;font-size:.93rem;line-height:1.9}
+.stock-line>div{flex:1 1 160px}.stock-line>img{object-fit:contain}
+.stock-line select,.secure-options select{width:auto;max-width:100%;min-width:136px}
+.secure-options .chip{min-height:44px}

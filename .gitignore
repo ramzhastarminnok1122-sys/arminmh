@@ -1,5 +1,4 @@
 node_modules/
-package-lock.json
 dist-single/
 data/
 *.local
@@ -10,4 +9,6 @@ o-*.png
 f-*.png
 امداد-باتری-چابهار.html
 .env
+.env.*
+*.bak
 liara-build/

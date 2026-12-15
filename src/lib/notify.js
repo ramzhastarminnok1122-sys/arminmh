@@ -1,31 +1,3 @@
-/* ===== اعلان‌های صاحب‌کار =====
-   دو مسیر:
-   1) ntfy — رایگان و بدون سرور؛ نوتیف مستقیم روی گوشی صاحب‌کار (اپ ntfy).
-   2) پیامک — از طریق تابع سروری api/sms.js (کاوه‌نگار) هنگام دیپلوی روی Vercel.
-   هر دو «بی‌صدا» شکست می‌خورند تا هرگز تجربه مشتری خراب نشود. */
-
-const endpoint = (s) => (s?.settings?.notify?.ntfyTopic || '').trim();
-
-export async function notifyOwner(state, { title, body }) {
-  const s = state?.settings?.notify || {};
-  const jobs = [];
-  if (endpoint(state)) {
-    jobs.push(fetch('https://ntfy.sh', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ topic: endpoint(state), title, message: body, tags: ['battery', 'bell'], priority: 'high' })
-    }).catch(() => {}));
-  }
-  if (s.smsEnabled && (s.ownerPhone || '').trim()) {
-    jobs.push(fetch('/api/sms', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ to: (s.ownerPhone || '').trim(), message: `${title}\n${body}` })
-    }).catch(() => {}));
-  }
-  if (jobs.length) await Promise.all(jobs).catch(() => {});
-}
-
 /* ===== کمک‌کارهای اعلان مرورگر برای پنل صاحب‌کار ===== */
 export function beep() {
   try {

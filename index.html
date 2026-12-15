@@ -8,7 +8,7 @@
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <meta name="apple-mobile-web-app-title" content="امداد باتری ایرانیان" />
-    <meta name="description" content="امداد باتری ایرانیان — خدمات شبانه‌روزی باتری در چابهار، کنارک، منطقه آزاد و مرز ریمدان؛ اعزام فوری زیر ۲۰ دقیقه، ارسال و نصب رایگان باتری سبک و سنگین با گارانتی معتبر شرکتی." />
+    <meta name="description" content="امداد باتری ایرانیان — خدمات شبانه‌روزی باتری در چابهار، کنارک، منطقه آزاد و مرز ریمدان؛ ثبت درخواست امداد، ارسال و نصب رایگان باتری سبک و سنگین با گارانتی معتبر شرکتی." />
     <link rel="manifest" href="/manifest.webmanifest" />
     <link rel="icon" type="image/png" href="/assets/images/speed-dial-icon.png" />
     <link rel="apple-touch-icon" href="/assets/images/speed-dial-icon.png" />
@@ -17,19 +17,7 @@
       html, body { background-color: #f4f6fa; color: #0b101b; margin: 0; padding: 0; }
       .slide-corner-cta { display: none !important; }
     </style>
-    <script>
-      (function(){
-        try {
-          if (window.caches && localStorage.getItem('chb_sw_purged') !== '18') {
-            localStorage.setItem('chb_sw_purged', '18');
-            caches.keys().then(function(ks){
-              ks.forEach(function(k){ caches.delete(k); });
-            });
-          }
-        } catch(e){}
-      })();
-    </script>
-    <script src="/registerSW.js?v=18.0" defer></script>
+    <script src="/registerSW.js?v=18.7" defer></script>
   </head>
   <body>
     <div id="root"></div>

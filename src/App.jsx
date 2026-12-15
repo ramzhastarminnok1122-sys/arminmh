@@ -31,6 +31,7 @@ import ReviewsAdmin from './pages/admin/ReviewsAdmin';
 import PaymentsAdmin from './pages/admin/Payments';
 import Customers from './pages/admin/Customers';
 import GalleryAdmin from './pages/admin/GalleryAdmin';
+import Inventory from './pages/admin/Inventory';
 import Crud from './pages/admin/Crud';
 
 function ScrollTop() {
@@ -83,7 +84,7 @@ export default function App() {
           <Route path="offers" element={<Crud moduleKey="offers" />} />
           <Route path="banners" element={<Crud moduleKey="banners" />} />
           <Route path="slides" element={<Crud moduleKey="slides" />} />
-          <Route path="pricing" element={<Crud moduleKey="batteries" />} />
+          <Route path="pricing" element={<Inventory />} />
           <Route path="gallery" element={<GalleryAdmin />} />
           <Route path="technicians" element={<Crud moduleKey="technicians" />} />
           <Route path="areas" element={<Crud moduleKey="areas" />} />

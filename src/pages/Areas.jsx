@@ -1,3 +1,4 @@
+import { customer } from '../lib/api';
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useStore } from '../lib/store';
@@ -7,7 +8,7 @@ import { toFa } from '../lib/utils';
 
 const prefillStorageKey = () => {
   try {
-    const account = JSON.parse(localStorage.getItem('chb_customer') || 'null');
+    const account = customer();
     const identity = account && (account.id || account.phone);
     return identity ? `chb_prefill_loc:${encodeURIComponent(String(identity))}` : 'chb_prefill_loc:guest';
   } catch {
@@ -83,7 +84,7 @@ export default function Areas() {
           <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
             <Icon name="truck" size={20} />
             <span>
-              <b>ناوگان سنگین، تریلی و جاده‌ای:</b> ارسال باتری‌های ۹۰ تا ۲۲۵ آمپر تا شعاع ۱۵۰ کیلومتری و مرز ریمدان انجام می‌شود.
+              <b>ناوگان سنگین، تریلی و جاده‌ای:</b> ارسال باتری ۲۲۵ آمپر کارپیل تا شعاع ۱۵۰ کیلومتری و مرز ریمدان انجام می‌شود.
             </span>
           </div>
           <Btn href={`tel:${s.emergencyPhone.replace(/\s/g, '')}`} variant="primary" size="sm" icon="phone">

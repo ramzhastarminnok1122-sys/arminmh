@@ -3,11 +3,10 @@ import { createPortal } from 'react-dom';
 import { useSearchParams, useNavigate } from 'react-router-dom';
 import { useStore } from '../lib/store';
 import { Btn, Icon, Badge, Empty } from '../components/ui';
-import { cn, toFa, fmtToman, uid, dt, getBestTech, telHref } from '../lib/utils';
-import { notifyOwner, fmMoney } from '../lib/notify';
+import { cn, toFa, fmtToman, dt, telHref } from '../lib/utils';
 
 export default function Pay() {
-  const { state, isLoaded, update, toast } = useStore();
+  const { state, customer:activeCustomer, isLoaded, POST, toast } = useStore();
   const [sp, setSp] = useSearchParams();
   const nav = useNavigate();
   const verifyHandledRef = useRef('');
@@ -28,11 +27,24 @@ export default function Pay() {
   const isVerifyPending = sp.get('verify') === '1' || rawSearch.get('verify') === '1';
 
   const order = paramOrder ? (state.orders || []).find((o) => o.id === paramOrder) : null;
-  const req = paramReq ? (state.requests || []).find((r) => r.code === paramReq) : null;
+  const req = !paramOrder && paramReq ? (state.requests || []).find((r) => r.code === paramReq) : null;
   const kind = order ? 'order' : paramKind === 'deposit' && req ? 'deposit' : req ? 'service' : null;
 
   const [gatewayModal, setGatewayModal] = useState(null); // null | 'connecting' | 'success'
   const [lastRefCode, setLastRefCode] = useState('');
+  const [checking, setChecking] = useState(false);
+  const pending = state.pending.find(i => i.refId === (order?.id || req?.code) && i.kind === kind);
+  const checkPayment = async () => {
+    if (!pending || checking) return;
+    setChecking(true);
+    try {
+      const {data} = await POST('zibal/verify',{trackId:pending.trackId});
+      if (data.status === 'approved') toast('پرداخت تأیید شد. رسید شما آماده است.');
+      else if (data.status === 'failed') toast('بانک تراکنش قبلی را ناموفق اعلام کرد.', 'error');
+      else toast('هنوز تأیید نهایی نرسیده است. اگر پول کسر شد دوباره پرداخت نکنید.', 'error');
+    } catch (e) { toast(e.message,'error'); }
+    finally { setChecking(false); }
+  };
 
   const dep = state.settings?.deposit || { enabled: true, amount: 80000 };
   const depStandardAmount = Number(dep.amount || 80000);
@@ -42,7 +54,7 @@ export default function Pay() {
 
   // تشخیص دقیق بیعانه واقعاً پرداخت‌شده (بدون فرض پرداخت خودکار)
   const depApproved = Boolean(
-    req?.deposit?.status === 'approved' ||
+    ['approved','paid'].includes(req?.deposit?.status) ||
     req?.deposit?.paid === true ||
     (state.payments || []).some(
       (p) => p.kind === 'deposit' && p.refId === req?.code && (p.status === 'approved' || p.paid === true)
@@ -55,7 +67,7 @@ export default function Pay() {
   ));
   const hasServiceReport = Boolean(req?.report && req.report.price != null && Number(req.report.price) >= 0);
 
-  // محاسبه دقیق مبالغ فاکتور، کسر بیعانه پرداخت‌شده و کد تخفیف
+  // محاسبه دقیق مبالغ فاکتور، کسر بیعانه پرداخت‌شده
   let rawAmount = 0;
   let deductedDeposit = 0;
   let label = '';
@@ -86,196 +98,20 @@ export default function Pay() {
   const amount = amountAfterDeposit;
 
   useEffect(() => {
-    if (!isLoaded) return;
-    const urlSearch = new URLSearchParams(window.location.search);
-    const isVerify = sp.get('verify') === '1' || urlSearch.get('verify') === '1';
-    const success = sp.get('success') === '1' || urlSearch.get('success') === '1';
-    const trackId = sp.get('trackId') || urlSearch.get('trackId');
-    const orderId = sp.get('orderId') || urlSearch.get('orderId') || paramOrder || paramReq;
-    const vKind = sp.get('kind') || urlSearch.get('kind') || (paramOrder ? 'order' : 'service');
-
-    if (!isVerify || !trackId) return;
-    const verifyKey = `${vKind}:${orderId}:${trackId}`;
-    if (verifyHandledRef.current === verifyKey) return;
-    verifyHandledRef.current = verifyKey;
-
-    const restoreCleanParams = () => {
-      const cleanParams = {};
-      if (vKind === 'order' && orderId) {
-        cleanParams.order = orderId;
-      } else if (orderId) {
-        cleanParams.req = orderId;
-        if (vKind === 'deposit') cleanParams.kind = 'deposit';
-      }
-      setSp(cleanParams, { replace: true });
-      if (window.location.search) {
-        const hashPart = window.location.hash.split('?')[0];
-        const qs = new URLSearchParams(cleanParams).toString();
-        window.history.replaceState({}, '', window.location.pathname + hashPart + (qs ? '?' + qs : ''));
-      }
-    };
-
-    if (!success) {
-      restoreCleanParams();
-      toast('پرداخت توسط کاربر لغو شد یا ناموفق بود؛ می‌توانید مجدداً تلاش کنید.', 'error');
-      return;
-    }
-
-    setGatewayModal('connecting');
-    fetch('/api/zibal/verify', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ trackId })
-    })
-      .then((r) => r.json())
-      .then((res) => {
-        if (res.ok) {
-          const refStr = String(res.data?.refNumber || trackId);
-          setLastRefCode(refStr);
-          setGatewayModal('success');
-
-          update((s) => {
-            const ns = { ...s };
-            const nowTs = Date.now();
-            const bestTech = getBestTech(s);
-            let title = '';
-            let body = '';
-            let recLabel = '';
-            let recName = '';
-            let recPhone = '';
-            const verifiedToman = res.data?.amount ? Math.round(Number(res.data.amount) / 10) : amount;
-
-            if (vKind === 'order' && orderId) {
-              ns.orders = (ns.orders || []).map((o) => {
-                if (o.id === orderId) {
-                  recLabel = `سفارش باتری — ${o.batteryLabel}`;
-                  recName = o.name;
-                  recPhone = o.phone;
-                  const finalToman = verifiedToman || Number(o.price || 0);
-                  title = '💰 پرداخت سفارش باتری';
-                  body = 'سفارش ' + (o.batteryLabel || '') + ' پرداخت شد.\nمبلغ: ' + fmMoney(finalToman) + ' تومان\nمشتری: ' + o.name + ' (' + o.phone + ')';
-
-                  if (bestTech && bestTech.phone) {
-                    fetch('/api/sms', {
-                      method: 'POST',
-                      headers: { 'Content-Type': 'application/json' },
-                      body: JSON.stringify({
-                        to: bestTech.phone,
-                        template: 'tech-order-alert',
-                        token: o.phone,
-                        token2: (o.batteryLabel || '').replace(/\s+/g, '_').substring(0, 20),
-                        token3: String(finalToman)
-                      })
-                    }).catch(() => {});
-                  }
-
-                  return {
-                    ...o,
-                    paid: true,
-                    status: o.status === 'تحویل و نصب شد' || o.deliveredAt ? o.status : 'پرداخت شد — در حال آماده‌سازی',
-                    paymentRef: refStr,
-                    paidAt: nowTs,
-                    technicianId: bestTech?.id || o.technicianId,
-                    updatedAt: nowTs
-                  };
-                }
-                return o;
-              });
-            } else if (vKind === 'deposit' && orderId) {
-              const targetCode = String(orderId).toUpperCase();
-              ns.requests = (ns.requests || []).map((r) => {
-                if (r.code === targetCode) {
-                  recLabel = `بیعانه حضور امدادگر — پرونده ${r.code}`;
-                  recName = r.name;
-                  recPhone = r.phone;
-                  const finalToman = verifiedToman || Number(r.deposit?.amount || depStandardAmount);
-                  title = '🛡 بیعانه امداد پرداخت شد';
-                  body = 'مشتری: ' + r.name + ' (' + r.phone + ')\nکد پیگیری: ' + r.code + '\nماشین: ' + (r.vehicle?.brand || '') + ' ' + (r.vehicle?.model || '') + '\nمبلغ: ' + fmMoney(finalToman) + ' تومان';
-
-                  const assignedTech = (s.technicians || []).find((t) => t.id === r.technicianId && t.online) || bestTech;
-                  if (assignedTech && assignedTech.phone) {
-                    fetch('/api/sms', {
-                      method: 'POST',
-                      headers: { 'Content-Type': 'application/json' },
-                      body: JSON.stringify({
-                        to: assignedTech.phone,
-                        template: 'tech-alert',
-                        token: r.phone,
-                        token2: ((r.vehicle?.brand || '') + '-' + (r.vehicle?.model || '')).replace(/\s+/g, '_').substring(0, 20),
-                        token3: r.code.replace(/-/g, '')
-                      })
-                    }).catch(() => {});
-                  }
-
-                  return {
-                    ...r,
-                    technicianId: r.technicianId || assignedTech?.id || null,
-                    status: r.status === 'new' && assignedTech ? 'assigned' : r.status,
-                    deposit: { ...(r.deposit || {}), status: 'approved', paid: true, amount: finalToman, ref: refStr },
-                    updatedAt: nowTs
-                  };
-                }
-                return r;
-              });
-            } else if (vKind === 'service' && orderId) {
-              const targetCode = String(orderId).toUpperCase();
-              ns.requests = (ns.requests || []).map((r) => {
-                if (r.code === targetCode) {
-                  recLabel = `فاکتور نهایی امداد — پرونده ${r.code}`;
-                  recName = r.name;
-                  recPhone = r.phone;
-                  const finalToman = verifiedToman || Number(r.report?.price || 0);
-                  title = '⚡ تسویه فاکتور امداد';
-                  body = 'مشتری: ' + r.name + ' (' + r.phone + ')\nکد: ' + r.code + '\nمبلغ: ' + fmMoney(finalToman) + ' تومان';
-                  return { ...r, invoicePaid: true, invoiceRejected: false, paymentRef: refStr, paidAt: nowTs, updatedAt: nowTs };
-                }
-                return r;
-              });
-            }
-
-            if (orderId) {
-              const normRef = vKind === 'order' ? orderId : String(orderId).toUpperCase();
-              const alreadyRecorded = (ns.payments || []).some(
-                (p) => p.kind === vKind && p.refId === normRef && (p.trackId === String(trackId) || p.refCode === refStr)
-              );
-              if (!alreadyRecorded) {
-                const payEntry = {
-                  id: uid(),
-                  kind: vKind,
-                  refId: normRef,
-                  label: recLabel || label || 'پرداخت آنلاین زیبال',
-                  name: recName || name || 'مشتری',
-                  phone: recPhone || phone || '',
-                  amount: verifiedToman || amount,
-                  refCode: refStr,
-                  trackId: String(trackId),
-                  gateway: 'zibal',
-                  paid: true,
-                  status: 'approved',
-                  at: nowTs,
-                  updatedAt: nowTs
-                };
-                ns.payments = [payEntry, ...(ns.payments || [])];
-              }
-            }
-
-            if (title) notifyOwner(ns, { title, body });
-            return ns;
-          });
-
-          restoreCleanParams();
-        } else {
-          setGatewayModal(null);
-          restoreCleanParams();
-          toast('پرداخت تایید نشد (احتمالاً قبلاً تایید شده یا تراکنش نامعتبر است).', 'error');
-        }
-      })
-      .catch(() => {
-        setGatewayModal(null);
-        restoreCleanParams();
-        toast('خطا در ارتباط با سرور هنگام تایید پرداخت.', 'error');
-      });
-  }, [isLoaded]);
+    const result = sp.get('result');
+    if (!result || !kind || verifyHandledRef.current) return;
+    verifyHandledRef.current = result;
+    const receipt = state.payments.find(p => p.kind === kind && p.refId === (order?.id || req?.code) && p.status === 'approved');
+    if (receipt && !order?.legacyCheck && !req?.legacyCheck) {
+      setLastRefCode(String(receipt.refCode || ''));
+      setGatewayModal('success');
+    } else if (result === 'failed') {
+      toast('درگاه پرداخت را ناموفق اعلام کرد. فاکتور شما محفوظ است.', 'error');
+    } else toast('وضعیت پرداخت هنوز قطعی نیست. دوباره پرداخت نکنید و با پشتیبانی تماس بگیرید.','error');
+    const next = new URLSearchParams(sp);
+    next.delete('result');
+    setSp(next, { replace:true });
+  }, [sp,kind,order,req,state.payments]);
 
   const existing = useMemo(() => {
     if (order) {
@@ -337,17 +173,15 @@ export default function Pay() {
     return (state.payments || []).find((p) => p.kind === kind && p.refId === targetId && p.status === 'rejected') || null;
   }, [state.payments, order, req, kind]);
 
-  let activeCustomer = null;
-  try { activeCustomer = JSON.parse(localStorage.getItem('chb_customer') || 'null'); } catch { activeCustomer = null; }
   const customerPhoneKey = String(activeCustomer?.phone || '').replace(/\D/g, '');
-  const openPayOrders = customerPhoneKey ? (state.orders || []).filter((o) => String(o.phone || '').replace(/\D/g, '') === customerPhoneKey && !o.paid && !o.paymentRef && !o.paidAt && !(state.payments || []).some((p) => p.kind === 'order' && p.refId === o.id && p.status === 'approved')) : [];
+  const openPayOrders = customerPhoneKey ? (state.orders || []).filter((o) => String(o.phone || '').replace(/\D/g, '') === customerPhoneKey && !o.legacyCheck && !o.paid && !o.paymentRef && !o.paidAt && !(state.payments || []).some((p) => p.kind === 'order' && p.refId === o.id && p.status === 'approved')) : [];
   const openPayDeposits = customerPhoneKey ? (state.requests || []).filter((r) => {
     const pending = r.deposit?.status === 'pending' || r.deposit?.status === 'rejected';
     const amount = r.deposit && r.deposit.amount != null ? Number(r.deposit.amount) : depStandardAmount;
     const approved = r.deposit?.status === 'approved' || r.deposit?.status === 'paid' || r.deposit?.status === 'waived' || r.deposit?.paid || (state.payments || []).some((p) => p.kind === 'deposit' && p.refId === r.code && p.status === 'approved');
-    return String(r.phone || '').replace(/\D/g, '') === customerPhoneKey && pending && !approved && amount > 0;
+    return String(r.phone || '').replace(/\D/g, '') === customerPhoneKey && !r.legacyCheck && pending && !approved && amount > 0;
   }) : [];
-  const openPayInvoices = customerPhoneKey ? (state.requests || []).filter((r) => { const paidDep = r.deposit?.paid || r.deposit?.status === 'approved' || r.deposit?.status === 'paid'; const depositAmount = r.deposit && r.deposit.amount != null ? Number(r.deposit.amount) : depStandardAmount; const due = Math.max(0, Number(r.report?.price || 0) - (paidDep ? depositAmount : 0)); return String(r.phone || '').replace(/\D/g, '') === customerPhoneKey && r.report && due > 0 && !r.invoicePaid && !((state.payments || []).some((p) => p.kind === 'service' && p.refId === r.code && p.status === 'approved')); }) : [];
+  const openPayInvoices = customerPhoneKey ? (state.requests || []).filter((r) => { const paidDep = r.deposit?.paid || r.deposit?.status === 'approved' || r.deposit?.status === 'paid'; const depositAmount = r.deposit && r.deposit.amount != null ? Number(r.deposit.amount) : depStandardAmount; const due = Math.max(0, Number(r.report?.price || 0) - (paidDep ? depositAmount : 0)); return String(r.phone || '').replace(/\D/g, '') === customerPhoneKey && !r.legacyCheck && r.report && due > 0 && !r.invoicePaid && !((state.payments || []).some((p) => p.kind === 'service' && p.refId === r.code && p.status === 'approved')); }) : [];
 
   if (!isLoaded && (paramOrder || paramReq || isVerifyPending || !kind)) {
     return (
@@ -359,6 +193,19 @@ export default function Pay() {
     );
   }
 
+  if (order?.legacyCheck || req?.legacyCheck) return (
+    <div className="page pay-page"><div className="container" style={{maxWidth:700}}>
+      <Empty icon="banknote" title="در انتظار تطبیق با بانک" desc="این پرونده سابقهٔ پرداخت دارد. تا بررسی بانک دوباره پرداخت نکنید."
+        action={<Btn href={telHref(state.settings.emergencyPhone)} icon="phone">تماس با پشتیبانی</Btn>} />
+    </div></div>
+  );
+  if (!kind && (paramOrder || paramReq) && !activeCustomer) {
+    const target = '/pay?' + new URLSearchParams(paramOrder ? {order:paramOrder} : {req:paramReq,kind:paramKind || 'service'});
+    return <div className="page pay-page"><div className="container" style={{maxWidth:700}}>
+      <Empty icon="banknote" title="مشاهدهٔ فاکتور" desc="با شماره‌ای که هنگام ثبت سفارش یا امداد وارد کردید وارد شوید. اگر مبلغ از حساب شما کم شده، دوباره پرداخت نکنید."
+        action={<Btn to={'/auth?next='+encodeURIComponent(target)} icon="user">ورود با پیامک</Btn>} />
+    </div></div>;
+  }
   if (!kind) {
     return (
       <div className="page pay-page">
@@ -396,41 +243,22 @@ export default function Pay() {
       return;
     }
 
+    if (gatewayModal || order?.legacyCheck || req?.legacyCheck) {
+      toast('این فاکتور باید توسط پشتیبانی بررسی شود. پرداخت مجدد انجام ندهید.', 'error');
+      return;
+    }
     setGatewayModal('connecting');
-
     try {
-      const orderId = (order ? order.id : req.code) || 'REQ-' + Date.now();
-      const extraParam = kind === 'order' ? '&order=' + encodeURIComponent(orderId) : '&req=' + encodeURIComponent(orderId);
-      const callbackUrl =
-        window.location.origin +
-        window.location.pathname +
-        '#/pay?verify=1&kind=' +
-        encodeURIComponent(kind) +
-        '&orderId=' +
-        encodeURIComponent(orderId) +
-        extraParam;
-
-      const res = await fetch('/api/zibal/request', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          amount: amount * 10,
-          callbackUrl,
-          description: 'پرداخت ' + (kind === 'deposit' ? 'بیعانه امداد' : kind === 'order' ? 'سفارش باتری' : 'فاکتور'),
-          kind: kind,
-          orderId
-        })
-      });
-      const data = await res.json().catch(() => ({}));
-      if (res.ok && data.ok && data.data && data.data.trackId) {
-        window.location.href = 'https://gateway.zibal.ir/start/' + data.data.trackId;
-      } else {
+      const { data } = await POST('zibal/request',{ kind, orderId: order?.id || req?.code, amount: amount * 10 });
+      if (data.alreadyPaid) {
         setGatewayModal(null);
-        toast('خطا در اتصال به درگاه پرداخت زیبال؛ لطفاً دقایقی دیگر تلاش کنید یا با پشتیبانی تماس بگیرید.', 'error');
-      }
-    } catch {
+        toast('پرداخت قبلی تأیید شد.');
+      } else if (/^\d+$/.test(data.trackId)) {
+        window.location.assign('https://gateway.zibal.ir/start/' + data.trackId);
+      } else throw new Error('اطلاعات درگاه معتبر نیست.');
+    } catch (err) {
       setGatewayModal(null);
-      toast('ارتباط با درگاه پرداخت برقرار نشد؛ لطفاً اتصال اینترنت را بررسی کنید.', 'error');
+      toast(err.message,'error');
     }
   };
 
@@ -530,7 +358,7 @@ export default function Pay() {
                     <b>
                       {assignedTechObj ? assignedTechObj.name : 'در حال هماهنگی واحد سیار چابهار'}
                     </b>
-                    <span>{assignedTechObj ? 'زمان تقریبی رسیدن به نقطه شما: حدود ۱۸ تا ۲۰ دقیقه' : 'واحد پشتیبانی در حال تخصیص نزدیک‌ترین امدادگر فعال است'}</span>
+                    <span>{assignedTechObj ? 'برای هماهنگی زمان رسیدن، صفحه پیگیری را ببینید.' : 'واحد پشتیبانی در حال تخصیص نزدیک‌ترین امدادگر فعال است'}</span>
                   </div>
                 </div>
                 <a
@@ -571,7 +399,7 @@ export default function Pay() {
             <div className="dcc-actions">
               {req && (
                 <Btn to={`/track/${req.code}`} variant="primary" size="lg" icon="pin">
-                  ورود به رادار زنده پیگیری امدادگر ({req.code})
+                  پیگیری درخواست امداد ({req.code})
                 </Btn>
               )}
               <Btn to="/account" variant="ghost" icon="user">مشاهده در حساب کاربری</Btn>
@@ -673,15 +501,21 @@ export default function Pay() {
 
             {/* دکمه اصلی پرداخت زیبال */}
             <div className="pay-action-wrap" style={{ textAlign: 'center', marginTop: 10 }}>
+              {pending && <div className="note-box" style={{marginBottom:14,flexWrap:'wrap'}}>
+                {pending.status === 'pending' ? <>
+                  <span>یک تراکنش باز دارید. اگر از حسابتان پول کم شده، به‌جای پرداخت دوباره، وضعیت آن را بررسی کنید.</span>
+                  <Btn onClick={checkPayment} disabled={checking || !!gatewayModal} variant="dark">{checking ? 'در حال بررسی…' : 'استعلام پرداخت'}</Btn>
+                </> : <span>وضعیت تراکنش نیاز به تطبیق بانکی دارد. دوباره پرداخت نکنید و با پشتیبانی تماس بگیرید.</span>}
+              </div>}
               <Btn
                 variant="primary"
                 size="lg"
                 icon="shield"
                 onClick={startZibalPayment}
-                disabled={gatewayModal === 'connecting' || amount <= 0}
+                disabled={checking || (pending && pending.status !== 'pending') || gatewayModal === 'connecting' || amount <= 0}
                 style={{ width: '100%', maxWidth: 380, justifyContent: 'center', minHeight: 56, fontSize: '1.08rem' }}
               >
-                پرداخت از طریق زیبال ({fmtToman(amount)})
+                {pending ? 'ادامهٔ پرداخت قبلی' : 'پرداخت از طریق زیبال'} ({fmtToman(amount)})
               </Btn>
               <p className="field-hint" style={{ marginTop: 12, textAlign: 'center' }}>
                 <Icon name="lock" size={13} /> اتصال امن به درگاه پرداخت اینترنتی زیبال
@@ -718,7 +552,7 @@ export default function Pay() {
                 <span className="badge badge-green" style={{ marginBottom: 10 }}>تراکنش موفق • کد رهگیری: {lastRefCode}</span>
                 <h3 style={{ fontSize: '1.38rem', marginBottom: 8, color: '#0e7a48' }}>پرداخت موفقیت‌آمیز بود</h3>
                 <p style={{ color: 'var(--muted)', fontSize: '0.92rem', marginBottom: 20 }}>
-                  مبلغ <b>{fmtToman(amount)}</b> با موفقیت پرداخت شد و وضعیت سفارش شما به <b>تایید شده</b> تغییر یافت.
+                  مبلغ <b>{fmtToman(amount)}</b> با موفقیت پرداخت شد و رسید آن در پروندهٔ شما ثبت شد.
                 </p>
                 <div style={{ display: 'flex', gap: 10, justifyContent: 'center', flexWrap: 'wrap' }}>
                   {req && (

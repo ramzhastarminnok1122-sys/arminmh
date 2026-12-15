@@ -33,7 +33,7 @@ export default function ReviewsAdmin() {
                     </div>
                   </div>
                   <div style={{ display: 'flex', gap: 8 }}>
-                    <Btn variant="green" size="sm" icon="check" onClick={() => { patch('reviews', r.id, { approved: true }); toast('نظر تأیید و منتشر شد.'); }}>تأیید</Btn>
+                    <Btn variant="green" size="sm" icon="check" onClick={() => patch('reviews', r.id, { approved: true })}>تأیید</Btn>
                     <Btn variant="ghost" size="sm" icon="edit" onClick={() => setEditing({ ...r })}>ویرایش</Btn>
                     <button className="icon-btn" style={{ color: 'var(--red)' }} onClick={() => setDeleting(r)} aria-label="حذف"><Icon name="trash" size={16} /></button>
                   </div>
@@ -107,7 +107,7 @@ export default function ReviewsAdmin() {
       {/* Review modal */}
       <Modal open={!!editing} onClose={() => setEditing(null)} title={editing?.id ? 'ویرایش نظر' : 'افزودن نظر'}
         footer={<><Btn variant="ghost" onClick={() => setEditing(null)}>انصراف</Btn>
-          <Btn variant="primary" icon="check" onClick={() => { if (editing.name.trim() && editing.text.trim()) { upsert('reviews', editing); setEditing(null); toast('ذخیره شد.'); } }}>ذخیره</Btn></>}>
+          <Btn variant="primary" icon="check" onClick={async () => { if (editing.name.trim() && editing.text.trim() && await upsert('reviews', editing)) setEditing(null); }}>ذخیره</Btn></>}>
         {editing && (
           <div className="form-grid">
             <Field label="نام مشتری"><input className="input" value={editing.name} onChange={(e) => setEditing({ ...editing, name: e.target.value })} /></Field>
@@ -124,7 +124,7 @@ export default function ReviewsAdmin() {
       {/* Media modal */}
       <Modal open={!!mediaEditing} onClose={() => setMediaEditing(null)} title={mediaEditing?.id ? 'ویرایش رسانه' : 'افزودن رسانه'}
         footer={<><Btn variant="ghost" onClick={() => setMediaEditing(null)}>انصراف</Btn>
-          <Btn variant="primary" icon="check" onClick={() => { if (mediaEditing.url) { upsert('media', mediaEditing); setMediaEditing(null); toast('ذخیره شد.'); } else { toast('فایل یا آدرس رسانه را وارد کنید', 'error'); } }}>ذخیره</Btn></>}>
+          <Btn variant="primary" icon="check" onClick={async () => { if (mediaEditing.url) { if (await upsert('media', mediaEditing)) setMediaEditing(null); } else { toast('فایل یا آدرس رسانه را وارد کنید', 'error'); } }}>ذخیره</Btn></>}>
         {mediaEditing && (
           <div className="form-grid">
             <Field label="نوع">
@@ -155,8 +155,8 @@ export default function ReviewsAdmin() {
         )}
       </Modal>
 
-      <Confirm open={!!deleting} onClose={() => setDeleting(null)} onConfirm={() => { remove('reviews', deleting.id); toast('نظر حذف شد.'); }} text="این نظر حذف شود؟" />
-      <Confirm open={!!mediaDeleting} onClose={() => setMediaDeleting(null)} onConfirm={() => { remove('media', mediaDeleting.id); toast('رسانه حذف شد.'); }} text="این رسانه حذف شود؟" />
+      <Confirm open={!!deleting} onClose={() => setDeleting(null)} onConfirm={() => { remove('reviews', deleting.id); }} text="این نظر حذف شود؟" />
+      <Confirm open={!!mediaDeleting} onClose={() => setMediaDeleting(null)} onConfirm={() => { remove('media', mediaDeleting.id); }} text="این رسانه حذف شود؟" />
     </>
   );
 }

@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { useStore, RANK } from '../lib/store';
+import { useStore } from '../lib/store';
 import { Btn, Icon, PhotoIcon, Reveal, SectionHead, Stars, Badge, isExternalUrl, normalizeExternalUrl } from '../components/ui';
 import { toFa, cn, telHref, bannerCtaText } from '../lib/utils';
 
@@ -20,7 +20,7 @@ const SVC_PHOTOS = [
 const DEFAULT_PERKS = [
   ['تست دیجیتال شارژ دینام قبل از تعویض', 'نصب استاندارد بدون ریست شدن ECU', 'پوشش ۲۴ ساعته شهری و جاده‌ای'],
   ['بازگشایی کارتن پلمپ در حضور مشتری', 'برگه گارانتی معتبر شرکتی و فاکتور رسمی', 'مقاوم در برابر گرما و رطوبت چابهار'],
-  ['موجودی کامل ۹۰ تا ۲۲۵ آمپر سنگین', 'اعزام سریع به محور ترانزیتی ریمدان', 'پشتیبانی کامیون، تریلی و لنج']
+  ['باتری سنگین ۲۲۵ آمپر کارپیل', 'اعزام سریع به محور ترانزیتی ریمدان', 'پشتیبانی کامیون، تریلی و لنج']
 ];
 
 const REVIEW_ROUTES = ['چابهار — مسیر تیس', 'منطقه آزاد چابهار', 'محور ترانزیتی مرز ریمدان'];
@@ -28,26 +28,16 @@ const REVIEW_ROUTES = ['چابهار — مسیر تیس', 'منطقه آزاد 
 /* نبض زنده امداد — آمار واقعی لحظه‌ای */
 function LivePulse() {
   const { state } = useStore();
-  const online = (state.technicians || []).filter((t) => t.online);
-  const active = (state.requests || []).filter((r) => RANK[r.status] >= 2 && RANK[r.status] < 5);
-  const todayDone = (state.requests || []).filter(
-    (r) => r.doneAt && new Date(r.doneAt).toDateString() === new Date().toDateString()
-  );
-  const avg = online.length
-    ? Math.max(12, Math.round(online.reduce((t, x) => t + (x.travel || 25), 0) / online.length / 6))
-    : 25;
-
+  const { online, active } = state.availability;
   return (
     <div className="container live-pulse-wrap">
       <div className="live-pulse">
         <span className="lp-dot" />
-        <span><b>وضعیت لحظه‌ای:</b> {toFa(online.length)} واحد سیار آماده اعزام</span>
+        <span><b>وضعیت لحظه‌ای:</b> {toFa(online)} واحد سیار آماده اعزام</span>
         <span className="lp-sep" />
-        <span>{toFa(active.length)} مأموریت در جریان</span>
+        <span>{toFa(active)} مأموریت در جریان</span>
         <span className="lp-sep" />
-        <span>امروز {toFa(todayDone.length)} خودرو سرویس شد</span>
-        <span className="lp-sep" />
-        <span>میانگین حضور ~{toFa(avg)} دقیقه</span>
+        <span>{state.settings.status === 'offline' ? 'پذیرش تلفنی' : 'پذیرش درخواست امداد'}</span>
       </div>
     </div>
   );

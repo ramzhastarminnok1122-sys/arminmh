@@ -1,0 +1,132 @@
+'use strict';
+const fs = require('node:fs');
+const path = require('node:path');
+const { quarantine } = require('./legacy');
+const { pick, id, sha } = require('./common');
+const defaults = require('./defaults.json');
+const VERSION = defaults.__v;
+const settingKeys = [...Object.keys(defaults.settings), 'brandLogo', 'brandLogoSize', 'logoSize'];
+const businessLists = ['offers', 'services', 'slides', 'banners', 'faqs', 'areas', 'galleryCats', 'galleryItems', 'media'];
+const anyCollection = [...Object.keys(defaults).filter(k => Array.isArray(defaults[k])), 'gatewayIntents', 'audit', 'retiredBatteries'];
+
+function cleanDescription(v) {
+  if (typeof v === 'string') return v
+    .replace(/، آذر، کومهو(?: \(وایا باتری\))? و ای‌پلاس(?: \(دورنا باتری\))?/g, ' و آذر')
+    .replace(/۹۰ تا ۲۲۵ آمپر کارپیل و کومهو/g, '۲۲۵ آمپر کارپیل')
+    .replace(/(?:۹۰ تا|۱۵۰ تا|۹۰، ۱۰۰، ۱۵۰، ۲۰۰ و) ۲۲۵ آمپر(?: همیشه موجود است)?/g, '۲۲۵ آمپر کارپیل')
+    .replace(/موجودی کامل آمپراژ سنگین ۲۴ ولت و ۱۲ ولت/g, 'بررسی موجودی ۲۲۵ آمپر کارپیل در فروشگاه');
+  if (Array.isArray(v)) return v.map(cleanDescription);
+  if (v && typeof v === 'object') return Object.fromEntries(Object.entries(v).map(([k, item]) => [k, cleanDescription(item)]));
+  return v;
+}
+function migrate(previous) {
+  // The previous API accepted browser snapshots. Never import a login, role or password from one.
+  if (previous && (Array.isArray(previous) || typeof previous !== 'object' ||
+    !Array.isArray(previous.batteries) || Number(previous.__v) > VERSION)) throw Error('Unknown database format; file unchanged');
+  const db = { ...structuredClone(defaults), ...previous };
+  const upgrading = !!previous && previous.__v !== VERSION;
+  for (const key of anyCollection) {
+    if (!Object.hasOwn(db, key)) db[key] = [];
+    if (!Array.isArray(db[key]) || db[key].some(x => !x || typeof x !== 'object' || Array.isArray(x))) throw Error(`Invalid ${key}; file unchanged`);
+  }
+  // An ambiguous identifier must not link a different customer's receipt, assignment or vehicle.
+  for (const [list,field] of [['requests','id'],['requests','code'],['orders','id'],['users','id'],['technicians','id'],['garage','id']]) {
+    const keys = db[list].map(x => x[field]).filter(Boolean);
+    if (new Set(keys).size !== keys.length) throw Error(`Duplicate ${list}.${field}; verify backup before migrating`);
+  }
+  db.settings = { ...defaults.settings, ...pick(db.settings, settingKeys) };
+  for (const k of ['deposit', 'limits']) db.settings[k] = { ...defaults.settings[k], ...pick(db.settings[k], Object.keys(defaults.settings[k])) };
+  db.settings.deposit.amount = Number(db.settings.deposit.amount);
+  if (!Number.isSafeInteger(db.settings.deposit.amount) || db.settings.deposit.amount < 0) throw Error('Invalid deposit. Check backup.');
+  if (typeof db.settings.deposit.enabled !== 'boolean') throw Error('Invalid deposit setting');
+  for (const key of ['maxActive','maxDaily']) {
+    const limit = Number(db.settings.limits[key]);
+    if (!Number.isSafeInteger(limit) || limit < 1) throw Error('Invalid request limits. Check backup.');
+    db.settings.limits[key] = limit;
+  }
+  const current = new Map(db.batteries.map(b => [b.id, b]));
+  if (current.size !== db.batteries.length) throw Error('Duplicate inventory ID. Check backup.');
+  db.batteries = defaults.batteries.map(base => {
+    const prior = current.get(base.id);
+    current.delete(base.id);
+    // Identifiers and prices are contractual. Missing inventory on upgrade is not proof of stock.
+    const stock = prior && ['in','low','out'].includes(prior.stock) ? prior.stock : (previous ? 'out' : base.stock);
+    return { ...base, ...pick(prior, ['warranty', 'cca', 'type', 'suitable', 'image']), active: prior?.active !== false, stock };
+  });
+  db.retiredBatteries.push(...current.values());
+  for (const collection of ['offers','banners']) {
+    // Drop old promotions, including a label left over after the old discount fields were reset.
+    db[collection] = db[collection].filter(x => !x.discountPercent && !x.code && !x.oldPrice && !x.newPrice && !x.discount &&
+      !/تخفیف|کوپن|کومهو|ای[‌ ]?پلاس/.test([x.title,x.desc,x.subtitle,x.highlight].join(' ')));
+    for (const x of db[collection]) for (const key of ['discount','discountPercent','code','oldPrice','newPrice']) delete x[key];
+  }
+  if (upgrading) {
+    for (const k of ['homeContent', ...businessLists]) db[k] = cleanDescription(db[k]);
+    for (const k of ['offers','services','slides','banners','faqs','galleryItems']) {
+      db[k] = db[k].filter(x => !/تخفیف|کوپن|کومهو|ای[‌ ]?پلاس/.test([x.title,x.desc,x.subtitle,x.q,x.a,x.highlight].join(' ')));
+    }
+    if (/تخفیف|کوپن/.test(JSON.stringify(db.homeContent?.offers))) db.homeContent.offers = defaults.homeContent.offers;
+    // Keep historical invoices and receipts intact, but do not rely on old staff credentials.
+    db.technicians = db.technicians.map(t => ({ ...pick(t, ['id', 'name', 'phone', 'zone', 'rating', 'completed', 'color']), online: false }));
+    db.users = db.users.map(u => ({ ...pick(u, ['id', 'name', 'phone', 'blocked', 'bonusPoints', 'createdAt', 'lastLoginAt']), verified: false }));
+    for (const k of Object.keys(db)) if (/password|apiKey|secret|session|otp|token|merchant|aiConfig/i.test(k)) delete db[k];
+    quarantine(db);
+    db.audit = [];
+  }
+  for (const t of db.technicians) { delete t.password; delete t.pw; }
+  for (const u of db.users) { delete u.password; delete u.role; }
+  db.__v = VERSION;
+  db.__rev = (Number.isSafeInteger(db.__rev) ? db.__rev : 0) + (upgrading ? 1 : 0);
+  return db;
+}
+
+function openStorage(dir, requireExisting = false, afterCommit) {
+  fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
+  const file = path.join(dir, 'database.json');
+  const marker = path.join(dir, `.v${VERSION}-initialized`);
+  const exists = fs.existsSync(file);
+  if (!exists && (requireExisting || fs.existsSync(marker))) throw Error('Database missing. Restore before starting.');
+  const before = exists ? fs.readFileSync(file, 'utf8') : null;
+  let prev;
+  try { prev = exists ? JSON.parse(before) : null; }
+  catch { throw Error('Invalid database JSON. Restore before starting.'); }
+  // v21 was also used by the catalogue-only build. Neither that file nor a browser-written
+  // version number from an older build can opt a disk into the new trusted schema.
+  if (prev?.__v === VERSION && !fs.existsSync(marker)) throw Error('Restore the complete data directory including its initialization marker.');
+  if (exists && !prev) throw Error('Unreadable database. Restore before starting.');
+  let current = migrate(prev);
+  function persist(raw) {
+    const tmp = `${file}.${id()}.tmp`;
+    const fd = fs.openSync(tmp, 'wx', 0o600);
+    try {
+      try { fs.writeFileSync(fd, raw); fs.fsyncSync(fd); } finally { fs.closeSync(fd); }
+      fs.renameSync(tmp, file);
+    } finally { if (fs.existsSync(tmp)) fs.unlinkSync(tmp); }
+  }
+  const after = JSON.stringify(current);
+  if (before !== after) {
+    if (exists && prev.__v !== VERSION) {
+      const backup = path.join(dir, `before-v${VERSION}-${sha(before).slice(0, 16)}.bak`);
+      if (!fs.existsSync(backup)) fs.writeFileSync(backup, before, { flag: 'wx', mode: 0o600 });
+      if (fs.readFileSync(backup, 'utf8') !== before) throw Error('Backup mismatch');
+    }
+    if (!fs.existsSync(marker)) fs.writeFileSync(marker, 'single writer', {flag:'wx',mode:0o600});
+    persist(after);
+  }
+  // Exactly one Node process owns the Liara disk. No awaits between validation and atomic commit.
+  function change(fn) {
+    const draft = structuredClone(current);
+    const result = fn(draft);
+    if (result?.then) throw Error('Database changes must be synchronous');
+    draft.__rev = current.__rev + 1;
+    persist(JSON.stringify(draft));
+    const before = current;
+    current = draft;
+    if (afterCommit) {
+      try { afterCommit(before,current); } catch { console.warn('Notification skipped'); }
+    }
+    return result;
+  }
+  return { read: () => current, change };
+}
+module.exports = { openStorage, businessLists, settingKeys, defaults, migrate };

@@ -1,10 +1,13 @@
 {
   "name": "chabahar-battery-production",
-  "version": "18.5.0",
+  "version": "18.7.0",
   "scripts": {
     "start": "node server.js"
   },
   "dependencies": {
     "express": "4.22.3"
+  },
+  "engines": {
+    "node": ">=20.19.0"
   }
 }

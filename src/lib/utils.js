@@ -70,14 +70,18 @@ export function isMobile(p) {
 }
 
 export const uid = () => Math.random().toString(36).slice(2, 10);
-export const reqCode = () => 'CHB-' + Math.floor(100000 + Math.random() * 900000);
 
 const dtf = new Intl.DateTimeFormat('fa-IR', { dateStyle: 'short', timeStyle: 'short' });
 const dfOnly = new Intl.DateTimeFormat('fa-IR', { dateStyle: 'medium' });
 const dayFmt = new Intl.DateTimeFormat('fa-IR', { weekday: 'short', day: 'numeric', month: 'short' });
-export const dt = (ts) => dtf.format(new Date(ts));
-export const dOnly = (ts) => dfOnly.format(new Date(ts));
-export const dayLabel = (ts) => dayFmt.format(new Date(ts));
+// Seed media and older records can legitimately have no timestamp.
+function showDate(formatter, ts) {
+  const date = new Date(ts);
+  return ts != null && Number.isFinite(date.getTime()) ? formatter.format(date) : '—';
+}
+export const dt = (ts) => showDate(dtf, ts);
+export const dOnly = (ts) => showDate(dfOnly, ts);
+export const dayLabel = (ts) => showDate(dayFmt, ts);
 export const isToday = (ts) => dOnly(ts) === dOnly(Date.now());
 
 export const ago = (ts) => {
@@ -139,7 +143,6 @@ export function declError(t) {
   return null;
 }
 
-export const hashPw = (p) => btoa(unescape(encodeURIComponent('chb#' + p))).split('').reverse().join('');
 
 export function phoneError(p) {
   const t = normPhone(p);
@@ -278,9 +281,9 @@ export function aiCheckVehicle({ brand, model, year }) {
 /* ================= باشگاه مشتریان ================= */
 
 export const LOYALTY_TIERS = [
-  { name: 'برنزی', min: 0, disc: 0, color: '#c47a3d', bg: 'rgba(196,122,61,.13)' },
-  { name: 'نقره‌ای', min: 80, disc: 0, color: '#7c8aa0', bg: 'rgba(124,138,160,.14)' },
-  { name: 'طلایی', min: 200, disc: 0, color: '#c99a10', bg: 'rgba(217,165,20,.15)' }
+  { name: 'برنزی', min: 0, color: '#c47a3d', bg: 'rgba(196,122,61,.13)' },
+  { name: 'نقره‌ای', min: 80, color: '#7c8aa0', bg: 'rgba(124,138,160,.14)' },
+  { name: 'طلایی', min: 200, color: '#c99a10', bg: 'rgba(217,165,20,.15)' }
 ];
 
 export function loyaltyOf(state, phone) {
@@ -293,7 +296,7 @@ export function loyaltyOf(state, phone) {
   LOYALTY_TIERS.forEach((t, i) => { if (points >= t.min) ti = i; });
   const next = LOYALTY_TIERS[ti + 1] || null;
   return {
-    points, tier: LOYALTY_TIERS[ti], next, discount: 0,
+    points, tier: LOYALTY_TIERS[ti], next,
     progress: next ? Math.min(100, Math.round(((points - LOYALTY_TIERS[ti].min) / (next.min - LOYALTY_TIERS[ti].min)) * 100)) : 100
   };
 }
