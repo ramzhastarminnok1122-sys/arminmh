@@ -1,6 +1,6 @@
 'use strict';
 const crypto = require('node:crypto');
-const { check, permit, pick, token, same, sha, digits, mobile, text, id, validDigest, passwordMatches } = require('./common');
+const { check, permit, pick, token, same, sha, digits, mobile, text, id, validDigest, validPassword, passwordMatches, hashPassword, technicianTag } = require('./common');
 
 const minute = 60000;
 const allowed = ['customer', 'admin', 'owner', 'tech'];
@@ -8,18 +8,47 @@ const cookieName = '__Host-emdad';
 function cookie(req) {
   return (req.headers.cookie || '').split(';').map(c => c.trim()).find(c => c.startsWith(cookieName + '='))?.slice(cookieName.length + 1) || '';
 }
-function operatorConfig(env, role) {
+function operatorConfig(env, role, directStaff) {
   const prefix = role.toUpperCase();
-  const phone = mobile(env[`${prefix}_PHONE`]);
   const digest = env[`${prefix}_PASSWORD_HASH`];
+  if (directStaff) {
+    // Optional Liara phone variables are for operational alerts only.
+    if (!validDigest(digest, role, true)) throw Error('Full staff password required');
+    return { id: role, digest };
+  }
+  const phone = mobile(env[`${prefix}_PHONE`]);
   if (!phone && !digest && !env[`${prefix}_PHONE`]) return null;
   if (!phone || !validDigest(digest, role)) throw Error(`Configure ${prefix}_PHONE and ${prefix}_PASSWORD_HASH together`);
   return { id: role, phone, digest };
 }
-function sessions({ db, env, services, limit, now }) {
+function prepareTechnicianLogins(db) {
+  const { techLookupSalt, technicians } = db.read();
+  const indexed = technicians.filter(t => Object.hasOwn(t, 'entryTag'));
+  const tags = new Set(indexed.map(t => t.entryTag));
+  // Only a new lookup index may generate a salt. Never pick the first account
+  // from a damaged or ambiguous index on a restored disk.
+  const salt = !indexed.length && techLookupSalt === undefined ? token() : techLookupSalt;
+  if (typeof salt !== 'string' || !/^[\w-]{43}$/.test(salt) || tags.size !== indexed.length ||
+      indexed.some(t => typeof t.entryTag !== 'string' || !/^[\w-]{22}$/.test(t.entryTag) || !validDigest(t.digest,'tech',true))) {
+    throw Error('Invalid technician login index. Check the private data backup.');
+  }
+  // Do not silently promote old two-factor accounts or assign new work to
+  // them. Keep IDs and history; the admin must first set individual passwords.
+  if (technicians.some(t => t.online && !t.entryTag)) {
+    db.change(d => { for (const t of d.technicians) if (!t.entryTag) t.online = false; });
+  }
+  return salt;
+}
+function sessions({ db, env, services, limit, now, directStaff = false }) {
   const sessions = new Map();
-  const operators = { admin: operatorConfig(env, 'admin'), owner: operatorConfig(env, 'owner') };
+  const operators = { admin: operatorConfig(env, 'admin', directStaff), owner: operatorConfig(env, 'owner', directStaff) };
   if (operators.admin && operators.admin.digest === operators.owner?.digest) throw Error('Staff hashes must be independent');
+  const lookupSalt = directStaff ? prepareTechnicianLogins(db) : null;
+  async function technicianCredential(password) {
+    const digest = await hashPassword(password);
+    if (!directStaff) return { digest };
+    return { digest, entryTag: await technicianTag(password, lookupSalt), lookupSalt };
+  }
   const pepper = crypto.randomBytes(32);
   const proof = (ticket, code) => crypto.createHmac('sha256', pepper).update(ticket + ':' + code).digest('hex');
   const findTech = ident => db.read().technicians.find(t => t.id === ident && !t.disabled && t.digest);
@@ -69,8 +98,34 @@ function sessions({ db, env, services, limit, now }) {
     next();
   }
   const bad = 'شماره یا رمز نادرست است یا این حساب فعال نیست.';
+  async function passwordLogin(req,res) {
+    const { role, password } = req.body;
+    const s = req.session;
+    permit(directStaff && s.actor.role === 'guest' && ['admin','owner','tech'].includes(role));
+    limit('direct-ip:'+req.ip, 10, 10*minute);
+    limit('direct-role:'+role, role === 'tech' ? 60 : 15, 10*minute);
+    const invalid = 'رمز ورود اشتباه است یا حساب فعال نیست.';
+    check(validPassword(password), 401, invalid, 'CREDENTIALS');
+    let subject = operators[role];
+    if (role === 'tech') {
+      const tag = await technicianTag(password, lookupSalt);
+      subject = db.read().technicians.find(t => !t.disabled && same(tag,t.entryTag));
+    }
+    check(subject && await passwordMatches(password, subject.digest, role, directStaff), 401, invalid, 'CREDENTIALS');
+    // Logout, revocation and edits may have happened during the slow hash.
+    check(current(req) === s, 401, 'نشست تغییر کرده است؛ دوباره وارد شوید.', 'SESSION');
+    const actor = { role, id: subject.id };
+    if (role === 'tech') {
+      const live = findTech(subject.id);
+      permit(live && live.digest === subject.digest && live.entryTag === subject.entryTag && mobile(live.phone));
+      actor.name = live.name;
+      actor.phone = mobile(live.phone);
+    } else actor.name = role === 'admin' ? 'مدیر' : 'مالک';
+    issue(req, res, actor, subject.digest);
+  }
   async function send(req) {
     const { role, password } = req.body;
+    permit(!directStaff || role === 'customer');
     const phone = mobile(req.body.phone);
     check(phone && allowed.includes(role), 400, 'شماره موبایل معتبر وارد کنید.');
     const s = req.session;
@@ -151,6 +206,6 @@ function sessions({ db, env, services, limit, now }) {
       if (s.challenge?.role === role && s.challenge.subjectId === target) delete s.challenge;
     }
   }
-  return { identify, current, issue, send, confirm, revoke };
+  return { identify, current, issue, send, confirm, revoke, passwordLogin, directStaff, technicianCredential };
 }
 module.exports = { sessions };

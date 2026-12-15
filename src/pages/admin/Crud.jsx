@@ -3,7 +3,7 @@ import { useSearchParams } from 'react-router-dom';
 import { useStore } from '../../lib/store';
 import { Btn, Icon, Modal, Confirm, Field, Switch, Badge, Stars, Empty, LiveCountdown } from '../../components/ui';
 import { ICON_CHOICES } from '../../lib/seed';
-import { cn, toFa, dt, uid, fmtToman } from '../../lib/utils';
+import { cn, toFa, dt, uid, fmtToman, normPhone } from '../../lib/utils';
 
 const imgBatteryDefault = '/assets/images/battery-product.webp';
 
@@ -160,6 +160,7 @@ const MODULES = {
 export default function Crud({ moduleKey }) {
   const mod = MODULES[moduleKey];
   const { state, upsert, remove, toast } = useStore();
+  const directTech = mod.coll === 'technicians' && state.availability.directStaff;
   const [sp, setSp] = useSearchParams();
   const [editing, setEditing] = useState(null);
   const [deleting, setDeleting] = useState(null);
@@ -168,6 +169,14 @@ export default function Crud({ moduleKey }) {
 
   const items = useMemo(() => [...(state[mod.coll] || [])].sort((a, b) => (a.order ?? 99) - (b.order ?? 99)), [state, mod]);
 
+  const schema = !directTech || !editing ? mod.schema : mod.schema.map(field => {
+    if (field.key !== 'password') return field;
+    const current = items.find(t => t.id === editing.id);
+    const needsPassword = !current || normPhone(current.phone) !== normPhone(editing.phone) || (!current.configured && !editing.disabled);
+    return { ...field, required: needsPassword, hint: needsPassword
+      ? 'حداقل ۱۲ نویسه، متفاوت از رمز دیگران. همین رمز برای ورود کافی است.'
+      : 'برای حفظ رمز قبلی خالی بگذارید. با تغییر شماره، رمز تازه بگذارید.' };
+  });
 
   useEffect(() => {
     if (sp.get('new') === '1') { setEditing({ ...mod.defaults }); sp.delete('new'); setSp(sp, { replace: true }); }
@@ -175,7 +184,7 @@ export default function Crud({ moduleKey }) {
 
   const save = async () => {
     const e = { ...editing };
-    for (const f of mod.schema) {
+    for (const f of schema) {
       if (f.required && (e[f.key] === '' || e[f.key] == null)) { setTouched(true); return; }
     }
     if (mod.coll === 'offers') {
@@ -188,7 +197,9 @@ export default function Crud({ moduleKey }) {
     <>
       <div className="admin-panel">
         <div className="panel-head">
-          <div><h2>{mod.title}</h2><p>{mod.desc}</p></div>
+          <div><h2>{mod.title}</h2><p>{directTech
+            ? 'برای هر امدادگر یک رمز جدا بگذارید. شماره برای هماهنگی است، نه ورود. اگر «رمز تنظیم نشده» می‌بینید، ویرایش را بزنید و رمز تازه بگذارید. برای دریافت کار، «آنلاین» را روشن کنید.'
+            : mod.desc}</p></div>
           <Btn variant="primary" icon="plus" onClick={() => { setTouched(false); setEditing({ ...mod.defaults }); }}>افزودن مورد جدید</Btn>
         </div>
 
@@ -234,7 +245,7 @@ export default function Crud({ moduleKey }) {
       >
         {editing && (
           <div className="form-grid">
-            {mod.schema.map((f) => (
+            {schema.map((f) => (
               <FieldWrapper
                 key={f.key}
                 f={f}

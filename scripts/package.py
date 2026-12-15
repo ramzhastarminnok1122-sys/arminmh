@@ -119,9 +119,9 @@ def main():
                 info.create_system = 3
                 info.external_attr = 0o100644 << 16
                 payload = offline_panel_page(path) if name == 'panel-pin.html' else path.read_bytes()
-                require(not re.search(rb'(?:s1|p1\.(?:admin|owner))\.[\w-]{43}\.[\w-]{86}', payload),
+                require(not re.search(rb'(?:s1|[pd]1\.(?:admin|owner))\.[\w-]{43}\.[\w-]{86}', payload),
                         'Credential digest found in ' + name)
-                require(not re.search(rb'e1\.[\w-]{180,}', payload), 'Private setup code found in ' + name)
+                require(not re.search(rb'e[12]\.[\w-]{180,}', payload), 'Private setup code found in ' + name)
                 z.writestr(info, payload, compress_type=ZIP_DEFLATED, compresslevel=9)
         with ZipFile(tmp) as z:
             require(z.testzip() is None and z.namelist() == sorted(files), 'ZIP validation failed')

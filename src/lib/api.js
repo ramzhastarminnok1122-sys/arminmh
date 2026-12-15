@@ -76,6 +76,6 @@ export async function post(path, body) {
   const data = await request(path,body);
   if (start !== generation) throw new Error('حساب تغییر کرده است. وضعیت را دوباره بررسی کنید.');
   apply(data);
-  if (path === 'auth/logout' || path === 'auth/confirm') channel?.postMessage('changed');
+  if (['auth/logout','auth/confirm','auth/password'].includes(path)) channel?.postMessage('changed');
   return data;
 }

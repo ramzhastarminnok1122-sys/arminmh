@@ -17,14 +17,14 @@ const { version } = require('./package.json');
 const wrap = fn => (req, res, next) => Promise.resolve(fn(req,res)).catch(next);
 function createApp({ dir = path.join(__dirname,'data'), env = process.env, transport, now = Date.now } = {}) {
   const app = express();
-  env = deploymentSettings(env);
-  const services = providers(env, transport);
+  const { settings, directStaff } = deploymentSettings(env);
+  const services = providers(settings, transport);
   const limit = createLimiter(now);
-  const db = openStorage(dir, env.REQUIRE_EXISTING_DATA === 'true', alerts({env, services, limit}));
-  const auth = sessions({ db, env, services, limit, now });
+  const db = openStorage(dir, settings.REQUIRE_EXISTING_DATA === 'true', alerts({env: settings, services, limit}));
+  const auth = sessions({ db, env: settings, services, limit, now, directStaff });
   const ctx = { db, auth, services, now };
   const gateway = createGateway(ctx);
-  const snapshot = req => ({ ok:true, csrf:req.session.csrf, state:project(db.read(),req.session,services) });
+  const snapshot = req => ({ ok:true, csrf:req.session.csrf, state:project(db.read(),req.session,services,directStaff) });
   app.disable('x-powered-by');
   app.disable('etag');
   app.set('trust proxy', 1);
@@ -98,6 +98,10 @@ function createApp({ dir = path.join(__dirname,'data'), env = process.env, trans
     res.json(snapshot(req));
   });
   app.post('/api/auth/start',wrap(async (req,res) => res.json({ ok:true, ...await auth.send(req) })));
+  app.post('/api/auth/password',wrap(async (req,res) => {
+    await auth.passwordLogin(req,res);
+    res.json(snapshot(req));
+  }));
   app.post('/api/auth/confirm',(req,res) => { auth.confirm(req,res); res.json(snapshot(req)); });
   app.post('/api/auth/logout',(req,res) => { auth.issue(req,res); res.json(snapshot(req)); });
   app.post('/api/customer-record',(req,res) => {

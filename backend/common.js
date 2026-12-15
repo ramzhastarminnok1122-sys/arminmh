@@ -44,15 +44,24 @@ const validPassword = x => typeof x === 'string' && x.trim().length >= 12 && x.l
 const managementRoles = ['admin', 'owner'];
 const validPin = value => typeof value === 'string' && /^\d{6}$/.test(digits(value));
 const passwordFormat = /^s1\.[\w-]{43}\.[\w-]{86}$/;
-const pinFormat = /^p1\.(admin|owner)\.[\w-]{43}\.[\w-]{86}$/;
-function validDigest(encoded, role) {
+// Only a new, role-bound d1 credential can enable password-only management.
+// The full prefix is part of the scrypt salt, not just a label on an s1 hash.
+const panelFormat = /^(p1|d1)\.(admin|owner)\.[\w-]{43}\.[\w-]{86}$/;
+function validDigest(encoded, role, directStaff = false) {
   if (typeof encoded !== 'string') return false;
-  if (passwordFormat.test(encoded)) return true;
-  const pin = pinFormat.exec(encoded);
-  return pin !== null && pin[1] === role;
+  if (passwordFormat.test(encoded)) return !directStaff || role === 'tech';
+  const panel = panelFormat.exec(encoded);
+  return panel !== null && panel[1] === (directStaff ? 'd1' : 'p1') && panel[2] === role;
 }
 async function keyFor(input, salt) {
   return (await derive(input, salt, 64, cost)).toString('base64url');
+}
+// Find the one technician associated with a password without trying every
+// account. Use a separate, installation-salted slow lookup (never a fast hash
+// of a password). The selected account still needs its own scrypt verification.
+async function technicianTag(pw, salt) {
+  check(validPassword(pw) && typeof salt === 'string' && /^[\w-]{43}$/.test(salt));
+  return (await keyFor(pw, `technician-lookup:${salt}`)).slice(0, 22);
 }
 async function hashPassword(pw) {
   check(validPassword(pw), 400, 'رمز باید بین ۱۲ و ۱۲۸ نویسه باشد.');
@@ -68,16 +77,13 @@ async function hashPanelPin(pin) {
   }
   return hashes;
 }
-async function passwordMatches(pw, encoded, role) {
-  if (!validDigest(encoded, role)) return false;
-  if (encoded.startsWith('p1.')) {
-    if (!validPin(pw)) return false;
-    const end = encoded.lastIndexOf('.');
-    return same(encoded.slice(end + 1), await keyFor(digits(pw), encoded.slice(0, end)));
-  }
-  if (!validPassword(pw)) return false;
-  const [, salt, digest] = encoded.split('.');
-  return same(digest, await keyFor(pw, salt));
+async function passwordMatches(pw, encoded, role, directStaff = false) {
+  if (!validDigest(encoded, role, directStaff)) return false;
+  const pin = encoded.startsWith('p1.');
+  if (!(pin ? validPin(pw) : validPassword(pw))) return false;
+  const end = encoded.lastIndexOf('.');
+  const salt = encoded.slice(encoded.startsWith('s1.') ? 3 : 0, end);
+  return same(encoded.slice(end + 1), await keyFor(pin ? digits(pw) : pw, salt));
 }
 function createLimiter(now) {
   const windows = new Map();
@@ -95,4 +101,4 @@ function createLimiter(now) {
     check(++record.n <= count, 429, 'تعداد تلاش زیاد است. لطفاً کمی بعد تلاش کنید.', 'RATE', { retryAfter: Math.ceil((record.end - time) / 1000) });
   };
 }
-module.exports = { Problem, check, permit, pick, id, token, sha, same, digits, mobile, text, staff, validPassword, validPin, validDigest, hashPassword, hashPanelPin, passwordMatches, createLimiter };
+module.exports = { Problem, check, permit, pick, id, token, sha, same, digits, mobile, text, staff, validPassword, validPin, validDigest, hashPassword, hashPanelPin, passwordMatches, technicianTag, createLimiter };

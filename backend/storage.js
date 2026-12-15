@@ -67,6 +67,7 @@ function migrate(previous) {
     }
     if (/تخفیف|کوپن/.test(JSON.stringify(db.homeContent?.offers))) db.homeContent.offers = defaults.homeContent.offers;
     // Keep historical invoices and receipts intact, but do not rely on old staff credentials.
+    delete db.techLookupSalt;
     db.technicians = db.technicians.map(t => ({ ...pick(t, ['id', 'name', 'phone', 'zone', 'rating', 'completed', 'color']), online: false }));
     db.users = db.users.map(u => ({ ...pick(u, ['id', 'name', 'phone', 'blocked', 'bonusPoints', 'createdAt', 'lastLoginAt']), verified: false }));
     for (const k of Object.keys(db)) if (/password|apiKey|secret|session|otp|token|merchant|aiConfig/i.test(k)) delete db[k];

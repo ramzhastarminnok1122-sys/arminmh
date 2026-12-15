@@ -51,7 +51,7 @@ function publicRecord(kind, record, manager = false) {
   if (kind === 'review') return pick(record, reviewFields);
   return pick(record, fields('id name text phone at read'));
 }
-function project(db, session, services) {
+function project(db, session, services, directStaff = false) {
   const { actor } = session;
   const manager = staff(actor);
   const admin = actor.role === 'admin';
@@ -68,7 +68,7 @@ function project(db, session, services) {
     viewer: actor, __rev: db.__rev,
     availability: {
       // The login screen can explain a missing setup without revealing any credentials.
-      smsConfigured: services.smsReady, paymentConfigured: services.paymentReady,
+      smsConfigured: services.smsReady, paymentConfigured: services.paymentReady, directStaff,
       online: db.technicians.filter(t => t.online && !t.disabled && t.digest).length,
       active: db.requests.filter(r => ['assigned','enroute','arrived'].includes(r.status)).length
     },
@@ -81,7 +81,7 @@ function project(db, session, services) {
     users: db.users.filter(u => admin || own(u)).map(u => pick(u, fields('id name phone verified blocked lastLoginAt createdAt bonusPoints'))),
     reviews: db.reviews.filter(r => admin || r.approved === true || own(r)).map(r => pick(r, admin ? [...reviewFields,'phone','ipMasked'] : reviewFields)),
     technicians: db.technicians.filter(t => manager || (tech ? t.id === actor.id : techIds.has(t.id))).map(t => {
-      if (manager) return { ...pick(t, techFields), configured: Boolean(t.digest) };
+      if (manager) return { ...pick(t, techFields), configured: Boolean(t.digest && (!directStaff || t.entryTag)) };
       return pick(t, tech ? techFields : fields('id name phone rating color'));
     }),
     payments: payments.map(p => {

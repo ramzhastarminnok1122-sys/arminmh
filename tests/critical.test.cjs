@@ -13,7 +13,7 @@ function catalog(rows) {
 }
 test('fresh runtime has the full application and exactly 12 prices, no demo users or customer data',async t=>{
   const h = harness(t);const c = await h.client();
-  assert.equal((await h.raw('/api/health')).json().version,'18.7.3');
+  assert.equal((await h.raw('/api/health')).json().version,'18.7.4');
   assert.equal((await h.raw('/')).statusCode,200);
   catalog(c.state.batteries); catalog((await h.raw('/api/catalog')).json().batteries);
   for (const k of ['users','technicians','orders','requests','payments','messages','garage']) assert.deepEqual(h.db()[k],[]);

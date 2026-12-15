@@ -259,17 +259,8 @@ test('fresh navigation: public pages, receipt recovery after a session restart, 
   assert.deepEqual(errors,[]);
 });
 
-test('offline one-code setup: no network or storage; both SMS logins and payment from the same code', {timeout:45000}, async t=>{
-  const h = harness(t,{emptyConfig:true});
-  const { browser, site, errors } = await createBrowser(t,h);
-  const before = await site('unconfigured');
-  await before.goto('admin');
-  await before.page.locator('.login-services').waitFor();
-  assert.deepEqual(await before.page.locator('.login-services strong').allTextContents(),['تنظیم نشده','تنظیم نشده']);
-  await before.ctx.close();
-  const pin = String(require('node:crypto').randomInt(100000)).padStart(6,'0');
-  const persian = pin.replace(/\d/g, d => '۰۱۲۳۴۵۶۷۸۹'[d]);
-  const page = await browser.newPage({offline:true, viewport:{width:390,height:844}});
+async function offlineForm(browser, errors, width) {
+  const page = await browser.newPage({offline:true, viewport:{width,height:844}});
   page.on('request', req => { if (!req.url().startsWith('file:')) errors.push('external request from setup'); });
   page.on('pageerror', () => errors.push('offline script error'));
   const file = path.join(root, process.env.TEST_PACKAGE ? '' : 'scripts', 'panel-pin.html');
@@ -281,6 +272,34 @@ test('offline one-code setup: no network or storage; both SMS logins and payment
   }
   await page.goto(pathToFileURL(file).href);
   await page.locator('form').waitFor({timeout:3000});
+  // Never write even synthetic credentials to the host clipboard.
+  await page.evaluate(() => Object.defineProperty(navigator,'clipboard', {
+    value: { writeText(value) { window.copied = value; } }
+  }));
+  const copied = async id => {
+    await page.click(`[data-copy=${id}]`);
+    return page.evaluate(() => window.copied);
+  };
+  async function close() {
+    await page.close();
+    assert.ok(original.equals(fs.readFileSync(file)), 'generating a code must not edit the form');
+  }
+  return { page, close, copied };
+}
+
+test('offline one-code setup: no network or storage; both SMS logins and payment from the same code', {timeout:45000}, async t=>{
+  const h = harness(t,{emptyConfig:true});
+  const { browser, site, errors } = await createBrowser(t,h);
+  const before = await site('unconfigured');
+  await before.goto('admin');
+  await before.page.locator('.login-services').waitFor();
+  assert.deepEqual(await before.page.locator('.login-services strong').allTextContents(),['تنظیم نشده','تنظیم نشده']);
+  await before.ctx.close();
+  const pin = String(require('node:crypto').randomInt(100000)).padStart(6,'0');
+  const persian = pin.replace(/\d/g, d => '۰۱۲۳۴۵۶۷۸۹'[d]);
+  const { page, close, copied } = await offlineForm(browser, errors, 390);
+  await page.check('#withSms');
+  assert.equal(await page.locator('#password-fields input:visible').count(),0);
   await snap(page,'pin-setup');
   const generate = async (first, second) => {
     await page.fill('#pin', first);
@@ -313,17 +332,10 @@ test('offline one-code setup: no network or storage; both SMS logins and payment
   await page.locator('#results').waitFor({timeout:18000});
   assert.ok(await page.evaluate(() => !localStorage.length && !sessionStorage.length && !location.search && !location.hash));
   for (const field of ['#pin','#confirm','#phone','#ownerPhone','#sms','#template','#merchant','#origin']) assert.ok(!(await page.inputValue(field)));
-  // Never write even synthetic credentials to the host clipboard.
-  await page.evaluate(() => Object.defineProperty(navigator,'clipboard', {
-    value: { writeText(value) { window.copied = value; } }
-  }));
-  const copied = async id => {
-    await page.click(`[data-copy=${id}]`);
-    return page.evaluate(() => window.copied);
-  };
   assert.ok((await page.locator('#results').innerText()).includes('همان ZIP اصلی'));
   assert.equal(await copied('setting'),'EMDAD_SETUP');
   h.env.EMDAD_SETUP = await copied('setup');
+  assert.ok(h.env.EMDAD_SETUP.startsWith('e1.'));
   const values = JSON.parse(Buffer.from(h.env.EMDAD_SETUP.slice(3),'base64url'));
   assert.deepEqual(Object.keys(values).sort(),['ADMIN_PASSWORD_HASH','ADMIN_PHONE','APP_ORIGIN','KAVENEGAR_API_KEY','KAVENEGAR_TEMPLATE','OWNER_PASSWORD_HASH','OWNER_PHONE','ZIBAL_MERCHANT']);
   assert.equal(await page.locator('#setup').getAttribute('type'),'password');
@@ -333,8 +345,7 @@ test('offline one-code setup: no network or storage; both SMS logins and payment
   assert.ok(await page.isEnabled('button[type=submit]'));
   assert.ok(await page.isHidden('#results'));
   for (const field of ['#setup','#admin','#owner']) assert.ok(!(await page.inputValue(field)));
-  await page.close();
-  assert.ok(original.equals(fs.readFileSync(file)), 'generating a code must not edit the form');
+  await close();
   h.passwords.admin = pin;
   h.passwords.owner = persian;
   h.restart();
@@ -353,6 +364,106 @@ test('offline one-code setup: no network or storage; both SMS logins and payment
   const {trackId} = await guest.pay('order',item.id,item.price);
   await h.callback(trackId);
   assert.equal(h.db().orders[0].paid,true);
+  assert.deepEqual(errors,[]);
+});
+
+test('offline password-only mode: three single-field staff logins, admin provisions a technician, customer still uses OTP', {timeout:55000}, async t => {
+  const h = harness(t,{emptyConfig:true});
+  const { browser, site, errors } = await createBrowser(t,h);
+  const { page, copied, close } = await offlineForm(browser,errors,320);
+  await snap(page,'setup-choice');
+  assert.ok(await page.isHidden('button[type=submit]'));
+  await page.check('#withSms');
+  await page.fill('#phone',phones.admin);
+  await page.check('#direct');
+  assert.equal(await page.locator('input[type=tel]:visible').count(),0);
+  assert.ok(await page.isDisabled('#phone') && !await page.inputValue('#phone'));
+  await page.click('#domain');
+  assert.equal(await page.inputValue('#origin'),'https://emdadbatteryiranian.ir');
+  await page.fill('#origin',''); // No provider or other setting required for staff.
+  for (const width of [320,390,1366]) {
+    await page.setViewportSize({width,height:844});
+    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth <= innerWidth));
+    if(captures) await page.screenshot({path:path.join(captures,`setup-password-${width}.png`),fullPage:true});
+  }
+  const setPassword = async (role,value,repeat=value) => {
+    await page.fill('#'+role+'Secret',value);
+    await page.fill('#'+role+'Repeat',repeat);
+  };
+  const submit = () => page.click('button[type=submit]');
+  h.passwords.admin = 'مدیر'+secret();
+  await setPassword('owner',h.passwords.owner);
+  for (const [value,repeat] of [[secret().slice(0,6)], [h.passwords.admin,secret()], [h.passwords.owner]]) {
+    await setPassword('admin',value,repeat);
+    await submit();
+    assert.ok(await page.isVisible('#status.error') && await page.isHidden('#results'));
+  }
+  await setPassword('admin',h.passwords.admin);
+  await submit();
+  await page.locator('#results').waitFor({timeout:18000});
+  assert.ok(await page.isHidden('#legacy'));
+  assert.equal(await page.locator('#setup').getAttribute('type'),'password');
+  assert.ok(await page.evaluate(() => !localStorage.length && !sessionStorage.length && !location.search && !location.hash));
+  for (const field of ['adminSecret','adminRepeat','ownerSecret','ownerRepeat','phone','ownerPhone']) assert.ok(!(await page.inputValue('#'+field)));
+  h.env.EMDAD_SETUP = await copied('setup');
+  assert.ok(h.env.EMDAD_SETUP.startsWith('e2.'));
+  const decoded = Buffer.from(h.env.EMDAD_SETUP.slice(3),'base64url').toString('utf8');
+  assert.deepEqual(Object.keys(JSON.parse(decoded)).sort(),['ADMIN_PASSWORD_HASH','OWNER_PASSWORD_HASH']);
+  assert.ok(!decoded.includes(h.passwords.admin) && !decoded.includes(h.passwords.owner));
+  await page.setViewportSize({width:320,height:844});
+  await snap(page,'setup-password-result');
+  await page.click('#clear');
+  assert.ok(await page.isHidden('#results') && !(await page.inputValue('#setup')));
+  await close();
+  h.restart();
+  const enter = async (role,route) => {
+    const client = await site('direct-'+role,role !== 'admin');
+    const p = client.page;
+    await client.goto(route);
+    const form = p.locator('.secure-card form');
+    await form.locator('input[type=password]').waitFor();
+    assert.equal(await form.locator('input').count(),1);
+    await snap(p,'password-login-'+role);
+    const otherTab = role === 'admin' ? await client.ctx.newPage() : null;
+    if (otherTab) {
+      await otherTab.goto(origin+'/#/admin');
+      await otherTab.locator('.secure-card input[type=password]').waitFor();
+    }
+    await form.locator('input[type=password]').fill(h.passwords[role]);
+    const sent = p.waitForRequest('**/api/auth/password');
+    await client.button('ورود با رمز').click();
+    assert.deepEqual(Object.keys((await sent).postDataJSON()).sort(),['password','role']);
+    await p.locator('.'+role+'-shell').waitFor();
+    if (otherTab) {
+      await otherTab.locator('.admin-shell').waitFor({timeout:4000});
+      await otherTab.close();
+    }
+    return client;
+  };
+  const manager = await enter('admin','admin');
+  await manager.goto('admin/technicians');
+  await manager.button('افزودن مورد جدید').click();
+  const fields = manager.page.locator('.modal .form-grid');
+  await fields.locator('input').first().fill('امدادگر نمونه');
+  await fields.locator('input').nth(1).fill(phones.tech);
+  await manager.button('ذخیره').click();
+  assert.ok(await fields.locator('input[type=password].err').isVisible());
+  await fields.locator('input[type=password]').fill(h.passwords.tech);
+  await manager.button('ذخیره').click();
+  await manager.page.locator('td').filter({hasText:'امدادگر نمونه'}).first().waitFor();
+  await manager.ctx.close();
+  const worker = await enter('tech','tech/login');
+  await worker.page.locator('.tech-top').getByText('امدادگر نمونه').first().waitFor();
+  await worker.ctx.close();
+  const owner = await enter('owner','owner');
+  await owner.ctx.close();
+  assert.equal(h.sms.size,0);
+  h.env.KAVENEGAR_API_KEY = secret();
+  h.restart();
+  const customer = await site('otp-customer');
+  await customer.goto('auth');
+  await customer.login('customer');
+  assert.deepEqual([...h.sms.keys()],[phones.customer]);
   assert.deepEqual(errors,[]);
 });
 

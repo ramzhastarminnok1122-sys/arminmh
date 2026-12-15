@@ -1,5 +1,5 @@
 'use strict';
-const { check, permit, text, staff, pick, id, mobile, hashPassword } = require('./common');
+const { check, permit, text, staff, pick, id, mobile } = require('./common');
 const { defaults, businessLists, settingKeys } = require('./storage');
 const { owns, publicFields, homeContent, techFields } = require('./visibility');
 const { activeTech, cleared, paidDeposit, addCar, vehicle, available } = require('./records');
@@ -122,7 +122,7 @@ function settings(d, patch) {
     }
   }
 }
-function content(d, actor, body, digest, now) {
+function content(d, actor, body, credential, directStaff, now) {
   permit(actor.role === 'admin');
   const { action, list, item, id: key } = body;
   if (action === 'settings') return settings(d, body.patch);
@@ -148,9 +148,20 @@ function content(d, actor, body, digest, now) {
   if (list === 'technicians') {
     const phone = mobile(item.phone);
     check(phone && !d.technicians.some(t => t.id !== key && mobile(t.phone) === phone), 400, 'شماره معتبر و غیرتکراری وارد کنید.');
-    check(digest || (old?.digest && phone === mobile(old.phone)), 400, 'برای همکار جدید یا تغییر شماره، رمز تازه الزامی است.');
+    const keep = old && phone === mobile(old.phone) && (old.digest || (directStaff && item.disabled === true));
+    check(credential || keep, 400, 'برای همکار جدید یا تغییر شماره، رمز تازه الزامی است.');
+    if (credential) {
+      target.digest = credential.digest;
+      if (directStaff) {
+        // Recheck uniqueness inside the atomic update, after any concurrent saves.
+        check(!d.technicians.some(t => t.id !== key && t.entryTag === credential.entryTag), 409, 'برای هر امدادگر یک رمز متفاوت انتخاب کنید.');
+        d.techLookupSalt = credential.lookupSalt;
+        target.entryTag = credential.entryTag;
+      } else delete target.entryTag;
+    }
+    check(!directStaff || target.entryTag || item.disabled, 400, 'برای ورود فقط با رمز، ابتدا برای این امدادگر یک رمز تازه بگذارید.');
     Object.assign(target, pick(item, techFields.filter(k => !['id','completed'].includes(k))), {
-      name: text(item.name, 80, 2), phone, digest: digest || old.digest, online: !!item.online && !item.disabled
+      name: text(item.name, 80, 2), phone, online: !!item.online && !item.disabled
     });
   } else {
     validateContent(item);
@@ -168,10 +179,10 @@ async function applyAction(ctx, req) {
   const { actor } = session;
   const { action, id: key } = body;
   permit(actor.role !== 'guest');
-  let digest;
+  let credential;
   if (action === 'save' && body.list === 'technicians' && body.item?.password) {
     permit(actor.role === 'admin');
-    digest = await hashPassword(body.item.password);
+    credential = await auth.technicianCredential(body.item.password);
     permit(auth.current(req) === session);
   }
   db.change(d => {
@@ -206,11 +217,11 @@ async function applyAction(ctx, req) {
         check(Number.isInteger(body.bonusPoints) && body.bonusPoints >= 0 && body.bonusPoints <= 1000000);
         u.bonusPoints = body.bonusPoints;
       }
-    } else if (['save','remove','settings','home'].includes(action)) content(d,actor,body,digest,at);
+    } else if (['save','remove','settings','home'].includes(action)) content(d,actor,body,credential,auth.directStaff,at);
     else permit(false);
     if (actor.role !== 'customer') event(d, actor, action, typeof key === 'string' ? key.slice(0,100) : text(body.list,40), at);
   });
   if (action === 'customer' && body.blocked === true) auth.revoke('customer',key);
-  if (['save','remove'].includes(action) && body.list === 'technicians' && key && (digest || action === 'remove' || body.item?.disabled)) auth.revoke('tech',key);
+  if (['save','remove'].includes(action) && body.list === 'technicians' && key && (credential || action === 'remove' || body.item?.disabled)) auth.revoke('tech',key);
 }
 module.exports = { applyAction };
