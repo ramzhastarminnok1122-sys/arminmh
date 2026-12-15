@@ -108,16 +108,22 @@ test('mobile: shop, guest checkout, bank return and readback; form, customer, re
     const u=await site('customer');page=u.page;
     await u.goto('emergency');await page.locator('.secure-card').waitFor();await snap(page,'auth');
     await u.login('customer');
-    await page.locator('[role=radiogroup] button').first().click();
-    await page.getByRole('button',{name:'پژو',exact:true}).click();
-    await page.getByRole('button',{name:'پارس',exact:true}).click();
-    await u.button('مرحله بعد').click();
+    await u.button(/داخل چابهار/).click();
+    await snap(page,'choose-zone');
+    await chooseCar(u);
+    await u.button('مرکز شهر چابهار').click();
+    await page.locator('.drive-estimate strong').filter({hasText:'۵۰۰,۰۰۰'}).waitFor();
     await page.getByPlaceholder(/کمربندی منطقه آزاد/).fill('چابهار، بلوار ملت، خیابان آزمون کنار میدان');
     await u.button('مرحله بعد').click();
+    await page.locator('.summary-box').waitFor();
+    await page.locator('.drive-estimate strong').filter({hasText:'۵۰۰,۰۰۰'}).waitFor();
+    await snap(page, 'rescue-summary');
     await u.button(/پرداخت بیعانه اعزام/).click();
     await u.button(/پرداخت از طریق زیبال/).waitFor();
     assert.equal(h.db().requests.length,1);
     const code = h.db().requests[0].code;
+    assert.equal(h.db().requests[0].deposit.amount,500000);
+    assert.equal(h.drives.length,1, 'editing the street or confirming the quote must not reroute');
     await u.pay();assert.equal(h.db().requests[0].status,'assigned');
     const worker=await site('tech');page=worker.page;
     await worker.goto('tech');await worker.login('tech');
@@ -126,6 +132,7 @@ test('mobile: shop, guest checkout, bank return and readback; form, customer, re
     await worker.button('ثبت قیمت نهایی و پایان کار').click();
     await page.locator('.modal select').first().selectOption('none');
     await page.locator('.modal select').nth(1).selectOption({index:2});
+    await page.locator('.modal input[type=number]').fill('770000');
     await worker.button('ثبت نهایی قیمت و بستن پرونده').click();
     await page.locator('.modal').waitFor({state:'detached'});
     assert.equal(h.db().requests[0].status,'done');
@@ -147,6 +154,160 @@ test('mobile: shop, guest checkout, bank return and readback; form, customer, re
     }
     throw e;
   }
+});
+
+async function chooseCar(user) {
+  const p = user.page;
+  await p.locator('[role=radiogroup] button').first().click();
+  for (const name of ['پژو','پارس']) await p.getByRole('button',{name,exact:true}).click();
+  await user.button('مرحله بعد').click();
+  await p.locator('.real-leaflet-canvas').waitFor();
+}
+function estimate(p, zone, amount) {
+  return p.locator(`.drive-estimate[data-zone=${zone}] strong`).filter({hasText:amount}).waitFor();
+}
+
+test('rescue: GPS, manual disagreement, moved pin, delayed results, retry, reload, border quote and payment', {timeout:70000}, async t=>{
+  const h = harness(t);
+  const {site,errors} = await createBrowser(t,h);
+  const u = await site('route');
+  const p = u.page;
+  const edited = 'چابهار، بلوار ملت، روبروی ورودی ساختمان';
+  try {
+    await u.ctx.grantPermissions(['geolocation'],{origin});
+    await u.ctx.setGeolocation({latitude:25.2919,longitude:60.643,accuracy:8});
+    let release;
+    const waitForEdit = new Promise(resolve => {release = resolve;});
+    await p.route('**/api/reverse-geocode?*',async route=>{
+      await waitForEdit;
+      await route.fulfill({json:{ok:true,display_name:'چابهار، نشانی قدیمی'}});
+    });
+    await u.goto('emergency');await u.login('customer');
+    await u.button('بیرون شهر').click();await chooseCar(u);
+    h.options.driveSeconds=600;
+    await p.locator('.rmap-gps-trigger').click();await p.locator('.rmap-allow-btn').click();
+    await p.locator('.rmap-resolving').waitFor();
+    await p.getByPlaceholder(/کمربندی منطقه آزاد/).fill(edited);release();
+    await p.locator('.rmap-resolving').waitFor({state:'detached'});
+    assert.equal(await p.locator('.rmap-confirm-textarea').inputValue(),edited);
+    await estimate(p,'city','۶۵۰,۰۰۰');
+    await p.locator('.drive-estimate .route-info').filter({hasText:'۱۰ دقیقه'}).waitFor();
+    await p.locator('.rmap-approve-btn').click();
+    assert.equal(await p.locator('.wiz-card .summary-box').count(),0,'conflict must be acknowledged');
+    await p.locator('.zone-conflict').scrollIntoViewIfNeeded();await snap(p,'gps-conflict');
+    await u.button(/تأیید محدوده نقشه: داخل چابهار/).click();
+    await p.locator('.rmap-approve-btn').click();await p.locator('.summary-box').filter({hasText:edited}).waitFor();
+    await estimate(p,'city','۶۵۰,۰۰۰');
+    await u.button('مرحله قبل').click();
+    h.options.drive=()=>Response.json({code:'NoRoute'});
+    await u.button('اسکله شهید بهشتی').click();
+    await u.button('بررسی دوباره مسیر').waitFor();assert.equal(await p.getByText('بدون بیعانه').count(),0);
+    delete h.options.drive;h.options.driveSeconds=1320;
+    await u.button('بررسی دوباره مسیر').click();await estimate(p,'city','۱,۰۰۰,۰۰۰');
+    await u.button('حذف پین نقشه').click();
+    assert.equal(await p.locator('.rmap-coord-readout,.drive-estimate strong').count(),0);
+    assert.equal(await p.getByPlaceholder(/کمربندی منطقه آزاد/).inputValue(),'');
+    // Hold the old city response until after a new selection outside the city.
+    let resume;
+    const hold = new Promise(resolve=>{resume=resolve;});
+    h.options.drive=async ()=>{
+      await hold;
+      return Response.json({code:'Ok',routes:[{duration:900,distance:4100}],waypoints:[{distance:8},{distance:9}]});
+    };
+    const oldRoute = p.waitForResponse(r=>r.url().endsWith('/api/rescue-quote') && r.request().postDataJSON().location.lat===25.3235);
+    const start = p.waitForRequest(r=>r.url().endsWith('/api/rescue-quote') && r.postDataJSON().location.lat===25.3235);
+    await u.button('منطقه آزاد و کمربندی').click();await start;
+    await u.button('جاده و مرز ریمدان').click();await estimate(p,'rimdan','۷,۰۰۰,۰۰۰');
+    resume();await oldRoute;await u.button(/تأیید محدوده نقشه: مرز ریمدان/).click();
+    await p.locator('.rmap-approve-btn').click();await p.locator('.summary-box').filter({hasText:'پایانه مرزی ریمدان'}).waitFor();
+    await estimate(p,'rimdan','۷,۰۰۰,۰۰۰');
+    await p.reload();await estimate(p,'rimdan','۷,۰۰۰,۰۰۰');
+    await p.locator('.drive-estimate').scrollIntoViewIfNeeded();await snap(p,'border-summary');
+    await u.button(/پرداخت بیعانه اعزام/).click();await u.button(/پرداخت از طریق زیبال.*۷,۰۰۰,۰۰۰/).waitFor();
+    assert.equal(h.db().requests[0].deposit.zone,'rimdan');
+    assert.equal(h.db().requests[0].location.lat,25.4125);
+    assert.equal(await p.evaluate(()=>Object.keys(sessionStorage).some(k=>/^chb_(prefill_loc|em_draft)/.test(k))),false);
+    await u.pay();assert.equal(h.db().payments[0].amount,7000000);
+    assert.equal([...h.transactions.values()][0].amount,70000000);
+    assert.deepEqual(errors,[]);
+  } catch (e) { await snap(p,'error-route').catch(()=>{});throw e; }
+});
+
+test('rescue: Areas guest pin survives authentication, written city address waits, admin confirms minutes, customer sees payable amount', {timeout:60000},async t=>{
+  const h=harness(t);
+  const {site,errors}=await createBrowser(t,h);
+  const u=await site('area');let p=u.page;
+  try {
+    await u.goto('areas');await u.button('تیس و کنارک').click();await p.locator('.rmap-approve-btn').click();
+    await u.login('customer');await p.locator('.zone-choice.selected').filter({hasText:'بیرون شهر'}).waitFor();
+    await chooseCar(u);await estimate(p,'outside','۷,۰۰۰,۰۰۰');
+    assert.match(await p.locator('.rmap-coord-readout').textContent(),/25\.36040, 60\.40010/);
+    await u.button('مرحله بعد').click();await p.locator('.summary-box').filter({hasText:'تیس به کنارک'}).waitFor();
+    await estimate(p,'outside','۷,۰۰۰,۰۰۰');await u.button('مرحله قبل').click();
+    await u.button('حذف پین نقشه').click();await u.button('داخل چابهار').click();
+    await p.getByPlaceholder(/کمربندی منطقه آزاد/).fill('چابهار، بلوار ملت، ایستگاه تاکسی');
+    await u.button('مرحله بعد').click();await u.button('ثبت برای بررسی مسیر').click();
+    await p.getByText('در انتظار بررسی مسیر',{exact:true}).waitFor();
+    const job=h.db().requests[0];
+    assert.equal(job.location.lat,null);assert.equal(job.deposit.amount,null);assert.equal(h.drives.length,0);
+    assert.equal(await p.locator('a[href*="/pay?req="]').count(),0);
+    await u.goto('pay?kind=deposit&req='+job.code);await p.getByRole('heading',{name:'در انتظار بررسی مسیر'}).waitFor();
+    assert.equal(await u.button(/پرداخت از طریق زیبال/).count(),0);assert.equal(h.transactions.size,0);
+    const m=await site('dispatch',false);p=m.page;
+    await m.goto('admin');await m.login('admin');await m.goto('admin/dispatch?open='+job.id);
+    const field=p.getByPlaceholder('زمان مسیر به دقیقه');await field.fill('۱۵');
+    await snap(p,'confirm-time');await m.button(/ثبت بیعانه.*۸۵۰,۰۰۰/).click();
+    await field.waitFor({state:'detached'});assert.equal(h.db().requests[0].deposit.minutes,15);
+    p=u.page;await u.goto('track/'+job.code);await p.reload();
+    await p.locator('.deposit-note').filter({hasText:'۸۵۰,۰۰۰'}).filter({hasText:'۱۵ دقیقه'}).waitFor();
+    await snap(p,'approved-time');await p.locator('.deposit-card a').click();
+    await u.button(/پرداخت از طریق زیبال.*۸۵۰,۰۰۰/).waitFor();await u.pay();
+    assert.equal(h.db().payments[0].amount,850000);assert.deepEqual(errors,[]);
+  } catch(e) {await snap(p,'error-area').catch(()=>{});throw e;}
+});
+
+test('rescue: map tap alone selects the zone; an expired quote requires a second confirmation of the new price', {timeout:40000},async t=>{
+  const h = harness(t);
+  const {site,errors} = await createBrowser(t,h);
+  const u = await site('expires');
+  const p = u.page;
+  try {
+    await u.goto('emergency');await u.login('customer');await chooseCar(u);
+    h.options.driveSeconds=12*60+25;
+    await p.locator('.real-leaflet-canvas').click({position:{x:130,y:180}});
+    await estimate(p,'city','۷۳۰,۰۰۰');
+    await p.locator('.rmap-approve-btn').click();await p.locator('.summary-box').waitFor();
+    await estimate(p,'city','۷۳۰,۰۰۰');
+    h.advance(11*60*1000);h.options.driveSeconds=900;
+    await u.button(/پرداخت بیعانه اعزام/).click();await estimate(p,'city','۸۵۰,۰۰۰');
+    assert.equal(h.db().requests.length,0);assert.equal(h.transactions.size,0);
+    assert.deepEqual(errors.splice(0),['expires:/api/customer-record:409']);
+    await u.button(/پرداخت بیعانه اعزام/).click();await u.button(/پرداخت از طریق زیبال.*۸۵۰,۰۰۰/).waitFor();
+    assert.equal(h.db().requests.length,1);assert.equal(h.db().requests[0].deposit.minutes,15);
+    assert.equal(h.drives.length,2);assert.deepEqual(errors,[]);
+  } catch(e) {await snap(p,'error-expiry').catch(()=>{});throw e;}
+});
+
+test('rescue: administrator can move the shop on the map and the next quote uses that origin', {timeout:40000},async t=>{
+  const h=harness(t);
+  const {site,errors}=await createBrowser(t,h);
+  const m=await site('origin',false);const p=m.page;
+  try {
+    await m.goto('admin');await m.login('admin');await m.goto('admin/settings');
+    const address='چابهار، کمربندی، بریدگی دوم، ورودی آزمایشی';
+    await p.getByLabel('آدرس دفتر / فروشگاه').fill(address);
+    await m.button('تعیین جای مغازه روی نقشه').click();
+    await p.locator('.real-leaflet-canvas').click({position:{x:140,y:180}});
+    const [lat,lng]=(await p.locator('.rmap-coord-readout').textContent()).split(',').map(Number);
+    assert.notEqual(lng,h.db().settings.shopLocation.lng);
+    await snap(p,'select-shop');await m.button('تأیید جای مغازه').click();await m.button('ذخیره تنظیمات').click();
+    await p.getByText(/تنظیمات روی سرور ذخیره شد/).waitFor();
+    assert.deepEqual(h.db().settings.shopLocation,{lat,lng});assert.equal(h.db().settings.address,address);
+    const member=await h.client();await member.login();
+    await member.quote({location:{lat:25.2919,lng:60.643}});
+    assert.ok(h.drives[0].pathname.includes(`/driving/${lng.toFixed(5)},${lat.toFixed(5)};`));
+    assert.deepEqual(errors,[]);
+  } catch(e) { await snap(p,'error-shop').catch(()=>{});throw e; }
 });
 
 test('authenticated cart, stock, account receipt, staff dispatch and chat, review publication and customer isolation', {timeout:90000},async t=>{
@@ -199,10 +360,9 @@ test('authenticated cart, stock, account receipt, staff dispatch and chat, revie
     await p.getByText(/تنظیمات روی سرور ذخیره شد/).waitFor();
     await m.goto('admin/payments');await p.getByRole('combobox',{name:'مسئول تحویل'}).waitFor();
     // Set up one new rescue via the same authenticated JSON protocol, not a disk edit.
-    const {rescue}=require('./harness.cjs');
     h.advance(61000);
     const member=await h.client();await member.login();
-    const r=await member.record('request',rescue());
+    const r=await member.request();
     await m.goto('admin/dispatch?open='+r.id);await p.reload();
     await p.getByPlaceholder(/یادداشت داخلی/).fill('پیام داخلی محرمانه');
     await p.locator('.modal').getByRole('button',{name:'افزودن',exact:true}).click();
@@ -476,9 +636,9 @@ test('homepage sign: correct call target, no cropping across the breakpoint, mat
     const p = screen.page;
     await screen.goto('');
     await p.locator('.hero-sign').waitFor();
-    for (const [width,height] of (isMobile ? [[390,844],[320,700],[640,910]] : [[1366,768],[641,900],[1920,1080]])) {
+    for (const [width,height] of (isMobile ? [[390,844],[320,700],[360,800],[430,900],[640,910],[760,1010],[761,1010],[900,1100]] : [[1366,768],[901,760],[1179,768],[1180,780],[1280,780],[1360,768],[1536,860],[1920,1080]])) {
       await p.setViewportSize({width,height});
-      const kind = width<=640 ? 'mobile' : 'desktop';
+      const kind = width<=900 ? 'mobile' : 'desktop';
       await p.waitForFunction(k => {
         const image = document.querySelector('.sign-live img');
         return image.complete && image.naturalWidth && image.currentSrc.includes(`hero-sign-${k}.webp`);
@@ -488,15 +648,28 @@ test('homepage sign: correct call target, no cropping across the breakpoint, mat
       const link = art.locator('a:visible');
       assert.equal(await link.count(),1);
       assert.equal(await link.getAttribute('href'),'tel:'+hotline);
-      assert.equal(await link.locator('.sign-digits').textContent(),hotline);
+      assert.ok((await link.getAttribute('aria-label')).includes(hotline));
       assert.equal(await link.locator('svg').count(),0, 'use the actual printed number, not a painted rectangle');
-      assert.equal(await link.locator('.sign-digits').isVisible(),width <= 960);
-      assert.equal(await art.locator('.sign-caption:visible').count(),width <= 960 ? 1 : 0);
-      assert.ok(await art.locator('img').evaluate(img => {
+      assert.equal(await art.locator('.sign-caption,.sign-digits').count(),0);
+      assert.ok(await art.locator('img').evaluate((img,kind) => {
         const r = img.getBoundingClientRect();
-        const hit = (x,y) => document.elementFromPoint(r.left+r.width*x/1672,r.top+r.height*y/941)?.closest('.sign-call');
-        return hit(1240,630) && hit(1128,622) && !hit(1470,645) && !hit(1150,480);
-      }), 'only the original phone field is a call target');
+        const hit = (x,y) => document.elementFromPoint(r.left+r.width*x,r.top+r.height*y)?.closest('.sign-call');
+        return (kind==='mobile' ? hit(.74,.668) && hit(.675,.66) : hit(.77,.708) && hit(.707,.696))
+          && !hit(.9,.68) && !hit(.72,.50);
+      },kind), 'only the phone field in this perspective is a call target');
+      assert.ok(await p.evaluate(kind => {
+        const box = selector => document.querySelector(selector).getBoundingClientRect();
+        const [art,badge,title,copy,actions] = ['.sign-live img','.hero-badge','.hero h1','.hero-sub','.hero-cta'].map(box);
+        const style=getComputedStyle(document.querySelector('.hero h1'));
+        const controls=Array.from(document.querySelectorAll('.header-logo-link,.main-nav a,.header-cta>*'))
+          .map(el=>el.getBoundingClientRect()).filter(r=>r.width);
+        return controls.length>=4 && controls.every((r,i)=>r.left>=0 && r.right<=innerWidth && r.width>=44 && r.height>=44 &&
+          (i===0 || controls[i-1].left>=r.right-1)) && Number(style.fontWeight)>=900 && parseFloat(style.fontSize)>23 &&
+          art.left>=-1 && art.right<=innerWidth+1 && (kind==='mobile' ? art.bottom<=badge.top : art.right<=title.left) &&
+          badge.bottom<=title.top && title.bottom<=copy.top && copy.bottom<=actions.top &&
+          getComputedStyle(document.querySelector('.hero-floating-copy')).backgroundColor==='rgba(0, 0, 0, 0)' &&
+          !document.querySelector('.hero').innerText.includes('09378330096');
+      },kind), 'header, sign and copy layout at '+width);
       assert.ok(await art.locator('img').evaluate(img => Math.abs(img.clientHeight - img.clientWidth * img.naturalHeight/img.naturalWidth)<1));
       assert.ok(await link.evaluate(a => {
         const box = a.getBoundingClientRect();
@@ -528,7 +701,7 @@ test('homepage sign: correct call target, no cropping across the breakpoint, mat
   await viewer.goto('');
   const updated = viewer.page.locator('.sign-live a:visible');
   assert.equal(await updated.getAttribute('href'),'tel:'+phones.second);
-  assert.equal(await updated.locator('.sign-digits').textContent(),phones.second);
+  assert.equal(await updated.locator('.sign-digits').count(),0);
   assert.equal(await updated.locator('svg text').textContent(),phones.second);
   await snap(viewer.page,'sign-changed-mobile');
   const wide = await site('custom-line-desktop',false);

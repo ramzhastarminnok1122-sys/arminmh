@@ -2,7 +2,8 @@ import React, { useEffect, useRef, useState } from 'react';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import { Icon } from './ui';
-import { cn, clamp, toFa, minHubDistanceKm } from '../lib/utils';
+import { cityOutline } from '../../shared/dispatch.mjs';
+import { cn, clamp, toFa } from '../lib/utils';
 
 const CHABAHAR_CENTER = [25.2919, 60.6430];
 
@@ -60,29 +61,14 @@ function resolveInitialLatLng(val) {
 }
 
 function fallbackZoneLabel(lat, lng) {
-  const { minKm } = minHubDistanceKm(lat, lng);
-  if (minKm > 150) {
-    return `خارج از محدوده پوشش (${lat.toFixed(4)}, ${lng.toFixed(4)})`;
-  }
-  let best = QUICK_AREAS[0];
-  let bestDist = Infinity;
-  for (const z of QUICK_AREAS) {
-    const d = Math.hypot(lat - z.lat, lng - z.lng);
-    if (d < bestDist) {
-      bestDist = d;
-      best = z;
-    }
-  }
-  return bestDist < 0.28
-    ? `${best.addr} (${lat.toFixed(4)}, ${lng.toFixed(4)})`
-    : `محدوده چابهار و حومه — نقطه انتخابی (${lat.toFixed(4)}, ${lng.toFixed(4)})`;
+  return `نقطه انتخابی روی نقشه (${lat.toFixed(5)}, ${lng.toFixed(5)})`;
 }
 
 export default function RealChabaharMap({
   value,
   onChange,
-  onConfirmed,
   onAddressApproved,
+  pricing = false, shop, selectOrigin = false, children,
   approveButtonLabel = 'تأیید همین آدرس و رفتن به مرحله بعد',
   height = 360,
   compact = false,
@@ -98,10 +84,8 @@ export default function RealChabaharMap({
   const abortCtrlRef = useRef(null);
 
   const onChangeRef = useRef(onChange);
-  const onConfirmedRef = useRef(onConfirmed);
   const onApprovedRef = useRef(onAddressApproved);
   onChangeRef.current = onChange;
-  onConfirmedRef.current = onConfirmed;
   onApprovedRef.current = onAddressApproved;
 
   const [initLat, initLng] = resolveInitialLatLng(value);
@@ -117,19 +101,14 @@ export default function RealChabaharMap({
 
   const [pinPlaced, setPinPlaced] = useState(hasInitialPin);
   const [coords, setCoords] = useState([initLat, initLng]);
-  const [gpsStage, setGpsStage] = useState('idle');
+  const [gpsStage, setGpsStage] = useState(hasInitialPin ? (value.confirmed ? 'approved' : 'confirm') : 'idle');
   const [gpsError, setGpsError] = useState('');
   const [gpsAccuracy, setGpsAccuracy] = useState(null);
   const [activeZone, setActiveZone] = useState('');
   const [tileMode, setTileMode] = useState('fast');
-  const [resolvedAddress, setResolvedAddress] = useState(value?.desc || '');
+  // Keep editing and approval on the same address as the request summary.
+  const resolvedAddress = typeof value?.desc === 'string' ? value.desc : '';
   const [resolvingAddr, setResolvingAddr] = useState(false);
-
-  useEffect(() => {
-    if (typeof value?.desc === 'string' && value.desc !== resolvedAddress) {
-      setResolvedAddress(value.desc);
-    }
-  }, [value?.desc]);
 
   const curLat = coords[0];
   const curLng = coords[1];
@@ -183,6 +162,8 @@ export default function RealChabaharMap({
       onChangeRef.current({
         lat: null,
         lng: null,
+        desc: '',
+        address: '',
         x: null,
         y: null,
         confirmed: false
@@ -220,8 +201,7 @@ export default function RealChabaharMap({
       }
     }
 
-    let addr = presetAddr || fallbackZoneLabel(cleanLat, cleanLng);
-    setResolvedAddress(addr);
+    const addr = presetAddr || fallbackZoneLabel(cleanLat, cleanLng);
 
     if (onChangeRef.current) {
       onChangeRef.current({
@@ -240,7 +220,8 @@ export default function RealChabaharMap({
       setGpsStage('confirm');
     }
 
-    if (!presetAddr) {
+    setResolvingAddr(false);
+    if (!presetAddr && !selectOrigin) {
       setResolvingAddr(true);
       const ctrl = new AbortController();
       abortCtrlRef.current = ctrl;
@@ -261,8 +242,6 @@ export default function RealChabaharMap({
               .filter((s) => s && !/^\d{5,10}$/.test(s) && s !== 'ایران');
             const concise = parts.slice(0, 5).join('، ');
             if (concise && mySeq === reqSeqRef.current) {
-              addr = concise;
-              setResolvedAddress(addr);
               if (onChangeRef.current) {
                 onChangeRef.current({
                   lat: cleanLat,
@@ -270,10 +249,9 @@ export default function RealChabaharMap({
                   x: svgPt.x,
                   y: svgPt.y,
                   zone: 'انتخاب روی نقشه چابهار',
-                  address: addr,
-                  desc: addr,
-                  confirmed: false,
-                  reverseGeocoded: true
+                  address: concise,
+                  desc: concise,
+                  confirmed: false
                 });
               }
             }
@@ -287,10 +265,6 @@ export default function RealChabaharMap({
         }
       }
     }
-
-    if (mySeq === reqSeqRef.current && onConfirmedRef.current) {
-      onConfirmedRef.current({ lat: cleanLat, lng: cleanLng, addr });
-    }
   };
 
   useEffect(() => {
@@ -302,7 +276,7 @@ export default function RealChabaharMap({
     try {
       map = L.map(mapContainerRef.current, {
         center: [startLat, startLng],
-        zoom: readOnly ? 15 : 14,
+        zoom: selectOrigin && hasInitialPin ? 17 : readOnly ? 15 : 14,
         zoomControl: true,
         attributionControl: false
       });
@@ -329,7 +303,9 @@ export default function RealChabaharMap({
       attachLayer('fast');
       mapInstance.current = map;
 
-      // هیچ لوکیشن فیک یا تکراری مثل «دفتر ما» یا «مغازه ما» روی نقشه گذاشته نمی‌شود
+      if (pricing) {
+        L.polygon(cityOutline, { interactive: false, color: '#105dd8', weight: 2, dashArray: '8 6', fillOpacity: 0.045 }).addTo(map);
+      }
       if (hasInitialPin) {
         ensureMarker(startLat, startLng);
       }
@@ -359,6 +335,8 @@ export default function RealChabaharMap({
     }
 
     return () => {
+      reqSeqRef.current += 1;
+      abortCtrlRef.current?.abort();
       clearTimeout(t1);
       clearTimeout(t2);
       if (ro) ro.disconnect();
@@ -368,6 +346,14 @@ export default function RealChabaharMap({
       tileInstance.current = null;
     };
   }, []);
+
+  useEffect(() => {
+    if (!pricing || !shop || !mapInstance.current) return;
+    const marker = L.circleMarker([shop.lat, shop.lng], {
+      radius: 7, weight: 3, color: '#142446', fillColor: '#ffbf13', fillOpacity: 1, interactive: false
+    }).addTo(mapInstance.current);
+    return () => { marker.remove(); };
+  }, [pricing, shop?.lat, shop?.lng]);
 
   useEffect(() => {
     if (!readOnly || !mapInstance.current) return;
@@ -418,14 +404,18 @@ export default function RealChabaharMap({
     setGpsError('');
     const geo = (typeof window !== 'undefined' && window.navigator && window.navigator.geolocation) || navigator.geolocation;
     if (!geo) {
-      setGpsStage('idle');
+      setGpsStage('prep');
       setGpsError('مرورگر شما از موقعیت‌یاب خودکار پشتیبانی نمی‌کند. لطفاً مستقیماً روی نقشه چابهار نقطه خود را بزنید.');
       return;
     }
 
+    const sequence = ++reqSeqRef.current;
+    abortCtrlRef.current?.abort();
+    setResolvingAddr(false);
     setGpsStage('requesting');
     geo.getCurrentPosition(
       (pos) => {
+        if (sequence !== reqSeqRef.current) return;
         const { latitude, longitude, accuracy } = pos.coords;
         setActiveZone('gps');
         setGpsAccuracy(accuracy ? Math.round(accuracy) : null);
@@ -433,6 +423,7 @@ export default function RealChabaharMap({
         applyCoordinate(latitude, longitude, '', true, accuracy || null);
       },
       (err) => {
+        if (sequence !== reqSeqRef.current) return;
         setGpsStage('prep');
         if (err.code === 1) {
           setGpsError('اجازه مکان‌یاب داده نشد (Block). گزینه Allow را در مرورگر فعال کنید یا مستقیماً روی نقشه زیر نقطه خود را بزنید.');
@@ -455,9 +446,7 @@ export default function RealChabaharMap({
   };
 
   const handleFinalApprove = () => {
-    const rawDesc = typeof resolvedAddress === 'string' && resolvedAddress.trim()
-      ? resolvedAddress.trim()
-      : (typeof value?.desc === 'string' ? value.desc.trim() : '');
+    const rawDesc = resolvedAddress.trim();
     const svgPt = latLngToLegacyXY(curLat, curLng);
     if (onApprovedRef.current) {
       const ok = onApprovedRef.current({
@@ -471,6 +460,9 @@ export default function RealChabaharMap({
       if (ok === false) return;
     }
     const finalDesc = rawDesc || fallbackZoneLabel(curLat, curLng);
+    reqSeqRef.current += 1;
+    abortCtrlRef.current?.abort();
+    setResolvingAddr(false);
     setGpsStage('approved');
     if (onChangeRef.current) {
       onChangeRef.current({
@@ -485,6 +477,8 @@ export default function RealChabaharMap({
       });
     }
   };
+
+  const attribution = <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer" dir="ltr">© OpenStreetMap contributors</a>;
 
   if (readOnly) {
     return (
@@ -515,6 +509,7 @@ export default function RealChabaharMap({
             )}
           </div>
         </div>
+        <div className="map-credit">{attribution}</div>
       </div>
     );
   }
@@ -560,7 +555,11 @@ export default function RealChabaharMap({
             <button
               type="button"
               className="rmap-close-btn"
-              onClick={() => { setGpsStage('idle'); setGpsError(''); }}
+              onClick={() => {
+                if (gpsStage === 'requesting') reqSeqRef.current += 1;
+                setGpsStage(pinPlaced ? 'confirm' : 'idle');
+                setGpsError('');
+              }}
               aria-label="بستن"
             >
               <Icon name="x" size={16} />
@@ -609,7 +608,8 @@ export default function RealChabaharMap({
         </div>
       )}
 
-      <div className="real-map-zones" role="group" aria-label="پرش سریع روی نقشه چابهار">
+      {!selectOrigin && <p className="field-hint">دکمه‌ها محل تقریبی منطقه را نشان می‌دهند. پین را روی محل دقیق خودرو بگذارید.</p>}
+      {!selectOrigin && <div className="real-map-zones" role="group" aria-label="پرش سریع روی نقشه چابهار">
         {QUICK_AREAS.map((z) => (
           <button
             key={z.id}
@@ -621,12 +621,12 @@ export default function RealChabaharMap({
             <span>{z.label}</span>
           </button>
         ))}
-      </div>
+      </div>}
 
       <div className="rmap-canvas-wrap">
         {!pinPlaced && (
           <div className="rmap-tap-hint">
-            👆 روی هر نقطه از نقشه زنده شهر چابهار بزنید تا مکان شما ثبت شود
+            {selectOrigin ? 'جای دقیق مغازه را روی نقشه بزنید' : 'محل توقف خودرو را روی نقشه بزنید'}
           </div>
         )}
         <div
@@ -670,18 +670,24 @@ export default function RealChabaharMap({
         </div>
       </div>
 
+      <div className="map-credit">
+        {pricing && <span>خط آبی: تعرفه شهری{shop ? ' · نقطه زرد: مغازه' : ''}</span>}
+        {attribution}
+      </div>
+      {children}
+
       {gpsStage === 'confirm' && (
         <div className="rmap-confirm-gate" role="dialog" aria-label="تأیید آدرس">
           <div className="rmap-confirm-head">
             <span className="rmap-confirm-badge">
-              <Icon name="pin" size={15} /> نقطه انتخابی شما روی نقشه چابهار ثبت شد
+              <Icon name="pin" size={15} /> نقطه روی نقشه انتخاب شد
             </span>
             {resolvingAddr && <small className="rmap-resolving">در حال دریافت نام خیابان...</small>}
           </div>
 
-          <h4 className="rmap-confirm-question">آیا همین موقعیت مکانی و آدرس را تأیید می‌کنید؟</h4>
+          <h4 className="rmap-confirm-question">{selectOrigin ? 'این نقطه محل مغازه است؟' : 'آیا همین موقعیت مکانی و آدرس را تأیید می‌کنید؟'}</h4>
 
-          <div className="rmap-confirm-addr-box">
+          {!selectOrigin && <div className="rmap-confirm-addr-box">
             <label htmlFor="rmap-addr-edit">نشانی دقیق (در صورت نیاز نام کوچه یا نشانه را تکمیل کنید):</label>
               <textarea
               id="rmap-addr-edit"
@@ -695,7 +701,6 @@ export default function RealChabaharMap({
                   abortCtrlRef.current = null;
                 }
                 setResolvingAddr(false);
-                setResolvedAddress(e.target.value);
                 if (onChangeRef.current) {
                   const svgPt = latLngToLegacyXY(curLat, curLng);
                   onChangeRef.current({
@@ -709,9 +714,9 @@ export default function RealChabaharMap({
                   });
                 }
               }}
-              placeholder="چابهار، خیابان، کوچه یا نشانی دقیق..."
+              placeholder="چابهار، کمربندی منطقه آزاد / بلوار ملت / محور مرز ریمدان..."
             />
-          </div>
+          </div>}
 
           <div className="rmap-confirm-actions">
             <button type="button" className="btn btn-primary rmap-approve-btn" onClick={handleFinalApprove}>
@@ -734,7 +739,7 @@ export default function RealChabaharMap({
           <Icon name="check" size={18} />
           <div>
             <b>موقعیت مکانی تأیید شد</b>
-            <small>{resolvedAddress || value?.desc}</small>
+            <small>{resolvedAddress}</small>
           </div>
           <button type="button" className="rmap-reedit-btn" onClick={() => setGpsStage('confirm')}>
             ویرایش

@@ -43,8 +43,41 @@ function providers(env, transport = globalThis.fetch) {
     check(['request', 'verify', 'inquiry'].includes(endpoint));
     return post('https://gateway.zibal.ir/v1/'+endpoint, { ...args, merchant });
   }
+  // An operator can supply a dedicated OSRM-compatible endpoint. No customer
+  // name, address, phone, session or credentials travel with these two points.
+  const router = new URL(env.OSRM_BASE_URL?.trim() || 'https://router.project-osrm.org');
+  if (router.protocol !== 'https:' || router.username || router.password || router.search || router.hash) {
+    throw Error('OSRM_BASE_URL must be an HTTPS base URL without credentials or query');
+  }
+  let nextRouteAt = 0;
+  async function drive(from, to) {
+    if (router.hostname === 'router.project-osrm.org') {
+      // Bound demand on the public, low-volume service. Defer excess trips
+      // to the operator instead of letting clients overload the endpoint.
+      const start = Math.max(Date.now(), nextRouteAt);
+      const wait = start - Date.now();
+      if (wait > 2300) return null;
+      nextRouteAt = start + 1100;
+      if (wait > 0) await new Promise(resolve => setTimeout(resolve, wait));
+    }
+    const points = [from, to].map(p => `${p.lng.toFixed(5)},${p.lat.toFixed(5)}`).join(';');
+    const base = router.href.replace(/\/$/, '');
+    try {
+      const response = await transport(`${base}/route/v1/driving/${points}?overview=false&steps=false&alternatives=false&radiuses=250;250`, {
+        method: 'GET', signal: AbortSignal.timeout(5500), redirect: 'error',
+        headers: { 'User-Agent': `Emdad-Battery/${require('../package.json').version}${origin ? ' (' + origin + ')' : ''}` }
+      });
+      if (!response.ok) return null;
+      const data = await response.json();
+      const route = data?.routes?.[0];
+      if (data?.code !== 'Ok' || !Number.isFinite(route?.duration) || route.duration < 0 || route.duration > 86400 ||
+        !Number.isFinite(route.distance) || route.distance < 0 || (!route.duration && route.distance > 0) ||
+        data.waypoints?.length !== 2 || !data.waypoints.every(p => Number.isFinite(p.distance) && p.distance >= 0 && p.distance <= 250)) return null;
+      return route.duration;
+    } catch { return null; }
+  }
   const sendCode = (phone,code) => lookup(phone,code,template);
   const sendAlert = (phone,ref) => lookup(phone,ref,alertTemplate);
-  return { origin, sendCode, sendAlert, zibal, smsReady, paymentReady, alertReady };
+  return { origin, sendCode, sendAlert, drive, zibal, smsReady, paymentReady, alertReady };
 }
 module.exports = { providers };

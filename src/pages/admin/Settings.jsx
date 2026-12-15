@@ -1,9 +1,12 @@
 import React, { useState } from 'react';
 import { useStore } from '../../lib/store';
 import { Btn, Icon, Field, Modal, Badge } from '../../components/ui';
-import { toFa, cn } from '../../lib/utils';
+import RealChabaharMap from '../../components/RealChabaharMap';
+import { cityRates, outsideAmount, zoneAt } from '../../../shared/dispatch.mjs';
+import { fmtToman, toFa, cn } from '../../lib/utils';
 export default function Settings() {
-  const { state, act } = useStore();
+  const { state, act, toast } = useStore();
+  const [editingPoint, setEditingPoint] = useState(false);
   const [edits, setEdits] = useState({});
   const s = { ...state.settings,...edits };
   const set = (key,value) => setEdits(e => ({ ...e, [key]:value }));
@@ -12,6 +15,7 @@ export default function Settings() {
     for (const key of Object.keys(result)) if (result[key] !== s[key]) set(key,result[key]);
   };
   const save = async () => {
+    if (editingPoint) return toast('اول جای مغازه روی نقشه را تأیید کنید یا از ویرایش آن برگردید.', 'error');
     if (await act('settings',{patch:edits},'تنظیمات روی سرور ذخیره شد.')) setEdits({});
   };
 
@@ -116,20 +120,50 @@ export default function Settings() {
         <div className="form-grid">
           <Field label="آدرس دفتر / فروشگاه" className="span2"><input className="input" value={s.address} onChange={(e) => set('address', e.target.value)} /></Field>
           <Field label="ساعات کاری" className="span2"><input className="input" value={s.hours} onChange={(e) => set('hours', e.target.value)} /></Field>
+          <div className="span2">
+            <h3 style={{ fontSize: '1rem' }}>مبدأ محاسبه زمان رانندگی</h3>
+            {s.shopLocation ? (
+              <p>جای مغازه: <bdi dir="ltr">{s.shopLocation.lat}, {s.shopLocation.lng}</bdi> ·{' '}
+                <a className="btn-link" href={`https://www.openstreetmap.org/?mlat=${s.shopLocation.lat}&mlon=${s.shopLocation.lng}#map=18/${s.shopLocation.lat}/${s.shopLocation.lng}`} target="_blank" rel="noopener noreferrer">دیدن روی نقشه</a>
+              </p>
+            ) : <p className="field-error">تا تعیین محل مغازه، زمان مسیرهای داخل شهر باید در صندوق درخواست‌ها بررسی شود.</p>}
+            <p className="field-hint">قبل از پذیرش درخواست، جای مغازه را بررسی کنید. اگر آدرس را تغییر دادید، محل را هم روی نقشه تأیید کنید.</p>
+            <Btn variant="outline-brand" icon="pin" onClick={() => setEditingPoint(!editingPoint)}>
+              {editingPoint ? 'انصراف از تغییر نقطه' : 'تعیین جای مغازه روی نقشه'}
+            </Btn>
+            {editingPoint && <RealChabaharMap value={s.shopLocation} selectOrigin pricing height={300}
+              approveButtonLabel="تأیید جای مغازه" onAddressApproved={({ lat, lng }) => {
+                if (zoneAt({ lat, lng }) !== 'city') {
+                  toast('نقطه مغازه باید داخل چابهار باشد.', 'error');
+                  return false;
+                }
+                set('shopLocation', { lat, lng });
+                setEditingPoint(false);
+                toast('برای ثبت مبدأ مسیر، «ذخیره تنظیمات» را بزنید.');
+                return true;
+              }} />}
+          </div>
         </div>
       </div>
 
       <div className="admin-panel">
-        <div className="panel-head"><div><h2>بیعانه حضور</h2><p>مبلغ بیعانه جهت اطمینان از حضور مشتری در محل و حق سرویس و ایاب‌وذهاب اعزام امدادگر</p></div></div>
+        <div className="panel-head"><div><h2>بیعانه حضور</h2><p>تعرفه برای درخواست‌های جدید است و مبلغ پرونده‌های قبلی تغییر نمی‌کند.</p></div></div>
         <div className="form-grid">
           <Field label="وضعیت بیعانه">
             <button className={cn('chip', s.deposit?.enabled && 'on')} onClick={() => update((st) => ({ ...st, settings: { ...st.settings, deposit: { ...st.settings.deposit, enabled: !st.settings.deposit?.enabled } } }))}>
               <Icon name="shield" size={16} /> {s.deposit?.enabled ? 'بیعانه فعال است' : 'بیعانه غیرفعال است'}
             </button>
           </Field>
-          <Field label="مبلغ بیعانه (تومان)">
-            <input className="input" type="number" min="0" step="5000" value={s.deposit?.amount ?? 0} onChange={(e) => update((st) => ({ ...st, settings: { ...st.settings, deposit: { ...st.settings.deposit, amount: Number(e.target.value) || 0 } } }))} />
-          </Field>
+          <div className="span2 summary-box">
+            <b>داخل چابهار · زمان رانندگی از مغازه</b>
+            {cityRates.map(([time, amount], i) => (
+              <div key={time} className="sum-row">
+                <span>{i === 0 && 'تا '}{toFa(time)} دقیقه{i === cityRates.length - 1 && ' و بیشتر'}</span><b>{fmtToman(amount)}</b>
+              </div>
+            ))}
+            <div className="sum-row"><span>بیرون شهر و مرز ریمدان</span><b>{fmtToman(outsideAmount)}</b></div>
+            <p className="field-hint">بین این زمان‌ها، مبلغ به نسبت دقیقه‌های کامل مسیر تغییر می‌کند. اگر مسیریابی ممکن نبود، زمان را در جزئیات درخواست بررسی و ثبت کنید.</p>
+          </div>
           <Field label="توضیح برای مشتری" className="span2">
             <textarea className="input" rows={2} value={s.deposit?.note || ''} onChange={(e) => update((st) => ({ ...st, settings: { ...st.settings, deposit: { ...st.settings.deposit, note: e.target.value } } }))} />
           </Field>

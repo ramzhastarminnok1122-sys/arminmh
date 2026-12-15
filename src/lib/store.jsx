@@ -159,7 +159,6 @@ function SessionStore({ state, children }) {
     const req = typeof reqCodeOrObj === 'string'
       ? (state.requests || []).find((r) => r.code === reqCodeOrObj.toUpperCase())
       : reqCodeOrObj;
-    const depSetting = state.settings?.deposit || { enabled: true, amount: 80000 };
     if (!req) {
       return { rawAmount: 0, depositPaid: false, depositAmount: 0, finalAmount: 0 };
     }
@@ -169,10 +168,10 @@ function SessionStore({ state, children }) {
     );
     const depositPaid = Boolean(
       req.deposit?.paid === true ||
-      req.deposit?.status === 'approved' ||
+      ['approved','paid'].includes(req.deposit?.status) ||
       hasApprovedDepPayment
     );
-    const depositAmount = depositPaid ? Math.max(0, Number(req.deposit?.amount ?? depSetting.amount ?? 0)) : 0;
+    const depositAmount = depositPaid ? Math.max(0, Number(req.deposit?.amount ?? 0)) : 0;
     const afterDeposit = Math.max(0, rawAmount - depositAmount);
 
     return {

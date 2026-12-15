@@ -6,15 +6,15 @@ test('request → deposit → assigned crew → arrival → report → 270,000 s
   const h=harness(t), manager=await h.client();await manager.login('admin');
   const worker=await h.technician(manager),other=await h.technician(manager,'otherTech');
   const u=await h.client();await u.login();
-  const r=await u.record('request',rescue());
-  const report={ id:r.id, oldState:'تخلیه کامل',batteryId:null,price:350000,note:'سرویس' };
+  const r=await u.request();
+  const report={ id:r.id, oldState:'تخلیه کامل',batteryId:null,price:770000,note:'سرویس' };
   await manager.act('assign',{id:r.id,techId:worker.state.viewer.id});
   await worker.act('advance',{id:r.id,status:'enroute'},409);
   await manager.act('advance',{id:r.id,status:'enroute'},409);
   await worker.act('report',report,409);
-  await u.pay('service',r.code,350000,409);
-  const dep=await u.pay('deposit',r.code,80000);
-  assert.equal(h.transactions.get(dep.trackId).amount,800000);
+  await u.pay('service',r.code,770000,409);
+  const dep=await u.pay('deposit',r.code,500000);
+  assert.equal(h.transactions.get(dep.trackId).amount,5000000);
   await manager.act('waive',{id:r.id,reason:'تست'},409);
   const location=await h.callback(dep.trackId);assert.match(location,/result=approved/);
   await worker.refresh();await other.refresh();assert.equal(other.state.requests.length,0);
@@ -29,23 +29,23 @@ test('request → deposit → assigned crew → arrival → report → 270,000 s
   await worker.act('report',report,409);
   await worker.act('advance',{id:r.id,status:'enroute'},409);
   await u.refresh();assert.equal(u.state.requests[0].chat[0].from,'agent');
-  assert.equal(u.state.requests[0].report.price,350000);
-  await u.pay('service',r.code,350000,409);
+  assert.equal(u.state.requests[0].report.price,770000);
+  await u.pay('service',r.code,770000,409);
   const paid=await u.pay('service',r.code,270000);
   assert.equal(h.transactions.get(paid.trackId).amount,2700000);
   await Promise.all([h.callback(paid.trackId),h.callback(paid.trackId)]);
   await u.refresh();assert.equal(u.state.requests[0].invoicePaid,true);
-  assert.deepEqual(u.state.payments.map(p=>p.amount),[270000,80000]);
+  assert.deepEqual(u.state.payments.map(p=>p.amount),[270000,500000]);
   await u.pay('service',r.code,270000,409);
   assert.equal(h.db().technicians.find(x=>x.id===worker.state.viewer.id).completed,1);
-  const next=await u.record('request',{...rescue(),location:{desc:'نشانی آزمایشی دیگر'}});
+  const next=await u.request({...rescue(),zone:'outside',location:{desc:'نشانی آزمایشی دیگر'}});
   assert.notEqual(next.code,r.code);assert.equal(next.deposit.status,'pending');
   assert.equal(u.state.requests.find(x=>x.id===r.id).invoicePaid,true);
 });
 test('manual exemption is separate from payment; inventory is rechecked when reporting a replacement',async t=>{
   const h=harness(t);const m=await h.client();await m.login('admin');
   const a=await h.technician(m);const u=await h.client();await u.login();
-  const r=await u.record('request',rescue());const id=r.id;
+  const r=await u.request();const id=r.id;
   await m.act('waive',{id,reason:'معافیت مصوب'});await m.act('assign',{id,techId:a.state.viewer.id});
   await a.act('advance',{id,status:'enroute'});await a.act('advance',{id,status:'arrived'});
   const report = {id,price:5350000,batteryId:'bt-azar-50',oldState:'خراب'};
@@ -57,12 +57,12 @@ test('manual exemption is separate from payment; inventory is rechecked when rep
 });
 test('deposit overpayment is tracked, never charged twice',async t=>{
   const h=harness(t);const m=await h.client();await m.login('admin');const a=await h.technician(m);const u=await h.client();await u.login();
-  const r=await u.record('request',rescue());const {id}=r;
-  const pay=await u.pay('deposit',r.code,80000);await h.callback(pay.trackId);
+  const r=await u.request();const {id}=r;
+  const pay=await u.pay('deposit',r.code,500000);await h.callback(pay.trackId);
   await a.act('advance',{id,status:'enroute'});await a.act('advance',{id,status:'arrived'});
   await a.act('report',{id,oldState:'تخلیه کامل',batteryId:null,price:50000});
-  assert.equal(h.db().requests[0].surplus.amount,30000);
-  await u.pay('service',r.code,30000,409);
+  assert.equal(h.db().requests[0].surplus.amount,450000);
+  await u.pay('service',r.code,450000,409);
 });
 test('order belongs to its guest session; payment is durable and duplicate callbacks cannot undo delivery',async t=>{
   const h=harness(t),guest=await h.client(),admin=await h.client(),other=await h.client();
@@ -133,7 +133,7 @@ test('no unauthenticated callback, no payment on missing bank reference or dupli
 
 test('with no available crew, a verified deposit waits for assignment; transferred jobs disappear from the prior account',async t=>{
   const h=harness(t),c=await h.client(),a=await h.client();await c.login();await a.login('admin');
-  const r=await c.record('request',rescue());const pay=await c.pay('deposit',r.code,80000);await h.callback(pay.trackId);
+  const r=await c.request();const pay=await c.pay('deposit',r.code,500000);await h.callback(pay.trackId);
   assert.equal(h.db().requests[0].technicianId,null);
   const worker=await h.technician(a),next=await h.technician(a,'otherTech');
   await a.act('assign',{id:r.id,techId:worker.state.viewer.id});await worker.refresh();assert.equal(worker.state.requests.length,1);

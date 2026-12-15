@@ -13,7 +13,7 @@ function catalog(rows) {
 }
 test('fresh runtime has the full application and exactly 12 prices, no demo users or customer data',async t=>{
   const h = harness(t);const c = await h.client();
-  assert.equal((await h.raw('/api/health')).json().version,'18.7.4');
+  assert.equal((await h.raw('/api/health')).json().version,'18.7.5');
   assert.equal((await h.raw('/')).statusCode,200);
   catalog(c.state.batteries); catalog((await h.raw('/api/catalog')).json().batteries);
   for (const k of ['users','technicians','orders','requests','payments','messages','garage']) assert.deepEqual(h.db()[k],[]);
@@ -37,7 +37,7 @@ test('v20 conversion keeps business history and existing stock, backs up before 
   const h=harness(t,{legacy:old});const d=h.db();catalog(d.batteries);
   assert.equal(d.batteries[1].stock,'out');assert.equal(d.batteries[1].warranty,32);
   assert.equal(d.retiredBatteries[0].id,'bt-azar-150');
-  assert.equal(d.settings.deposit.amount,65000);assert.equal(d.settings.adminPassword,undefined);
+  assert.equal(d.settings.deposit.amount,undefined);assert.equal(d.settings.adminPassword,undefined);
   assert.equal(d.technicians[0].password,undefined);assert.equal(d.technicians[0].online,false);
   assert.equal(d.orders[0].legacyCheck,true);assert.equal(d.orders[0].price,111111);
   assert.equal(d.orders[0].paid,undefined);assert.deepEqual(d.payments,old.payments);
@@ -88,20 +88,20 @@ test('guest write permissions, CSRF and cross-account ownership, private notes, 
   await a.call('actions',{action:'online'},403,{origin:'https://different.example.test'});
   await a.record('request',rescue(),403);
   await a.login();await b.login('customer','second');await admin.login('admin');
-  const r=await a.record('request',{...rescue(),deposit:{status:'waived'},technicianId:'none'});
-  assert.equal(r.deposit.status,'pending');assert.equal(r.deposit.amount,80000);assert.equal(r.technicianId,null);
+  const r=await a.request({...rescue(),deposit:{status:'waived'},technicianId:'none'});
+  assert.equal(r.deposit.status,'pending');assert.equal(r.deposit.amount,500000);assert.equal(r.technicianId,null);
   assert.equal(a.state.garage.length,1);
   await admin.act('note',{id:r.id,text:'staff-only'});
   await a.act('chat',{id:r.id,text:'تست'});assert.equal(a.state.requests[0].chat[0].from,'customer');
   assert.ok(!JSON.stringify(a.state).includes('staff-only'));
   await b.refresh();assert.equal(b.state.garage.length+b.state.requests.length,0);
   await b.act('chat',{id:r.id,text:'other'},403);await b.act('removeCar',{id:a.state.garage[0].id},403);
-  await b.pay('deposit',r.code,80000,403);
+  await b.pay('deposit',r.code,500000,403);
   await a.act('waive',{id:r.id,reason:'تست'},403);await a.act('customer',{id:b.state.viewer.id,blocked:true},403);
   await a.act('settings',{patch:{deposit:{enabled:false,amount:0}}},403);
-  await admin.act('settings',{patch:{deposit:{enabled:false,amount:0}}});
-  await a.refresh();assert.equal(a.state.requests[0].deposit.amount,80000);
-  const r2=await a.record('request',rescue());assert.equal(r2.deposit.status,'waived');assert.notEqual(r.code,r2.code);
+  await admin.act('settings',{patch:{deposit:{enabled:false}}});
+  await a.refresh();assert.equal(a.state.requests[0].deposit.amount,500000);
+  const r2=await a.request();assert.equal(r2.deposit.status,'waived');assert.notEqual(r.code,r2.code);
   await a.act('removeCar',{id:a.state.garage[0].id});assert.equal(a.state.garage.length,0);
 });
 test('contact and review persist, public cannot approve or see customer phones',async t=>{
@@ -158,7 +158,7 @@ test('staff keys, password hashes, config, internal notes, order editing and pri
   const h=harness(t);const a=await h.client(),owner=await h.client(),c=await h.client();
   await a.login('admin');await owner.login('owner');await c.login();
   const tech=await h.technician(a);
-  const r=await c.record('request',rescue());
+  const r=await c.request();
   await a.act('note',{id:r.id,text:'internal-only'});
   await owner.act('assign',{id:r.id,techId:tech.state.viewer.id});await tech.refresh();
   for(const who of [owner,tech,c]) {
@@ -184,7 +184,7 @@ test('optional dispatch SMS destinations are selected by the server; no PII or d
   const h=harness(t,{alerts:true});const a=await h.client(),c=await h.client();
   await a.login('admin');await h.technician(a);await c.login();
   const request={...rescue(),id:secret(),to:phones.second,token:phones.customer};
-  const r=await c.record('request',request);await c.record('request',request);
+  const r=await c.request(request);await c.request(request);
   assert.equal(h.notices.length,1);
   const {trackId}=await c.pay('deposit',r.code,r.deposit.amount);
   await h.callback(trackId);await h.callback(trackId);
@@ -319,7 +319,7 @@ test('old sign paths refresh on existing disks; custom photos, titles and emerge
   const admin = await h.client();
   await admin.login('admin');
   const hero = admin.state.homeContent.hero;
-  assert.equal(hero.bgDesktop,'/assets/images/hero-sign-desktop.webp?v=18.7.3');
+  assert.equal(hero.bgDesktop,'/assets/images/hero-sign-desktop.webp?v=18.7.5');
   assert.equal(hero.bgMobile,'/assets/images/hero-sign-mobile.webp?v=18.7.3');
   assert.equal(hero.title,old.title);
   assert.equal(hero.overlayOpacity,0);

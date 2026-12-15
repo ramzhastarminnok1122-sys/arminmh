@@ -9,6 +9,7 @@ const { alerts } = require('./backend/alerts');
 const { sessions } = require('./backend/sessions');
 const { project } = require('./backend/visibility');
 const { createRecord } = require('./backend/records');
+const { quoteRescue } = require('./backend/deposits');
 const { applyAction } = require('./backend/actions');
 const { createGateway } = require('./backend/gateway');
 const { checkProfanity } = require('./backend/reviews');
@@ -104,6 +105,10 @@ function createApp({ dir = path.join(__dirname,'data'), env = process.env, trans
   }));
   app.post('/api/auth/confirm',(req,res) => { auth.confirm(req,res); res.json(snapshot(req)); });
   app.post('/api/auth/logout',(req,res) => { auth.issue(req,res); res.json(snapshot(req)); });
+  app.post('/api/rescue-quote', wrap(async (req,res) => {
+    limit('rescue-quote:'+req.session.key, 24, 60000);
+    res.json({ ok:true, quote:await quoteRescue(ctx,req) });
+  }));
   app.post('/api/customer-record',(req,res) => {
     limit('record:'+req.ip, 20, 60000);
     if (req.body.kind === 'review') {

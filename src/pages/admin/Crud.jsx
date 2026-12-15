@@ -46,7 +46,7 @@ const MODULES = {
     schema: [
       { key: 'title', label: 'عنوان تعهد / مزیت خرید', type: 'text', required: true },
       { key: 'ribbonEnabled', label: 'نمایش لیبل گوشه بالا سمت راست عکس', type: 'switch' },
-      { key: 'highlight', label: 'متن لیبل گوشه بالا سمت راست عکس', type: 'text', hint: 'مثلاً: ارسال رایگان یا پوشش ۱۵۰ کیلومتری (کادر دقیقاً هم‌اندازه متنی که بنویسید تنظیم می‌شود؛ اگر خالی باشد یا کلید بالا خاموش شود، نمایش داده نمی‌شود)' },
+      { key: 'highlight', label: 'متن لیبل گوشه بالا سمت راست عکس', type: 'text', hint: 'مثلاً: ارسال رایگان یا ویژه ناوگان سنگین (کادر دقیقاً هم‌اندازه متنی که بنویسید تنظیم می‌شود؛ اگر خالی باشد یا کلید بالا خاموش شود، نمایش داده نمی‌شود)' },
       { key: 'desc', label: 'توضیح', type: 'textarea', full: true },
       { key: 'image', label: 'تصویر', type: 'image', full: true, hint: 'پیشنهاد: 800x600 پیکسل' },
       { key: 'active', label: 'فعال', type: 'switch' }

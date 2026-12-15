@@ -140,7 +140,7 @@ export default function Batteries() {
     <div className="page">
       <div className="container">
         <div className="page-head" style={{ textAlign: 'center' }}>
-          <span className="kicker">ارسال، نصب و تست دینام رایگان در چابهار و مرز ریمدان • امداد سنگین تا ۱۵۰ کیلومتر</span>
+          <span className="kicker">ارسال، نصب و تست دینام رایگان در چابهار و مرز ریمدان</span>
           <h1>فروشگاه و لیست قیمت روز باتری</h1>
           <p style={{ marginInline: 'auto' }}>
             عرضه مستقیم باتری‌های آکبند <b>آذر (AZAR)</b> و <b>کارپیل (اشجع)</b> در آمپرهای ۵۰، ۵۵، ۶۰، ۶۶، ۷۰، ۷۴ و ۲۲۵ با گارانتی معتبر شرکتی.

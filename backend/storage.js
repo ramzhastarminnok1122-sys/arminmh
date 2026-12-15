@@ -1,8 +1,9 @@
 'use strict';
 const fs = require('node:fs');
 const path = require('node:path');
+const { shopPoint } = require('./deposits');
 const { quarantine } = require('./legacy');
-const { pick, id, sha } = require('./common');
+const { pick, id, sha, digits } = require('./common');
 const defaults = require('./defaults.json');
 const VERSION = defaults.__v;
 const settingKeys = [...Object.keys(defaults.settings), 'brandLogo', 'brandLogoSize', 'logoSize'];
@@ -18,6 +19,54 @@ function cleanDescription(v) {
   if (Array.isArray(v)) return v.map(cleanDescription);
   if (v && typeof v === 'object') return Object.fromEntries(Object.entries(v).map(([k, item]) => [k, cleanDescription(item)]));
   return v;
+}
+// Only business copy is updated, never locations on historical jobs, staff
+// details, prices, battery capacities, phone numbers or payment records.
+function removeRadius(value) {
+  if (typeof value === 'string') {
+    if (!/متر|km/i.test(value) || /^(?:data:|https?:|\/)/i.test(value)) return value;
+    const cleaned = value.replace(/(?:تا\s*)?(?:شعاع\s*)?(?<![0-9۰-۹٠-٩])(?:[1۱١][5۵٥][0۰٠]|صد\s*و\s*پنجاه)[\s‌]*(?:[کك][یي]لو[\s‌]*متر[یي]?|km\b)/gi, '');
+    if (cleaned === value) return value;
+    return cleaned.trim().replace(/^پوشش$/, 'ویژه ناوگان سنگین').replace(/و محورهای$/, 'و محورهای ترانزیتی')
+      .replace(/ +([.،؛!])/g, '$1').replace(/ {2,}/g, ' ').replace(/ (?:و|یا)$/, '');
+  }
+  if (Array.isArray(value)) return value.map(removeRadius);
+  if (!value || typeof value !== 'object') return value;
+  return Object.fromEntries(Object.entries(value).map(([k,v]) => [k,removeRadius(v)]));
+}
+const singleDeposit = db => db?.settings?.deposit?.amount != null;
+function migrateTariff(db, previous, upgrading) {
+  if (singleDeposit(previous) || upgrading) {
+    const old = Number(previous.settings?.deposit?.amount ?? 0);
+    if (!Number.isSafeInteger(old) || old < 0) throw Error('Invalid deposit. Check backup.');
+    if (singleDeposit(previous) && old === 0) db.settings.deposit.enabled = false;
+    // An administrator may have quoted their own former flat fee in the copy.
+    const quotesOldPrice = value => {
+      const copy = digits(value).replace(/(\d)[٬،, ](?=\d{3}\b)/g, '$1');
+      for (const [,number,unit] of copy.matchAll(/(\d+)\s*(هزار|میلیون)?/g)) {
+        const amount = Number(number) * (unit === 'هزار' ? 1000 : unit === 'میلیون' ? 1e6 : 1);
+        if (amount === 80_000 || (old > 0 && amount === old)) return true;
+      }
+      return false;
+    };
+    const note = db.settings.deposit.note;
+    if (typeof note !== 'string' || !note || note.includes('بابت حق سرویس و ایاب‌وذهاب محاسبه') || quotesOldPrice(note)) {
+      db.settings.deposit.note = defaults.settings.deposit.note;
+    }
+    const faq = defaults.faqs.find(f => f.id === 'fq3');
+    for (const row of db.faqs) {
+      if (/بیعانه/.test(row.q) && (/بیعانه ثبت درخواست جهت اطمینان از حضور مشتری/.test(row.a) || quotesOldPrice(row.a))) {
+        row.a = faq.a;
+      }
+    }
+  }
+  // Never adopt a guessed point for a customized address, or trust an
+  // unverified shop pin from an old browser-written database.
+  const knownAddress = db.settings.address === defaults.settings.address;
+  const stored = previous?.settings?.shopLocation;
+  if (upgrading || stored === undefined) db.settings.shopLocation = knownAddress ? defaults.settings.shopLocation : null;
+  else db.settings.shopLocation = stored === null ? null : shopPoint(stored);
+  for (const key of ['settings', 'homeContent', ...businessLists]) db[key] = removeRadius(db[key]);
 }
 function migrate(previous) {
   // The previous API accepted browser snapshots. Never import a login, role or password from one.
@@ -36,8 +85,6 @@ function migrate(previous) {
   }
   db.settings = { ...defaults.settings, ...pick(db.settings, settingKeys) };
   for (const k of ['deposit', 'limits']) db.settings[k] = { ...defaults.settings[k], ...pick(db.settings[k], Object.keys(defaults.settings[k])) };
-  db.settings.deposit.amount = Number(db.settings.deposit.amount);
-  if (!Number.isSafeInteger(db.settings.deposit.amount) || db.settings.deposit.amount < 0) throw Error('Invalid deposit. Check backup.');
   if (typeof db.settings.deposit.enabled !== 'boolean') throw Error('Invalid deposit setting');
   for (const key of ['maxActive','maxDaily']) {
     const limit = Number(db.settings.limits[key]);
@@ -74,10 +121,11 @@ function migrate(previous) {
     quarantine(db);
     db.audit = [];
   }
+  migrateTariff(db, previous, upgrading);
   for (const t of db.technicians) { delete t.password; delete t.pw; }
   for (const u of db.users) { delete u.password; delete u.role; }
   db.__v = VERSION;
-  db.__rev = (Number.isSafeInteger(db.__rev) ? db.__rev : 0) + (upgrading ? 1 : 0);
+  db.__rev = (Number.isSafeInteger(db.__rev) ? db.__rev : 0) + (upgrading || singleDeposit(previous) ? 1 : 0);
   return db;
 }
 
@@ -106,7 +154,7 @@ function openStorage(dir, requireExisting = false, afterCommit) {
   }
   const after = JSON.stringify(current);
   if (before !== after) {
-    if (exists && prev.__v !== VERSION) {
+    if (exists && (prev.__v !== VERSION || singleDeposit(prev))) {
       const backup = path.join(dir, `before-v${VERSION}-${sha(before).slice(0, 16)}.bak`);
       if (!fs.existsSync(backup)) fs.writeFileSync(backup, before, { flag: 'wx', mode: 0o600 });
       if (fs.readFileSync(backup, 'utf8') !== before) throw Error('Backup mismatch');
@@ -130,4 +178,4 @@ function openStorage(dir, requireExisting = false, afterCommit) {
   }
   return { read: () => current, change };
 }
-module.exports = { openStorage, businessLists, settingKeys, defaults, migrate };
+module.exports = { openStorage, businessLists, settingKeys, defaults, migrate, removeRadius };

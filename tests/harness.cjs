@@ -30,11 +30,17 @@ function harness(t, { legacy, emptyConfig = false, alerts = false } = {}) {
     ADMIN_PHONE:phones.admin, ADMIN_PASSWORD_HASH:hashes.admin, OWNER_PHONE:phones.owner, OWNER_PASSWORD_HASH:hashes.owner
   };
   let time = Date.now(), app;
-  const notices = [];
+  const notices = [], drives = [];
   const sms = new Map(), transactions = new Map();
-  const options = { smsFail:false, verifyFail:false, expectedServices:env };
+  const options = { driveSeconds:240, smsFail:false, verifyFail:false, expectedServices:env };
   async function transport(url, request) {
     const expected = options.expectedServices;
+    if (request.method === 'GET') {
+      const route = new URL(url);
+      drives.push(route);
+      if (options.drive) return options.drive(route,request);
+      return Response.json({ code:'Ok', routes:[{ duration:options.driveSeconds, distance:1650 }], waypoints:[{distance:8},{distance:12}] });
+    }
     assert.equal(request.method,'POST');
     if (url.startsWith('https://api.kavenegar.com/')) {
       assert.ok(url === `https://api.kavenegar.com/v1/${encodeURIComponent(expected.KAVENEGAR_API_KEY)}/verify/lookup.json`);
@@ -69,7 +75,7 @@ function harness(t, { legacy, emptyConfig = false, alerts = false } = {}) {
     assert.ok(url.endsWith('/inquiry'));
     return Response.json({...result,result:100,status:({cancel:3,already:1,pending:-1})[tx.mode]});
   }
-  function restart() { app = createApp({dir,env,transport,now:()=>time}); }
+  function restart() { app = createApp({dir,env:{OSRM_BASE_URL:'https://routing.example.test',...env},transport,now:()=>time}); }
   restart();
   async function raw(url, {method='GET',headers={},payload} = {}) {
     return inject(app,{method,url,headers:{host, 'x-forwarded-proto':'https', ...headers},payload,remoteAddress:'192.0.2.20'});
@@ -99,8 +105,16 @@ function harness(t, { legacy, emptyConfig = false, alerts = false } = {}) {
       assert.equal(state.viewer.role, role);
     }
     const refresh = () => call('state');
+    async function quote({location,zone},status) {
+      return (await call('rescue-quote',{location,zone},status)).quote;
+    }
+    async function request(input=rescue(),status) {
+      const {quoteId,amount,zone}=await quote(input);
+      const record = {id:secret(),...input,quoteId,quotedAmount:amount,zone};
+      return (await call('customer-record',{kind:'request',record},status)).record;
+    }
     await refresh();
-    return { call, login, refresh, get state() { return state; }, get cookie(){return cookie;},
+    return { call, login, refresh, quote, request, get state() { return state; }, get cookie(){return cookie;},
       act:(action, data = {}, status) => call('actions',{action,...data}, status),
       record:async (kind,record,status)=>(await call('customer-record',{kind,record:{id:secret(),...record}},status)).record,
       pay:async (kind,orderId,toman,status)=>(await call('zibal/request',{kind,orderId,amount:toman*10},status)).data };
@@ -117,7 +131,7 @@ function harness(t, { legacy, emptyConfig = false, alerts = false } = {}) {
     assert.equal(res.statusCode,303, res.statusMessage);
     return res.headers.location;
   }
-  return { client, raw, env, restart, dir, file, db, sms, notices, transactions, technician, callback, options, passwords, advance:(ms)=>time+=ms };
+  return { client, raw, env, restart, dir, file, db, sms, notices, drives, transactions, technician, callback, options, passwords, advance:(ms)=>time+=ms };
 }
 function order(phone=phones.customer) { return { phone, name:'نام آزمایشی',address:'نشانی تستی چابهار', batteryId:'bt-azar-50',price:5350000 }; }
 function rescue() { return { name:'نام آزمایشی',phone:phones.customer, problem:'تست باتری', vehicle:{brand:'پژو',model:'پارس',year:'1401'}, location:{desc:'نشانی تستی چابهار',lat:25.31,lng:60.64} }; }

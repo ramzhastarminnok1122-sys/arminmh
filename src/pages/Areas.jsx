@@ -25,7 +25,7 @@ const AREA_PHOTOS = [
 export default function Areas() {
   const { state, toast } = useStore();
   const nav = useNavigate();
-  const [mapLoc, setMapLoc] = useState({ lat: 25.2919, lng: 60.643, desc: '' });
+  const [mapLoc, setMapLoc] = useState({ lat: null, lng: null, desc: '' });
   const areas = (state.areas || []).filter((a) => a.active);
   const s = state.settings;
 
@@ -43,12 +43,13 @@ export default function Areas() {
         <div className="bento-map-panel" style={{ marginBottom: 38 }} data-bg-zone="1">
           <RealChabaharMap
             value={mapLoc}
+            pricing shop={s.shopLocation}
             height={390}
             approveButtonLabel="تأیید همین آدرس و ثبت درخواست امداد فوری"
             onChange={(nx) => setMapLoc((p) => ({ ...p, ...nx }))}
             onAddressApproved={(approved) => {
               try {
-                sessionStorage.setItem(prefillStorageKey(), JSON.stringify({ ...approved, confirmed: true }));
+                sessionStorage.setItem(prefillStorageKey(), JSON.stringify({ ...approved, confirmed: true, at: Date.now() }));
               } catch {}
               toast('موقعیت شما ذخیره شد — خودرو و مشکل را انتخاب کنید');
               nav('/emergency');
@@ -84,7 +85,7 @@ export default function Areas() {
           <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
             <Icon name="truck" size={20} />
             <span>
-              <b>ناوگان سنگین، تریلی و جاده‌ای:</b> ارسال باتری ۲۲۵ آمپر کارپیل تا شعاع ۱۵۰ کیلومتری و مرز ریمدان انجام می‌شود.
+              <b>ناوگان سنگین، تریلی و جاده‌ای:</b> ارسال باتری ۲۲۵ آمپر کارپیل در محور چابهار و مرز ریمدان انجام می‌شود.
             </span>
           </div>
           <Btn href={`tel:${s.emergencyPhone.replace(/\s/g, '')}`} variant="primary" size="sm" icon="phone">

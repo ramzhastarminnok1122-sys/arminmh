@@ -6,7 +6,7 @@ import { cn, toFa, fmtToman, dt, uid, loyaltyOf } from '../lib/utils';
 
 
 export default function Account() {
-  const { state, act, logout, toast, customer:acct } = useStore();
+  const { state, act, logout, toast, customer:acct, calculateInvoice } = useStore();
   const [sp] = useSearchParams();
   const isTourMode = sp.get('tour') === '1';
 
@@ -149,19 +149,25 @@ export default function Account() {
             <h2 style={{ fontSize: '1.05rem', marginBottom: 8 }}>درخواست‌های امداد من</h2>
             {myReqs.length === 0 ? <Empty icon="bolt" title="هنوز درخواستی ندارید" desc="وقتی امداد بخواهید، وضعیت لحظه‌ای اینجا نمایش داده می‌شود."
               action={<Btn to="/emergency" variant="red" icon="bolt">ثبت درخواست</Btn>} /> : (
-              myReqs.map((r) => (
-                <div key={r.id} className="req-row">
+              myReqs.map((r) => {
+                const due = calculateInvoice(r).finalAmount;
+                return <div key={r.id} className="req-row">
                   <div>
                     <b>{r.problem}</b>
                     <div style={{ fontSize: '.82rem', color: 'var(--muted)' }}>{dt(r.createdAt)} — {r.location.desc}</div>
                   </div>
                   <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
-                    {r.report && r.report.price > 0 && !r.invoicePaid && (() => { const dep = r.deposit || {}; const depPaid = dep.paid || dep.status === 'approved' || dep.status === 'paid'; const due = Math.max(0, Number(r.report.price || 0) - (depPaid ? Number(dep.amount || state.settings?.deposit?.amount || 0) : 0)); return due > 0 ? <Badge tone="amber">فاکتور پرداخت‌نشده — {fmtToman(due)}</Badge> : null; })()}
+                    {r.deposit?.status === 'awaiting_route' && <Badge tone="amber">در انتظار بررسی مسیر</Badge>}
+                    {r.surplus?.amount > 0 && <Badge tone="amber">مازاد در انتظار رسیدگی: {fmtToman(r.surplus.amount)}</Badge>}
+                    {!r.legacyCheck && r.deposit?.status === 'pending' && r.deposit.amount > 0 && (
+                      <Btn to={`/pay?req=${r.code}&kind=deposit`} variant="yellow" size="sm">پرداخت بیعانه {fmtToman(r.deposit.amount)}</Btn>
+                    )}
+                    {!r.legacyCheck && due > 0 && !r.invoicePaid && <Badge tone="amber">فاکتور پرداخت‌نشده — {fmtToman(due)}</Badge>}
                     <StatusBadge status={r.status} />
                     <Link className="btn btn-ghost btn-sm" to={`/track/${r.code}`}>پیگیری</Link>
                   </div>
-                </div>
-              ))
+                </div>;
+              })
             )}
           </div>
         )}

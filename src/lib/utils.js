@@ -240,7 +240,7 @@ export const VEHICLE_DB = {
 
 export const BRAND_GROUPS = [
   { label: 'سواری، شاسی و وانت', items: ['پراید', 'تیبا', 'کوییک', 'ساینا', 'پژو', 'سمند', 'دنا', 'تارا', 'رانا', 'شاهین', 'تویوتا', 'هیوندای', 'کیا', 'نیسان', 'مزدا', 'ام‌وی‌ام', 'جک', 'وانت'] },
-  { label: 'سنگین، تریلی و شناور (تا شعاع ۱۵۰ کیلومتر و مرز ریمدان)', items: ['کامیون بنز', 'ولوو', 'اسکانیا', 'داف / رنو', 'تریلی / کشنده', 'خاور', 'ایسوزو', 'فوتون', 'لنج و شناور', 'ماشین‌آلات راه‌سازی', 'سایر'] }
+  { label: 'سنگین، تریلی و شناور', items: ['کامیون بنز', 'ولوو', 'اسکانیا', 'داف / رنو', 'تریلی / کشنده', 'خاور', 'ایسوزو', 'فوتون', 'لنج و شناور', 'ماشین‌آلات راه‌سازی', 'سایر'] }
 ];
 
 export function aiCheckVehicle({ brand, model, year }) {
@@ -302,15 +302,6 @@ export function loyaltyOf(state, phone) {
 }
 
 /* ================= بررسی هوشمند موقعیت جغرافیایی چابهار تا مرز ریمدان ================= */
-export const SERVICE_HUBS = [
-  { name: 'شهر چابهار', lat: 25.2919, lng: 60.6430 },
-  { name: 'منطقه آزاد چابهار', lat: 25.3282, lng: 60.6214 },
-  { name: 'تیس و اسکله‌ها', lat: 25.3585, lng: 60.6231 },
-  { name: 'بندر کنارک', lat: 25.3604, lng: 60.3995 },
-  { name: 'نوبندیان و دشتیاری', lat: 25.4680, lng: 61.1250 },
-  { name: 'مرز ریمدان', lat: 25.3986, lng: 61.5392 }
-];
-
 export function haversineKm(lat1, lon1, lat2, lon2) {
   const R = 6371;
   const dLat = ((lat2 - lat1) * Math.PI) / 180;
@@ -321,29 +312,11 @@ export function haversineKm(lat1, lon1, lat2, lon2) {
   return 2 * R * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
 }
 
-export function minHubDistanceKm(lat, lng) {
-  let nearest = null;
-  let minKm = Infinity;
-  for (const h of SERVICE_HUBS) {
-    const km = haversineKm(lat, lng, h.lat, h.lng);
-    if (km < minKm) {
-      minKm = km;
-      nearest = h;
-    }
-  }
-  return { minKm, nearest };
-}
-
 export function detectPinAddressConflict(desc = '', point = null) {
   if (!point || point.lat == null || point.lng == null) return null;
   const lat = Number(point.lat);
   const lng = Number(point.lng);
   if (!Number.isFinite(lat) || !Number.isFinite(lng) || lat <= 10) return null;
-
-  const { minKm } = minHubDistanceKm(lat, lng);
-  if (minKm > 150) {
-    return 'نقطه انتخاب‌شده روی نقشه خارج از شعاع ۱۵۰ کیلومتری چابهار و مرز ریمدان است؛ لطفاً موقعیت صحیح را روی نقشه انتخاب کنید.';
-  }
 
   const t = String(desc || '').trim();
   if (!t) return null;
@@ -387,18 +360,7 @@ export function aiCheckLocation({ desc = '', point = null }) {
   if (text.length >= 12) score += 20;
   else flags.push('توضیح آدرس کوتاه است');
 
-  let nearest = null;
-  let minKm = Infinity;
-  let outOfRange = false;
   if (hasRealCoords) {
-    const res = minHubDistanceKm(Number(point.lat), Number(point.lng));
-    minKm = res.minKm;
-    nearest = res.nearest;
-    if (minKm > 150) {
-      outOfRange = true;
-      score = 20;
-      flags.push('موقعیت خارج از شعاع ۱۵۰ کیلومتری چابهار و مرز ریمدان است — لطفاً نقطه داخل محدوده را انتخاب کنید');
-    }
     const conflict = detectPinAddressConflict(text, point);
     if (conflict) {
       score = Math.min(score, 35);
@@ -408,9 +370,7 @@ export function aiCheckLocation({ desc = '', point = null }) {
 
   return {
     confidence: clamp(score, 15, 99),
-    area: nearest ? `${nearest.name} (~${toFa(Math.max(1, Math.round(minKm)))} کیلومتر)` : null,
-    ok: score >= 60 && !outOfRange,
-    outOfRange,
+    ok: score >= 60,
     flags
   };
 }

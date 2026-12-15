@@ -67,9 +67,9 @@ def inputs():
     require(len(prices) == 12 and prices == actual and sum(row[3] for row in actual) == 101500000,
             'Approved prices do not match')
     require(not any(b.get('oldPrice') or b.get('discount') for b in seed['batteries']), 'Discount present')
-    names = ['server.js', 'liara.json', 'liara_nginx.conf', 'backend/defaults.json']
+    names = ['server.js', 'liara.json', 'liara_nginx.conf', 'backend/defaults.json', 'shared/dispatch.mjs']
     names.extend('backend/' + name + '.js' for name in [
-        'actions', 'alerts', 'common', 'gateway', 'hash-password', 'legacy', 'offline-credit',
+        'actions', 'alerts', 'common', 'deposits', 'gateway', 'hash-password', 'legacy', 'offline-credit',
         'providers', 'records', 'reviews', 'sessions', 'setup', 'storage', 'visibility'
     ])
     dist = ROOT / 'dist'

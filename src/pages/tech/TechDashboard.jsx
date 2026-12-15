@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { Link, Navigate, useNavigate } from 'react-router-dom';
 import { useStore, RANK, ORDER, LABEL } from '../../lib/store';
 import { Btn, Icon, Field, StatusBadge, Stars, Badge, Modal } from '../../components/ui';
+import { RouteInfo } from '../../components/RescueDeposit';
 import RealChabaharMap from '../../components/RealChabaharMap';
 import { cn, toFa, toEn, dt, fmtToman, uid, isToday, telHref } from '../../lib/utils';
 
@@ -52,10 +53,6 @@ export default function TechDashboard() {
     if (r.legacyCheck) return false;
     const st = r?.deposit?.status;
     if (st === 'approved' || st === 'paid' || st === 'waived' || r?.deposit?.paid === true) return true;
-    const configuredAmount = r?.deposit && r.deposit.amount != null
-      ? Number(r.deposit.amount)
-      : Number(state.settings?.deposit?.amount || 0);
-    if (configuredAmount <= 0) return true;
     return (state.payments || []).some(
       (p) => p.kind === 'deposit' && p.refId === r?.code && (p.status === 'approved' || p.paid === true)
     );
@@ -113,6 +110,7 @@ export default function TechDashboard() {
     const st = r.deposit?.status;
     if (st === 'approved' || st === 'paid' || r.deposit?.paid) return <Badge tone="green" dot>بیعانه پرداخت شده ✔</Badge>;
     if (st === 'waived') return <Badge tone="blue" dot>معاف از بیعانه</Badge>;
+    if (st === 'awaiting_route') return <Badge tone="amber" dot>در انتظار بررسی مسیر</Badge>;
     if (st === 'pending') return <Badge tone="amber" dot>بیعانه در انتظار</Badge>;
     if (st === 'rejected') return <Badge tone="red" dot>فیش بیعانه رد شد</Badge>;
     return null;
@@ -182,6 +180,8 @@ export default function TechDashboard() {
                 <b style={{ fontSize: '1.08rem', direction: 'ltr' }}>{r.code}</b>
                 <StatusBadge status={r.status} />
                 {depChip(r)}
+                <RouteInfo deposit={r.deposit} />
+                {r.deposit?.amount > 0 && r.deposit.status !== 'waived' && <b>بیعانه: {fmtToman(r.deposit.amount)}</b>}
               </div>
               <div style={{ fontSize: '.9rem', color: 'var(--muted)', marginTop: 4 }}>
                 <b>{r.name}</b> — {toFa(r.phone)}
@@ -190,7 +190,7 @@ export default function TechDashboard() {
             <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
               <Btn href={telHref(r.phone)} variant="green" size="sm" icon="phone">تماس</Btn>
               {r.status !== 'enroute' && RANK[r.status] < 4 && (
-                <Btn variant="primary" size="sm" icon="truck" onClick={() => setStatus(r, 'enroute')}>
+                <Btn variant="primary" size="sm" icon="truck" disabled={!isDepositCleared(r)} onClick={() => setStatus(r, 'enroute')}>
                   تغییر وضعیت به «در مسیر»
                 </Btn>
               )}

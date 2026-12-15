@@ -78,7 +78,7 @@ export default function HomeContent() {
 
         <h3 style={{ marginTop: 32, marginBottom: 16 }}>عکس بالای صفحهٔ اصلی</h3>
         <div className="form-grid">
-          <Field label="عکس کامپیوتر" hint="اندازهٔ پیشنهادی: ۱۶۷۲ در ۹۴۱ پیکسل">
+          <Field label="عکس کامپیوتر" hint="اندازهٔ پیشنهادی: ۱۹۲۰ در ۱۲۰۰ پیکسل">
             <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
               <HeroSign hero={hc.hero} phone={state.settings.emergencyPhone} preview="desktop" />
               <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
@@ -113,9 +113,6 @@ export default function HomeContent() {
           </Field>
           <Field label={`میزان تاریکی: ${hc.hero.overlayOpacity ?? 0}%`}>
             <input type="range" min="0" max="100" value={hc.hero.overlayOpacity ?? 0} onChange={(e) => setHero('overlayOpacity', Number(e.target.value))} />
-          </Field>
-          <Field label={`میزان تاری: ${hc.hero.overlayBlur ?? 0}px`}>
-            <input type="range" min="0" max="20" value={hc.hero.overlayBlur ?? 0} onChange={(e) => setHero('overlayBlur', Number(e.target.value))} />
           </Field>
         </div>
       </div>

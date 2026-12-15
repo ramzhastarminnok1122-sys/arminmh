@@ -1,7 +1,8 @@
 'use strict';
 const { check, permit, text, staff, pick, id, mobile } = require('./common');
-const { defaults, businessLists, settingKeys } = require('./storage');
+const { defaults, businessLists, settingKeys, removeRadius } = require('./storage');
 const { owns, publicFields, homeContent, techFields } = require('./visibility');
+const { shopPoint, confirmDrive } = require('./deposits');
 const { activeTech, cleared, paidDeposit, addCar, vehicle, available } = require('./records');
 
 const pending = (d, key) => d.gatewayIntents.some(i => i.refId === key && ['pending','review','legacy-review'].includes(i.status));
@@ -38,6 +39,8 @@ function job(d, session, body, now) {
   } else if (action === 'note') {
     permit(manager);
     (r.internalNotes ||= []).push({ text: text(body.text, 1000, 1), at: now, by: actor.id });
+  } else if (action === 'routeTime') {
+    confirmDrive(r, body.minutes, actor, now);
   } else if (action === 'waive') {
     permit(manager);
     check(!r.legacyCheck && ['pending','rejected'].includes(r.deposit?.status) && !paidDeposit(r) && !pending(d, r.code), 409, 'این بیعانه قابل معافیت نیست یا تراکنش باز دارد.');
@@ -45,6 +48,7 @@ function job(d, session, body, now) {
   } else if (action === 'assign') {
     permit(manager);
     check(['new','assigned','reviewing'].includes(r.status) && !r.report && !r.legacyCheck, 409, 'امکان تغییر مسئول در این مرحله نیست.');
+    check(r.deposit?.status !== 'awaiting_route', 409, 'ابتدا مسیر و مبلغ بیعانه را بررسی کنید.');
     r.technicianId = assignment(d, body.techId);
     progress(r, r.technicianId ? 'assigned' : 'reviewing', now);
   } else if (action === 'advance') {
@@ -95,6 +99,7 @@ function validateContent(value, depth = 0) {
   if (typeof value === 'string') {
     check(!/^\s*(?:javascript|vbscript|file|data)\s*:/i.test(value) || /^data:image\/(png|jpeg|webp|gif);base64,[A-Za-z0-9+/=]+$/.test(value), 400, 'فرمت تصویر یا پیوند مجاز نیست.');
     check(value.length <= 3500000, 413, 'حجم تصویر زیاد است.');
+    check(removeRadius(value) === value, 400, 'متن مربوط به شعاع پوشش معتبر نیست. آن را حذف کنید.');
     return;
   }
   check(value && typeof value === 'object' && Object.keys(value).length < 100);
@@ -110,8 +115,14 @@ function settings(d, patch) {
   for (const [k,v] of Object.entries(patch)) {
     permit(settingKeys.includes(k));
     if (k === 'deposit') {
-      check(typeof v?.enabled === 'boolean' && Number.isSafeInteger(v.amount) && v.amount >= 0 && v.amount <= 10000000);
-      d.settings.deposit = { enabled: v.enabled, amount: v.amount, note: text(v.note, 1000) };
+      check(typeof v?.enabled === 'boolean' && !Object.hasOwn(v, 'amount'), 400, 'بیعانه بر اساس مسیر محاسبه می‌شود. صفحه را تازه کنید.');
+      d.settings.deposit = { enabled: v.enabled, note: text(v.note ?? d.settings.deposit.note, 1000) };
+    } else if (k === 'shopLocation') {
+      d.settings.shopLocation = shopPoint(v);
+    } else if (k === 'address') {
+      const address = text(v, 500, 4);
+      check(address === d.settings.address || patch.shopLocation, 400, 'همراه آدرس جدید، جای مغازه را روی نقشه تأیید کنید.');
+      d.settings.address = address;
     } else if (k === 'limits') {
       check([v?.maxActive, v?.maxDaily].every(x => Number.isInteger(x) && x > 0 && x <= 100));
       d.settings.limits = pick(v, ['maxActive','maxDaily']);
@@ -187,7 +198,7 @@ async function applyAction(ctx, req) {
   }
   db.change(d => {
     const at = now();
-    if (['chat','advance','assign','waive','note','report'].includes(action)) job(d, session, body, at);
+    if (['chat','advance','assign','waive','routeTime','note','report'].includes(action)) job(d, session, body, at);
     else if (['assignOrder','deliver'].includes(action)) order(d, actor, body, at);
     else if (action === 'online') {
       permit(actor.role === 'tech');

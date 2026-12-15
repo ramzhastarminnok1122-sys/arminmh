@@ -274,13 +274,13 @@ function AccountBtn() {
   const [cust] = useCustomer();
   if (cust) {
     return (
-      <Link to="/account" className="acct-btn on" title="حساب کاربری من">
+      <Link to="/account" className="acct-btn on" aria-label="حساب کاربری من" title="حساب کاربری من">
         <Icon name="user" size={17} /><span className="acct-name">{cust.name.split(' ')[0]}</span>
       </Link>
     );
   }
   return (
-    <Link to="/auth" className="acct-btn">
+    <Link to="/auth" className="acct-btn" aria-label="ورود یا عضویت">
       <Icon name="user" size={17} /><span className="acct-name">ورود | عضویت</span>
     </Link>
   );
@@ -373,7 +373,7 @@ function Footer() {
 
         <div className="footer-bottom">
           <span>© تمامی حقوق مادی و معنوی متعلق به «{s.brandName || 'امداد باتری ایرانیان'}» بوده و تحت حفاظت قوانین جرایم رایانه‌ای است.</span>
-          <span>ارسال، نصب و تست دینام رایگان در چابهار و مرز ریمدان • امداد سنگین تا ۱۵۰ کیلومتر</span>
+          <span>ارسال، نصب و تست دینام رایگان در چابهار و مرز ریمدان</span>
         </div>
       </div>
     </footer>

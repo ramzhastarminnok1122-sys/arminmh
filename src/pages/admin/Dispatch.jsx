@@ -2,7 +2,39 @@ import React, { useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useStore, ORDER, LABEL, RANK } from '../../lib/store';
 import { Btn, Icon, Modal, StatusBadge, Field, Empty, Badge } from '../../components/ui';
-import { cn, toFa, toEn, dt, ago, uid, normPhone, isToday } from '../../lib/utils';
+import { RouteInfo } from '../../components/RescueDeposit';
+import { cityAmount } from '../../../shared/dispatch.mjs';
+import { fmtToman, cn, toFa, toEn, dt, ago, uid, normPhone, isToday } from '../../lib/utils';
+
+function ReviewDrive({ job }) {
+  const { act, state } = useStore();
+  const [input, setInput] = useState('');
+  const [saving, setSaving] = useState(false);
+  const minutes = /^\d{1,4}$/.test(input) && Number(input) <= 1440 ? Number(input) : null;
+  const save = async () => {
+    setSaving(true);
+    await act('routeTime', { id: job.id, minutes }, 'بیعانه برای پرداخت مشتری ثبت شد.');
+    setSaving(false);
+  };
+  const { lat, lng, desc } = job.location;
+  const shop = job.deposit.origin || state.settings.shopLocation;
+  return (
+    <div className="drive-estimate attention">
+      <b>بررسی مسیر داخل چابهار</b>
+      <p>{shop?.address || state.settings.address} ← {desc}</p>
+      {shop && lat != null && lng != null && (
+        <a className="btn-link" target="_blank" rel="noopener noreferrer"
+          href={`https://www.google.com/maps/dir/?api=1&origin=${shop.lat},${shop.lng}&destination=${lat},${lng}&travelmode=driving`}>دیدن مسیر رانندگی</a>
+      )}
+      <Field label="زمان رانندگی از مغازه (دقیقه)" hint="مسیر را بررسی کنید. این مبلغ بعد از ثبت قابل تغییر نیست.">
+        <input className="input" inputMode="numeric" value={input} placeholder="زمان مسیر به دقیقه" onChange={e => setInput(toEn(e.target.value).trim())} />
+      </Field>
+      <Btn icon="check" disabled={minutes === null || saving} onClick={save}>
+        ثبت بیعانه{minutes !== null && `: ${fmtToman(cityAmount(minutes))}`}
+      </Btn>
+    </div>
+  );
+}
 
 export default function Dispatch() {
   const { state, act, toast } = useStore();
@@ -100,7 +132,7 @@ export default function Dispatch() {
                       <td><b>{r.name}</b><br /><small style={{ color: 'var(--muted-2)' }}>{toFa(r.phone)}</small></td>
                       <td>{r.problem}<br /><small style={{ color: 'var(--muted-2)' }}>{r.vehicle.brand} {r.vehicle.model}</small></td>
                       <td>{t ? <Badge tone="blue">{t.name}</Badge> : <span style={{ color: 'var(--muted-2)' }}>—</span>}</td>
-                      <td><StatusBadge status={r.status} /></td>
+                      <td><StatusBadge status={r.status} />{r.deposit?.status === 'awaiting_route' && <Badge tone="amber">بررسی مسیر</Badge>}</td>
                       <td style={{ color: 'var(--muted)', fontSize: '.8rem' }}>{ago(r.createdAt)}</td>
                       <td><button className="btn btn-ghost btn-sm" onClick={() => setSp({ open: r.id }, { replace: true })}><Icon name="eye" size={15} /> جزئیات</button></td>
                     </tr>
@@ -133,6 +165,11 @@ export default function Dispatch() {
               <span style={{ color: 'var(--muted)', fontSize: '.85rem' }}>ثبت: {dt(req.createdAt)}</span>
             </div>
 
+            {req.deposit?.zone && <div className="drive-price">
+              <RouteInfo deposit={req.deposit} />
+              {req.deposit.amount > 0 && depStatus !== 'waived' && <strong>بیعانه: {fmtToman(req.deposit.amount)}</strong>}
+            </div>}
+            {!req.legacyCheck && depStatus === 'awaiting_route' && <ReviewDrive key={req.id} job={req} />}
             {req.legacyCheck && <div className="note-box">تراکنش قبلی نیازمند تطبیق با گردش بانک است. از مشتری دوباره وجه نگیرید.</div>}
             {req.surplus?.amount > 0 && <div className="note-box">مازاد بیعانه در انتظار رسیدگی: {toFa(req.surplus.amount.toLocaleString('en-US'))} تومان</div>}
             {!req.legacyCheck && depStatus === 'pending' && (
@@ -167,7 +204,7 @@ export default function Dispatch() {
 
             <div className="form-grid">
               <Field label="تخصیص امدادگر">
-                <select className="input" disabled={req.legacyCheck || RANK[req.status] >= 3} value={req.technicianId || ''} onChange={(e) => assign(e.target.value)}>
+                <select className="input" disabled={req.legacyCheck || depStatus === 'awaiting_route' || RANK[req.status] >= 3} value={req.technicianId || ''} onChange={(e) => assign(e.target.value)}>
                   <option value="">— انتخاب امدادگر —</option>
                   {(state.technicians || []).map((t) => (
                     <option disabled={!t.online || !t.configured} key={t.id} value={t.id}>{t.name} {t.online ? '🟢 آنلاین' : '⚪ آفلاین'} — {t.zone}</option>

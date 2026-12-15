@@ -51,9 +51,8 @@ export default function Chatbot() {
   const { state, setCartOpen, cartCount } = useStore();
   const nav = useNavigate();
   const s = state.settings || {};
-  const configuredDepositAmount = s.deposit && s.deposit.amount != null ? Number(s.deposit.amount) : 80000;
-  const depositInfo = s.deposit?.enabled !== false && configuredDepositAmount > 0
-    ? `بیعانه ثبت درخواست امداد: ${fmtToman(configuredDepositAmount)}`
+  const depositInfo = s.deposit?.enabled !== false
+    ? 'بیعانه داخل چابهار بر اساس زمان رانندگی از مغازه است: تا ۵ دقیقه ۵۰۰ هزار، ۱۰ دقیقه ۶۵۰ هزار، ۱۵ دقیقه ۸۵۰ هزار و از ۲۰ دقیقه به بعد ۱ میلیون تومان. بیرون شهر و مرز ریمدان هر دو ۷ میلیون تومان است. مبلغ را پیش از پرداخت می‌بینید و از فاکتور نهایی کسر می‌شود'
     : 'برای درخواست‌های جدید بیعانه‌ای دریافت نمی‌شود؛ پرونده‌های باز را از پیگیری بررسی کنید';
   const activeBatteries = useMemo(
     () => (state.batteries || []).filter((b) => b.active !== false && b.stock !== 'out'),
@@ -127,6 +126,10 @@ export default function Chatbot() {
     const q = cleanQueryText(rawText);
     const phone = s.emergencyPhone || '0937 833 0096';
     const telHref = `tel:${normPhone(phone)}`;
+
+    if (/بیعانه|پیش پرداخت|هزینه (?:حضور|اعزام)/.test(q)) {
+      return { content: depositInfo + '.', actions: [{ label:'درخواست امداد', to:'/emergency' }] };
+    }
 
     // ۱. سلام و احوال‌پرسی محاوره‌ای
     if (/^(سلام|درود|خسته نباشی|وقت بخیر|روز بخیر|شب بخیر|چطوری|خوبی)/.test(q) && q.split(' ').length <= 5) {
@@ -249,7 +252,7 @@ export default function Chatbot() {
           '🗺️ مناطق تحت پوشش شبانه‌روزی ما:\n' +
           '• سراسر شهر چابهار و کمربندی منطقه آزاد (۱۵ تا ۲۵ دقیقه)\n' +
           '• بندر کنارک، تیس و اسکله‌های صیادی و تجاری\n' +
-          '• پایانه و مرز ریمدان، دشتیاری و محورهای ترانزیتی تا شعاع ۱۵۰ کیلومتری!\n\n' +
+          '• پایانه و مرز ریمدان، دشتیاری و محورهای ترانزیتی.\n\n' +
           'در فرم «درخواست امداد» نقشه واقعی کل مسیر چابهار تا مرز ریمدان و مکان‌یاب خودکار GPS هم فعال است.',
         actions: [
           { label: '⚡ ثبت امداد روی نقشه واقعی', to: '/emergency' },

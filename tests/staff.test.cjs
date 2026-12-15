@@ -129,7 +129,7 @@ test('individual technician passwords identify only their own work; customer OTP
   await c.call('auth/password',{role:'customer',password:secret()},403);
   await c.login();
   assert.deepEqual([...h.sms.keys()],[phones.customer]);
-  const request = await c.record('request',rescue());
+  const request = await c.request();
   await a.act('assign',{id:request.id,techId:id1});
   const {trackId} = await c.pay('deposit',request.code,request.deposit.amount);
   await h.callback(trackId);
@@ -175,7 +175,7 @@ test('switching from SMS requires an explicit technician reset, preserves jobs a
   const techId = worker.state.viewer.id;
   const customer = await h.client();
   await customer.login();
-  const r = await customer.record('request',rescue());
+  const r = await customer.request();
   await a.act('assign',{id:r.id,techId});
   enable(h);
   const admin = await login(h,'admin');

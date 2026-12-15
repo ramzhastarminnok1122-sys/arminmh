@@ -2,8 +2,9 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { useStore, LABEL, ORDER, RANK } from '../lib/store';
 import { Btn, Icon, StatusBadge, Stars, Badge } from '../components/ui';
+import { RouteInfo } from '../components/RescueDeposit';
 import RealChabaharMap from '../components/RealChabaharMap';
-import { cn, toFa, toEn, dt, normPhone, telHref } from '../lib/utils';
+import { cn, fmtToman, toFa, toEn, dt, normPhone, telHref } from '../lib/utils';
 
 function normalizeTrackInput(raw) {
   const en = toEn(String(raw || '')).toUpperCase().replace(/\s+/g, '').trim();
@@ -16,7 +17,7 @@ function normalizeTrackInput(raw) {
 export default function Track() {
   const { code } = useParams();
   const nav = useNavigate();
-  const { state, act, customer, toast } = useStore();
+  const { state, act, customer, toast, calculateInvoice } = useStore();
   const [q, setQ] = useState(() => (code ? normalizeTrackInput(code) : ''));
   const [chatOpen, setChatOpen] = useState(false);
   const [msg, setMsg] = useState('');
@@ -64,19 +65,16 @@ export default function Track() {
   const tech = req && (state.technicians || []).find((t) => t.id === req.technicianId);
 
   const payments = useMemo(() => req ? (state.payments || []).filter((p) => p.refId === req.code) : [], [state.payments, req]);
-  const dep = state.settings.deposit || { amount: 0 };
-  const requestDepositAmount = req && req.deposit && req.deposit.amount != null
-    ? Math.max(0, Number(req.deposit.amount) || 0)
-    : Math.max(0, Number(dep.amount) || 0);
+  const dep = state.settings.deposit;
+  const requestDepositAmount = Math.max(0, Number(req?.deposit?.amount) || 0);
+  const awaitingRoute = req?.deposit?.status === 'awaiting_route';
   const depPayment = payments.find((p) => p.kind === 'deposit');
-  const depActuallyPaid = Boolean(req && (req.deposit?.status === 'approved' || req.deposit?.status === 'paid' || req.deposit?.paid === true || depPayment?.status === 'approved'));
+  const { rawAmount: rawInvoice, depositPaid: depActuallyPaid, finalAmount: invoiceRemaining } = calculateInvoice(req);
   const depApproved = Boolean(req && (depActuallyPaid || req.deposit?.status === 'waived'));
   const depPending = Boolean(req && (req.deposit?.status === 'pending' || req.deposit?.status === 'rejected') && !depApproved);
   const depRejected = Boolean(req && (req.deposit?.status === 'rejected' || depPayment?.status === 'rejected') && !depApproved);
   const invoicePayment = payments.find((p) => p.kind === 'service');
-  const rawInvoice = req?.report ? Math.max(0, Number(req.report.price || 0)) : 0;
-  const deductedDep = depActuallyPaid ? Math.min(rawInvoice, requestDepositAmount) : 0;
-  const invoiceRemaining = Math.max(0, rawInvoice - deductedDep);
+  const deductedDep = rawInvoice - invoiceRemaining;
   const invoicePaid = Boolean(req && (req.invoicePaid || req.paid || req.status === 'approved' || invoicePayment?.status === 'approved' || (req.report && rawInvoice > 0 && invoiceRemaining === 0)));
   const invoiceRejected = Boolean(req && !invoicePaid && (req.invoiceRejected || invoicePayment?.status === 'rejected'));
 
@@ -233,6 +231,12 @@ export default function Track() {
           <div style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
             {/* بیعانه حضور */}
             {req.legacyCheck && <div className="note-box">سوابق پرداخت قبلی باید با بانک تطبیق داده شود. دوباره پرداخت نکنید و با پشتیبانی تماس بگیرید.</div>}
+            {!req.legacyCheck && awaitingRoute && (
+              <div className="drive-estimate attention">
+                <b>در انتظار بررسی مسیر</b>
+                <p>پشتیبانی زمان رانندگی از مغازه را بررسی می‌کند. مبلغ بیعانه و دکمه پرداخت همین‌جا ظاهر می‌شوند. فعلاً پرداختی لازم نیست.</p>
+              </div>
+            )}
             {!req.legacyCheck && depPending && rank < 5 && (
               <div className="deposit-card">
                 <span className="dc-ring"><Icon name="shield" size={26} /></span>
@@ -242,7 +246,8 @@ export default function Track() {
                     <div style={{ color: '#ffb4ad', fontSize: '.83rem', marginTop: 4 }}>علت رد: {depPayment.note}</div>
                   )}
                   <div className="deposit-note">
-                    مبلغ بیعانه: <b>{toFa(requestDepositAmount.toLocaleString('en-US'))} تومان</b> — {dep.note || 'اگر امدادگر به محل شما برسد و کسی حضور نداشته باشد، بیعانه به‌عنوان هزینه وقت تلف‌شده امدادگر برقرار می‌ماند. در غیر این صورت، کامل از صورت‌حساب نهایی کسر می‌شود.'}
+                    {req.deposit?.zone && <><RouteInfo deposit={req.deposit} /><br /></>}
+                    مبلغ بیعانه: <b>{fmtToman(requestDepositAmount)}</b> — {dep.note || 'اگر امدادگر به محل شما برسد و کسی حضور نداشته باشد، بیعانه به‌عنوان هزینه وقت تلف‌شده امدادگر برقرار می‌ماند. در غیر این صورت، کامل از صورت‌حساب نهایی کسر می‌شود.'}
                   </div>
                 </div>
                 <Btn to={`/pay?req=${req.code}&kind=deposit`} variant="yellow" icon="banknote">
@@ -252,7 +257,7 @@ export default function Track() {
             )}
 
             {/* ETA */}
-            {rank < 5 && (
+            {rank < 5 && !awaitingRoute && (
               <div className="eta-card">
                 <span className="eta-ring"><Icon name={rank === 4 ? 'pin' : 'truck'} size={30} /></span>
                 <div style={{ flex: 1 }}>
@@ -312,6 +317,8 @@ export default function Track() {
                 <div className="sum-row"><span>خودرو</span><b>{req.vehicle.brand} {req.vehicle.model} {req.vehicle.year && `— ${toFa(req.vehicle.year)}`}</b></div>
                 <div className="sum-row"><span>موقعیت</span><b style={{ textAlign: 'left' }}>{req.location.desc}</b></div>
                 {req.location?.note && <div className="sum-row"><span>نشانه محل توقف</span><b style={{ textAlign: 'left' }}>{req.location.note}</b></div>}
+                {req.deposit?.zone && <div className="sum-row"><span>مسیر اعزام</span><RouteInfo deposit={req.deposit} /></div>}
+                {depActuallyPaid && !req.legacyCheck && <div className="sum-row"><span>بیعانه پرداخت‌شده</span><b>{fmtToman(requestDepositAmount)}</b></div>}
                 <div className="sum-row"><span>زمان ثبت</span><b>{dt(req.createdAt)}</b></div>
                 {req.declaration && <div className="sum-row"><span>بیانیه شما</span><b style={{ textAlign: 'left' }}>{req.declaration}</b></div>}
                 {req.aiCheck && (
@@ -351,6 +358,7 @@ export default function Track() {
                   <div className="sum-row"><span>وضعیت باتری قبلی</span><b>{req.report.oldState}</b></div>
                   {rawInvoice > 0 && <div className="sum-row"><span>مبلغ ناخالص صورت‌حساب</span><b>{toFa(rawInvoice.toLocaleString('en-US'))} تومان</b></div>}
                   {rawInvoice > 0 && deductedDep > 0 && <div className="sum-row"><span style={{ color: 'var(--green)' }}>کسر بیعانه پرداخت‌شده</span><b style={{ color: 'var(--green)', direction: 'ltr' }}>- {toFa(deductedDep.toLocaleString('en-US'))} تومان</b></div>}
+                  {req.surplus?.amount > 0 && <div className="sum-row"><span>مازاد بیعانه در انتظار رسیدگی</span><b>{fmtToman(req.surplus.amount)}</b></div>}
                   <div className="sum-row"><span>وضعیت پرداخت</span><b style={{ color: invoicePaid ? 'var(--green)' : (invoiceRemaining > 0 ? 'var(--brand)' : 'var(--green)') }}>{req.legacyCheck ? 'در انتظار تطبیق با بانک' : invoicePaid ? 'تسویه شد ✔' : (invoiceRemaining > 0 ? `مانده: ${toFa(invoiceRemaining.toLocaleString('en-US'))} تومان` : 'تسویه شد ✔')}</b></div>
                   {invoiceRejected && invoicePayment?.note && (
                     <div className="sum-row"><span style={{ color: 'var(--red)' }}>علت رد فیش قبلی</span><b style={{ color: 'var(--red)' }}>{invoicePayment.note}</b></div>

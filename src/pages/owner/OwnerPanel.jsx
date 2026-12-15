@@ -2,7 +2,8 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useStore, RANK, LABEL, ORDER } from '../../lib/store';
 import { Icon, StatusBadge, Badge, Modal, Btn } from '../../components/ui';
-import { cn, toFa, dt, dOnly, isToday, uid, telHref } from '../../lib/utils';
+import { RouteInfo } from '../../components/RescueDeposit';
+import { fmtToman, cn, toFa, dt, dOnly, isToday, uid, telHref } from '../../lib/utils';
 import { beep, askNotifyPermission, browserNotify, speak } from '../../lib/notify';
 
 import Auth from '../Auth';
@@ -116,6 +117,10 @@ export default function OwnerPanel() {
         <p><Icon name="car" size={14} /> {r.problem} — {r.vehicle?.brand} {r.vehicle?.model}</p>
         <p><Icon name="pin" size={14} /> {r.location?.desc}{r.location?.note ? ` — (${r.location.note})` : ''}</p>
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 6, alignItems: 'center' }}>
+          <RouteInfo deposit={r.deposit} />
+          {r.deposit?.status === 'awaiting_route' && <Badge tone="amber">نیاز به بررسی مسیر در پنل مدیریت</Badge>}
+          {r.deposit?.amount > 0 && r.deposit.status !== 'waived' && <b>بیعانه: {fmtToman(r.deposit.amount)}</b>}
+          {r.surplus?.amount > 0 && <Badge tone="amber">مازاد در انتظار رسیدگی: {fmtToman(r.surplus.amount)}</Badge>}
           {r.legacyCheck && <Badge tone="amber">در انتظار تطبیق بانکی</Badge>}
           {dep && payChip(dep, 'بیعانه')}
           {inv && payChip(inv, 'فاکتور')}
@@ -124,7 +129,7 @@ export default function OwnerPanel() {
         </div>
 
         {/* تخصیص امدادگر */}
-        {!r.legacyCheck && RANK[r.status] < 3 && (
+        {!r.legacyCheck && r.deposit?.status !== 'awaiting_route' && RANK[r.status] < 3 && (
           <div style={{ marginTop: 10, display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
             <span style={{ fontSize: '.82rem', color: 'var(--muted)' }}><Icon name="truck" size={14} /> امدادگر:</span>
             <select className="input" style={{ width: 'auto', padding: '7px 12px' }} value={r.technicianId || ''} onChange={(e) => assign(r, e.target.value)}>

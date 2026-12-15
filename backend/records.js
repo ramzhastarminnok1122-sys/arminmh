@@ -1,6 +1,7 @@
 'use strict';
 const { randomInt } = require('node:crypto');
 const { check, permit, text, id, mobile, sha } = require('./common');
+const { confirmedDeposit } = require('./deposits');
 const { owns, publicRecord } = require('./visibility');
 
 const paidDeposit = r => r.deposit?.paid === true || ['approved', 'paid'].includes(r.deposit?.status);
@@ -46,24 +47,23 @@ function rescue(d, session, input, base, now) {
   permit(session.actor.role === 'customer');
   check(d.settings.status !== 'offline', 409, 'پذیرش آنلاین امداد متوقف است. با پشتیبانی تماس بگیرید.');
   const mine = d.requests.filter(r => owns(session, r));
-  const { limits, deposit } = d.settings;
+  const { limits } = d.settings;
   check(mine.filter(r => !['done','approved','cancelled'].includes(r.status)).length < Number(limits.maxActive) &&
     mine.filter(r => r.createdAt >= now - 86400000).length < Number(limits.maxDaily), 409, 'حد درخواست امداد پر شده است. از بخش پیگیری یا تماس استفاده کنید.');
   const loc = input.location;
-  const lat = loc?.lat ?? null, lng = loc?.lng ?? null;
-  check((lat === null && lng === null) || (Number.isFinite(lat) && lat >= -90 && lat <= 90 && Number.isFinite(lng) && lng >= -180 && lng <= 180), 400, 'مختصات را دوباره انتخاب کنید.');
+  const { point, deposit } = confirmedDeposit(d.settings, session, input, now);
+  const { lat = null, lng = null } = point || {};
   const car = vehicle(input.vehicle);
   addCar(d, base.phone, car);
-  const amount = deposit.enabled ? Number(deposit.amount) : 0;
-  const tech = !amount && selectTech(d);
+  const tech = deposit.status === 'waived' && selectTech(d);
   let code;
   do { code = 'CHB-' + randomInt(100000, 1000000); } while (d.requests.some(r => r.code === code));
   return {
     ...base, code, vehicle: car, problem: text(input.problem, 180, 1), serviceDetail: text(input.serviceDetail, 500),
-    location: { lat, lng, desc: text(loc?.desc, 500, lat == null ? 10 : 4), approximate: lat == null || !!loc?.approximate, note: text(loc?.note),
+    location: { lat, lng, desc: text(loc?.desc, 500, lat == null ? 10 : 4), approximate: lat == null, note: text(loc?.note),
       x: Number.isFinite(loc?.x) ? loc.x : null, y: Number.isFinite(loc?.y) ? loc.y : null },
     declaration: text(input.declaration, 1000), status: tech ? 'assigned' : 'new',
-    deposit: { status: amount ? 'pending' : 'waived', amount }, createdAt: now, updatedAt: now,
+    deposit, createdAt: now, updatedAt: now,
     technicianId: tech?.id || null, timeline: [{ status: 'new', at: now }, ...(tech ? [{ status: 'assigned', at: now }] : [])],
     report: null, chat: [], internalNotes: []
   };

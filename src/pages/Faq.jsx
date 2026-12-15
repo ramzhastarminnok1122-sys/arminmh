@@ -45,7 +45,8 @@ export default function Faq() {
                   <Icon name="chevron" size={17} style={{ transform: 'rotate(180deg)' }} />
                 </button>
                 <div className="acc-a" style={{ maxHeight: open === f.id ? 520 : 0 }}>
-                  <div className="acc-a-in">{f.a}</div>
+                  <div className="acc-a-in">{f.id === 'fq3' && !state.settings.deposit.enabled
+                    ? 'برای درخواست‌های جدید بیعانه دریافت نمی‌شود. مبلغ پرونده‌های قبلی را در پیگیری ببینید.' : f.a}</div>
                 </div>
               </div>
             ))}

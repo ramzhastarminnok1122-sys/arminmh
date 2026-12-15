@@ -27,7 +27,18 @@ cleanStorage(false);
 function apply(response) {
   if (!response.state || !response.csrf) return;
   if (response.csrf !== csrf) {
+    // Preserve only a recently confirmed Areas pin across this tab's guest →
+    // customer sign-in. Never transfer drafts or one customer's pin to another.
+    let pin;
+    if (snapshot?.viewer.role === 'guest' && response.state.viewer.role === 'customer' &&
+        new URLSearchParams(location.hash.split('?')[1]).get('next') === '/emergency') {
+      try { pin = JSON.parse(sessionStorage.getItem('chb_prefill_loc:guest')); } catch {}
+    }
     if (csrf) cleanStorage(true);
+    if (pin?.confirmed && Math.abs(Date.now() - pin.at) < 15 * 60000) {
+      const id = encodeURIComponent(response.state.viewer.id || response.state.viewer.phone);
+      try { sessionStorage.setItem(`chb_prefill_loc:${id}`, JSON.stringify(pin)); } catch {}
+    }
     generation++;
     csrf = response.csrf;
   } else if (snapshot && response.state.__rev <= snapshot.__rev) return;

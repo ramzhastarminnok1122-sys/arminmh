@@ -179,6 +179,15 @@ function PhotoOnlySlider({ slides }) {
   );
 }
 
+function HeroTitle({ title }) {
+  if (!/⚡\ufe0f?$/.test(title)) return <h1>{title}</h1>;
+  const phrase = title.replace(/\s*⚡\ufe0f?$/, '');
+  const splitAt = phrase.indexOf('؟') + 1;
+  return <h1>{splitAt > 0 && <>{phrase.slice(0, splitAt)}{' '}</>}
+    <span>{phrase.slice(splitAt).trim()}{'\u00a0'}<em>⚡</em></span>
+  </h1>;
+}
+
 export default function Home() {
   const { state } = useStore();
   const hc = state.homeContent;
@@ -195,10 +204,10 @@ export default function Home() {
     <>
       <section className="hero hero-fullbleed-sign">
         <HeroSign hero={hc.hero} phone={s.emergencyPhone} />
-        <div className="container hero-in hero-in-royal">
+        <div className="hero-in hero-in-royal">
           <div className="hero-floating-copy">
             <span className="hero-badge"><i className="dot" /> {hc.hero.badge}</span>
-            <h1>{hc.hero.title}</h1>
+            <HeroTitle title={hc.hero.title} />
             <p className="hero-sub">{hc.hero.subtitle}</p>
             <div className="hero-cta">
               <Btn to="/emergency" variant="red" size="lg" icon="bolt">{hc.hero.cta1}</Btn>

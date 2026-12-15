@@ -4,7 +4,7 @@ import { post } from './api';
 const retries = new Map();
 export async function persistCustomerRecord(kind, record) {
   const key = JSON.stringify([kind, record.phone, record.items, record.batteryId, record.price, record.address,
-    record.note, record.text, record.problem, record.vehicle, record.location, record.declaration]);
+    record.note, record.text, record.problem, record.vehicle, record.zone, record.location, record.declaration]);
   const retryId = retries.get(key) || crypto.randomUUID();
   retries.set(key, retryId);
   try {
