@@ -5,7 +5,7 @@ const { defaults, businessLists, settingKeys } = require('./storage');
 const fields = s => s.split(' ');
 const techFields = fields('id name phone zone rating completed online color disabled');
 const requestFields = fields('id code name phone problem serviceDetail vehicle location declaration status deposit createdAt updatedAt timeline technicianId report chat enrouteAt arrivedAt doneAt invoicePaid paymentRef paidAt surplus legacyCheck');
-const orderFields = fields('id batteryId batteryLabel batteryTitle items price listPrice phone name note address vehicle status createdAt updatedAt technicianId deliveredAt paid paymentRef paidAt legacyCheck');
+const orderFields = fields('id batteryId batteryLabel batteryTitle items price listPrice phone name note address vehicle status createdAt updatedAt technicianId enrouteAt deliveredAt paid paymentRef paidAt legacyCheck');
 const paymentFields = fields('id kind refId amount gateway status at updatedAt refCode paid trackId label name');
 const reviewFields = fields('id name text rating approved featured at reply updatedAt');
 const publicFields = Object.fromEntries(businessLists.map(k => [k, [...new Set([...defaults[k].flatMap(x => Object.keys(x)), 'updatedAt', 'at', 'ctaText','active','order','end','start','expiresAt'])]]));
@@ -31,6 +31,12 @@ function owns(session, r, order = false) {
   if (actor.role === 'customer') return !!actor.phone && mobile(r.phone) === actor.phone;
   return order && actor.role === 'guest' && session.key === r.guestHash;
 }
+function responseFields(row, admin) {
+  const out = {};
+  if (row.reply) out.reply = pick(row.reply, admin ? ['code','at','sms'] : ['code','at']);
+  if (admin && row.ticket) out.linkInfo = pick(row.ticket, ['stage','issuedAt','expiresAt','sms']);
+  return out;
+}
 function publicRecord(kind, record, manager = false) {
   if (kind === 'request') {
     const r = pick(record, requestFields);
@@ -44,12 +50,12 @@ function publicRecord(kind, record, manager = false) {
       r.internalNotes = record.internalNotes || [];
       if (record.deposit?.origin) r.deposit.origin = pick(record.deposit.origin, fields('lat lng address'));
     }
-    return r;
+    return Object.assign(r, responseFields(record, manager));
   }
   if (kind === 'order') {
     const o = pick(record, orderFields);
     o.items = (o.items || []).map(x => pick(x, fields('batteryId brand model title capacity qty unitPrice price')));
-    return o;
+    return Object.assign(o, responseFields(record, manager));
   }
   if (kind === 'review') return pick(record, reviewFields);
   return pick(record, fields('id name text phone at read'));
@@ -79,7 +85,7 @@ function project(db, session, services, directStaff = false) {
     batteries: db.batteries,
     priceHistory: [],
     requests: requests.map(r => publicRecord('request', r, admin)),
-    orders: orders.map(o => publicRecord('order', o)),
+    orders: orders.map(o => publicRecord('order', o, admin)),
     garage: db.garage.filter(own).map(g => pick(g, fields('id phone brand model year'))),
     users: db.users.filter(u => admin || own(u)).map(u => pick(u, fields('id name phone verified blocked lastLoginAt createdAt bonusPoints'))),
     reviews: db.reviews.filter(r => admin || r.approved === true || own(r)).map(r => pick(r, admin ? [...reviewFields,'phone','ipMasked'] : reviewFields)),
@@ -101,8 +107,10 @@ function project(db, session, services, directStaff = false) {
   state.pending = db.gatewayIntents.filter(i => ['pending','review','legacy-review'].includes(i.status) &&
     (admin || (!manager && !tech && i.status !== 'legacy-review' && (i.kind === 'order' ? orderIds.has(i.refId) : refs.has(i.refId)))))
     .map(i => pick(i, fields('trackId status refId kind amount createdAt')));
+  if (!admin) delete state.settings.missionSms;
   if (admin) {
-    state.configured = { sms: services.smsReady, payment: services.paymentReady, alerts:services.alertReady };
+    state.configured = { sms: services.smsReady, payment: services.paymentReady, alerts:services.alertReady,
+      missionReady:services.missionReady, patterns:services.origin ? Object.values(services.patterns) : [] };
   }
   return state;
 }

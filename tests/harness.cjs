@@ -45,8 +45,10 @@ function harness(t, { legacy, emptyConfig = false, alerts = false } = {}) {
     if (url.startsWith('https://api.kavenegar.com/')) {
       assert.ok(url === `https://api.kavenegar.com/v1/${encodeURIComponent(expected.KAVENEGAR_API_KEY)}/verify/lookup.json`);
       const form = new URLSearchParams(request.body);
-      if (alerts && form.get('template') === expected.KAVENEGAR_ALERT_TEMPLATE) {
+      if ((alerts && form.get('template') === expected.KAVENEGAR_ALERT_TEMPLATE) ||
+          ['emdad-job','emdad-finish','emdad-moving','emdad-reassign'].includes(form.get('template'))) {
         notices.push(Object.fromEntries(form));
+        if (options.notice) return options.notice(Object.fromEntries(form));
         return Response.json({return:{status:200},entries:[{status:1}]});
       }
       assert.equal(form.get('template'),expected.KAVENEGAR_TEMPLATE || 'chabahar-auth');
@@ -80,11 +82,11 @@ function harness(t, { legacy, emptyConfig = false, alerts = false } = {}) {
   async function raw(url, {method='GET',headers={},payload} = {}) {
     return inject(app,{method,url,headers:{host, 'x-forwarded-proto':'https', ...headers},payload,remoteAddress:'192.0.2.20'});
   }
-  async function client() {
+  async function client({app=false}={}) {
     let state, csrf, cookie;
     async function call(url, body, status = 200, custom = {}) {
       const response = await raw('/api/'+url,{method:body?'POST':'GET', payload:body,
-        headers:{...(cookie?{cookie}:{}),...(body?{origin,'x-emdad-csrf':csrf}:{}),...custom}});
+        headers:{...(app?{'x-emdad-app':'customer'}:{}),...(cookie?{cookie}:{}),...(body?{origin,'x-emdad-csrf':csrf}:{}),...custom}});
       const r = response.json();
       assert.equal(response.statusCode,status,`${url} -> ${response.statusCode}: ${r.error || ''}`);
       if (response.headers['set-cookie']) {

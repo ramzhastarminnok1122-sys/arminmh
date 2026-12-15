@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from 'react';
+import { MissionLink } from './MissionLink';
 import { useSearchParams } from 'react-router-dom';
 import { useStore, ORDER, LABEL, RANK } from '../../lib/store';
 import { Btn, Icon, Modal, StatusBadge, Field, Empty, Badge } from '../../components/ui';
@@ -75,7 +76,10 @@ export default function Dispatch() {
   };
   const depStatus = req?.deposit?.status;
   const depPay = req && state.payments.find(p => p.kind === 'deposit' && p.refId === req.code);
-  const setStatus = status => act('advance',{ id:req.id,status },'وضعیت جدید ثبت شد.');
+  const setStatus = status => {
+    if (status === 'enroute' && !window.confirm('آیا حرکت را با امدادگر هماهنگ کرده‌اید؟ این کار به معنی پذیرش است و به مشتری اعلام می‌شود.')) return;
+    act('advance',{ id:req.id,status },'وضعیت جدید ثبت شد.');
+  };
   const assign = techId => act('assign',{ id:req.id,techId },'مسئول درخواست به‌روز شد.');
 
   const DAYS = ['ش', 'ی', 'د', 'س', 'چ', 'پ', 'ج'];
@@ -132,7 +136,7 @@ export default function Dispatch() {
                       <td><b>{r.name}</b><br /><small style={{ color: 'var(--muted-2)' }}>{toFa(r.phone)}</small></td>
                       <td>{r.problem}<br /><small style={{ color: 'var(--muted-2)' }}>{r.vehicle.brand} {r.vehicle.model}</small></td>
                       <td>{t ? <Badge tone="blue">{t.name}</Badge> : <span style={{ color: 'var(--muted-2)' }}>—</span>}</td>
-                      <td><StatusBadge status={r.status} />{r.deposit?.status === 'awaiting_route' && <Badge tone="amber">بررسی مسیر</Badge>}</td>
+                      <td><StatusBadge status={r.status} />{r.deposit?.paid && !r.technicianId && !r.report && <Badge tone="amber">نیاز به تخصیص</Badge>}{r.linkInfo?.sms === 'unknown' && <Badge tone="red">پیامک نامشخص</Badge>}{r.deposit?.status === 'awaiting_route' && <Badge tone="amber">بررسی مسیر</Badge>}</td>
                       <td style={{ color: 'var(--muted)', fontSize: '.8rem' }}>{ago(r.createdAt)}</td>
                       <td><button className="btn btn-ghost btn-sm" onClick={() => setSp({ open: r.id }, { replace: true })}><Icon name="eye" size={15} /> جزئیات</button></td>
                     </tr>
@@ -202,6 +206,7 @@ export default function Dispatch() {
               )}
             </div>
 
+            <MissionLink row={req} />
             <div className="form-grid">
               <Field label="تخصیص امدادگر">
                 <select className="input" disabled={req.legacyCheck || depStatus === 'awaiting_route' || RANK[req.status] >= 3} value={req.technicianId || ''} onChange={(e) => assign(e.target.value)}>

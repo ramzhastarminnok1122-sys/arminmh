@@ -35,7 +35,7 @@ function settle(db, intent, result, now) {
     const toman = i.amount/10;
     if (i.kind === 'order') {
       const tech = selectTech(d);
-      Object.assign(r, { paid: true, paidAt: now, paymentRef: ref, status: 'پرداخت شد — در حال آماده‌سازی', technicianId: tech?.id || null });
+      Object.assign(r, { paid: true, paidAt: now, paymentRef: ref, status: tech ? 'پرداخت شد — منتظر پاسخ امدادگر' : 'پرداخت شد — در حال آماده‌سازی', technicianId: tech?.id || null });
     } else if (i.kind === 'deposit') {
       r.deposit = { ...r.deposit, status: 'approved', paid: true, ref, paidAt: now };
       const tech = d.technicians.find(t => t.id === r.technicianId && activeTech(t)) || selectTech(d);
@@ -43,6 +43,10 @@ function settle(db, intent, result, now) {
         r.technicianId = tech.id;
         if (r.status !== 'assigned') (r.timeline ||= []).push({ status: 'assigned', at: now });
         r.status = 'assigned';
+      } else if (r.technicianId) {
+        r.technicianId = null;
+        r.status = 'reviewing';
+        (r.timeline ||= []).push({ status: 'reviewing', at: now });
       }
     } else Object.assign(r, { invoicePaid:true, paymentRef:ref, paidAt:now });
     r.updatedAt = now;
@@ -130,7 +134,7 @@ function createGateway({ db, services, auth, now }) {
       permit(auth.current(req) === req.session);
       db.change(d => {
         check(!d.gatewayIntents.some(x => String(x.trackId) === trackId) && !open(d,kind,ref) && amountDue(d,kind,ref,true) === due, 409, 'فاکتور تغییر کرده است.');
-        d.gatewayIntents.unshift({ kind, refId:ref, gatewayOrderId, trackId, amount:due, nonce, createdAt:now(), status:'pending' });
+        d.gatewayIntents.unshift({ kind, refId:ref, app:req.session.app, gatewayOrderId, trackId, amount:due, nonce, createdAt:now(), status:'pending' });
       });
       return { trackId };
     } finally { issuing.delete(key); }
@@ -151,7 +155,7 @@ function createGateway({ db, services, auth, now }) {
     let result = 'pending';
     try { result = (await verify(trackId)).status; } catch { result = lookup(trackId)?.status || 'pending'; }
     const q = new URLSearchParams({ kind:i.kind, [i.kind === 'order'?'order':'req']:i.refId, result });
-    res.redirect(303, `/#/pay?${q}`);
+    res.redirect(303, `${i.app ? '/app/' : '/'}#/pay?${q}`);
   }
   return { initiate, recheck, callback };
 }

@@ -1,10 +1,11 @@
 import React, { useEffect, useState } from 'react';
-import { NavLink, Link, Outlet, useLocation } from 'react-router-dom';
+import { NavLink, Link, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { useStore } from '../lib/store';
 import { Icon, Logo, Btn } from './ui';
 import { toFa, cn, telHref, waHref } from '../lib/utils';
 import Chatbot from './Chatbot';
-import Preloader from './Preloader';
+import { InstallApp, InstallButton } from './InstallApp';
+import { customerApp } from '../lib/mode';
 import VpnBanner from './VpnBanner';
 import CartDrawer from './CartDrawer';
 import ScrollToTopBtn from './ScrollToTopBtn';
@@ -88,6 +89,7 @@ function SpeedDial({ phone, onMenu }) {
 }
 
 export default function SiteLayout() {
+  const navigate = useNavigate();
   const { state, cartCount, setCartOpen } = useStore();
   const s = state.settings;
   const [open, setOpen] = useState(false);
@@ -116,8 +118,7 @@ export default function SiteLayout() {
 
   return (
     <div className="site-root">
-      <Preloader />
-      <VpnBanner />
+      {!customerApp && <><InstallApp /><VpnBanner /></>}
 
       {s.status !== 'active' && (
         <div className={cn('status-banner', s.status)} role="alert">
@@ -150,11 +151,16 @@ export default function SiteLayout() {
               {cartCount > 0 && <i className="cart-count-badge">{toFa(cartCount)}</i>}
             </button>
 
-            <AccountBtn />
+            {customerApp && loc.pathname !== '/' ? (
+              <button type="button" className="icon-btn app-back" aria-label="بازگشت" onClick={()=>{
+                if (window.history.state?.idx > 0) navigate(-1);
+                else navigate('/',{replace:true});
+              }}><Icon name="chevron" size={20} /></button>
+            ) : <AccountBtn />}
             
-            <Link to="/tech" className="tech-entry-link" title="ورود تکنسین / همکاران" aria-label="ورود تکنسین / همکاران">
+            {!customerApp && <Link to="/tech" className="tech-entry-link" title="ورود تکنسین / همکاران" aria-label="ورود تکنسین / همکاران">
               <Icon name="wrench" size={17} />
-            </Link>
+            </Link>}
             <Btn to="/emergency" variant="red" icon="bolt" size="sm" className="header-em-btn">درخواست امداد</Btn>
 
             <button type="button" className="icon-btn menu-btn" onClick={() => setOpen(true)} aria-label="فهرست">
@@ -171,6 +177,7 @@ export default function SiteLayout() {
             <Logo small brand={s} />
             <button type="button" className="icon-btn" onClick={() => setOpen(false)} aria-label="بستن"><Icon name="x" size={20} /></button>
           </div>
+          <InstallButton className="btn btn-yellow" onShow={()=>setOpen(false)} />
           {ALL_DRAWER_LINKS.map((n) => (
             <NavLink key={n.to} to={n.to} end={n.to === '/'} onClick={() => setOpen(false)}>
               {n.label}
@@ -197,11 +204,11 @@ export default function SiteLayout() {
               <Icon name="phone" size={16} />{toFa(s.emergencyPhone)}
             </a>
             <Btn to="/emergency" variant="red" icon="bolt" onClick={() => setOpen(false)}>درخواست امداد فوری</Btn>
-            <div style={{ display: 'flex', gap: 8 }}>
+            {!customerApp && <div style={{ display: 'flex', gap: 8 }}>
               <Link to="/tech/login" onClick={() => setOpen(false)} className="btn btn-outline-light btn-sm" style={{ flex: 1, justifyContent: 'center', fontSize: '.74rem' }}>ورود امدادگر</Link>
               <Link to="/owner" onClick={() => setOpen(false)} className="btn btn-outline-light btn-sm" style={{ flex: 1, justifyContent: 'center', fontSize: '.74rem' }}>پنل مدیر</Link>
               <Link to="/admin/login" onClick={() => setOpen(false)} className="btn btn-outline-light btn-sm" style={{ flex: 1, justifyContent: 'center', fontSize: '.74rem' }}>پنل ادمین</Link>
-            </div>
+            </div>}
           </div>
         </div>
       </div>
@@ -321,6 +328,7 @@ function Footer() {
               <Link to="/offers">مزایای خرید و نصب رایگان</Link>
               <Link to="/reviews">نظرات مشتریان</Link>
               <Link to="/account">حساب کاربری و گاراژ من</Link>
+              <InstallButton className="footer-action-link highlight" />
               <Link to="/terms">قوانین و مقررات حقوقی</Link>
               <Link to="/faq">سوالات متداول</Link>
               <button
@@ -336,9 +344,11 @@ function Footer() {
             <h4>خدمات پرطرفدار</h4>
             <div className="footer-links">
               {svcs.map((x) => <Link key={x.id} to="/services">{x.title}</Link>)}
+              {!customerApp && <>
               <Link to="/tech/login" style={{ marginTop: 8, opacity: 0.78 }}>ورود امدادگر</Link>
               <Link to="/owner" style={{ opacity: 0.78 }}>پنل مدیر</Link>
               <Link to="/admin/login" style={{ opacity: 0.78 }}>ورود مدیریت</Link>
+              </>}
             </div>
           </div>
           <div>

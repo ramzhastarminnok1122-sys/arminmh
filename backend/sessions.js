@@ -4,9 +4,12 @@ const { check, permit, pick, token, same, sha, digits, mobile, text, id, validDi
 
 const minute = 60000;
 const allowed = ['customer', 'admin', 'owner', 'tech'];
-const cookieName = '__Host-emdad';
+// A customer app and the website can be open on the same phone, even when
+// the website is in an admin session. This header can only narrow access.
+const appOnly = req => req.get('X-Emdad-App') === 'customer';
+const cookieName = req => appOnly(req) ? '__Host-emdad-app' : '__Host-emdad';
 function cookie(req) {
-  return (req.headers.cookie || '').split(';').map(c => c.trim()).find(c => c.startsWith(cookieName + '='))?.slice(cookieName.length + 1) || '';
+  return (req.headers.cookie || '').split(';').map(c => c.trim()).find(c => c.startsWith(cookieName(req) + '='))?.slice(cookieName(req).length + 1) || '';
 }
 function operatorConfig(env, role, directStaff) {
   const prefix = role.toUpperCase();
@@ -57,7 +60,7 @@ function sessions({ db, env, services, limit, now, directStaff = false }) {
     const sid = cookie(req);
     if (!sid) return null;
     const item = sessions.get(sha(sid));
-    if (!item) return null;
+    if (!item || item.app !== appOnly(req)) return null;
     const { actor } = item;
     let valid = item.expires > now();
     if (actor.role === 'customer') {
@@ -72,6 +75,7 @@ function sessions({ db, env, services, limit, now, directStaff = false }) {
     return item;
   }
   function issue(req, res, actor = { role: 'guest' }, digest) {
+    permit(!appOnly(req) || ['guest','customer'].includes(actor.role));
     const sid = token();
     const key = sha(sid);
     const seconds = ({ guest: 86400, customer: 43200, admin: 14400, owner: 14400, tech: 28800 })[actor.role];
@@ -80,9 +84,9 @@ function sessions({ db, env, services, limit, now, directStaff = false }) {
       check(sessions.size < 10000, 429, 'سرور شلوغ است. دوباره تلاش کنید.');
     }
     if (req.session) sessions.delete(req.session.key);
-    req.session = { key, actor, csrf: token(), digest, expires: now() + seconds * 1000 };
+    req.session = { key, app:appOnly(req), actor, csrf: token(), digest, expires: now() + seconds * 1000 };
     sessions.set(key, req.session);
-    res.setHeader('Set-Cookie', `${cookieName}=${sid}; Max-Age=${seconds}; Path=/; Secure; HttpOnly; SameSite=Lax`);
+    res.setHeader('Set-Cookie', `${cookieName(req)}=${sid}; Max-Age=${seconds}; Path=/; Secure; HttpOnly; SameSite=Lax`);
     return req.session;
   }
   function identify(req, res, next) {
@@ -101,7 +105,7 @@ function sessions({ db, env, services, limit, now, directStaff = false }) {
   async function passwordLogin(req,res) {
     const { role, password } = req.body;
     const s = req.session;
-    permit(directStaff && s.actor.role === 'guest' && ['admin','owner','tech'].includes(role));
+    permit(!s.app && directStaff && s.actor.role === 'guest' && ['admin','owner','tech'].includes(role));
     limit('direct-ip:'+req.ip, 10, 10*minute);
     limit('direct-role:'+role, role === 'tech' ? 60 : 15, 10*minute);
     const invalid = 'رمز ورود اشتباه است یا حساب فعال نیست.';
@@ -125,7 +129,7 @@ function sessions({ db, env, services, limit, now, directStaff = false }) {
   }
   async function send(req) {
     const { role, password } = req.body;
-    permit(!directStaff || role === 'customer');
+    permit((!directStaff && !req.session.app) || role === 'customer');
     const phone = mobile(req.body.phone);
     check(phone && allowed.includes(role), 400, 'شماره موبایل معتبر وارد کنید.');
     const s = req.session;

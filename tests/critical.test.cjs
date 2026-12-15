@@ -13,7 +13,7 @@ function catalog(rows) {
 }
 test('fresh runtime has the full application and exactly 12 prices, no demo users or customer data',async t=>{
   const h = harness(t);const c = await h.client();
-  assert.equal((await h.raw('/api/health')).json().version,'18.7.5');
+  assert.equal((await h.raw('/api/health')).json().version,'18.8.0');
   assert.equal((await h.raw('/')).statusCode,200);
   catalog(c.state.batteries); catalog((await h.raw('/api/catalog')).json().batteries);
   for (const k of ['users','technicians','orders','requests','payments','messages','garage']) assert.deepEqual(h.db()[k],[]);
@@ -185,10 +185,10 @@ test('optional dispatch SMS destinations are selected by the server; no PII or d
   await a.login('admin');await h.technician(a);await c.login();
   const request={...rescue(),id:secret(),to:phones.second,token:phones.customer};
   const r=await c.request(request);await c.request(request);
-  assert.equal(h.notices.length,1);
+  assert.equal(h.notices.length,0);
   const {trackId}=await c.pay('deposit',r.code,r.deposit.amount);
   await h.callback(trackId);await h.callback(trackId);
-  assert.deepEqual(h.notices.map(v=>v.receptor),[phones.owner,phones.owner,phones.tech]);
+  assert.deepEqual(h.notices.map(v=>v.receptor),[phones.owner,phones.tech]);
   for (const notice of h.notices) {
     assert.equal(notice.token,r.code.replace('-',''));
     assert.equal(JSON.stringify(notice).includes(phones.customer),false);

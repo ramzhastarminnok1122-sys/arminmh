@@ -85,6 +85,16 @@ function migrate(previous) {
   }
   db.settings = { ...defaults.settings, ...pick(db.settings, settingKeys) };
   for (const k of ['deposit', 'limits']) db.settings[k] = { ...defaults.settings[k], ...pick(db.settings[k], Object.keys(defaults.settings[k])) };
+  if (upgrading) {
+    db.settings.missionSms = false;
+    for (const r of [...db.requests, ...db.orders]) {
+      delete r.ticket;
+      delete r.reply;
+      delete r.linkRequestId;
+    }
+    for (const o of db.orders) delete o.enrouteAt;
+  }
+  if (typeof db.settings.missionSms !== 'boolean') db.settings.missionSms = false;
   if (typeof db.settings.deposit.enabled !== 'boolean') throw Error('Invalid deposit setting');
   for (const key of ['maxActive','maxDaily']) {
     const limit = Number(db.settings.limits[key]);
@@ -129,7 +139,7 @@ function migrate(previous) {
   return db;
 }
 
-function openStorage(dir, requireExisting = false, afterCommit) {
+function openStorage(dir, requireExisting = false, prepareAlerts) {
   fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
   const file = path.join(dir, 'database.json');
   const marker = path.join(dir, `.v${VERSION}-initialized`);
@@ -167,12 +177,14 @@ function openStorage(dir, requireExisting = false, afterCommit) {
     const draft = structuredClone(current);
     const result = fn(draft);
     if (result?.then) throw Error('Database changes must be synchronous');
+    // Persist only capability hashes alongside the business change. Never
+    // notify until the rename succeeded. No delivery failures undo a commit.
+    const afterCommit = prepareAlerts?.(current, draft);
     draft.__rev = current.__rev + 1;
     persist(JSON.stringify(draft));
-    const before = current;
     current = draft;
     if (afterCommit) {
-      try { afterCommit(before,current); } catch { console.warn('Notification skipped'); }
+      try { afterCommit(change); } catch { console.warn('Notification skipped'); }
     }
     return result;
   }

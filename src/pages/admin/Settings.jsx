@@ -1,7 +1,8 @@
 import React, { useState } from 'react';
+import { MissionSettings } from './MissionLink';
 import { useStore } from '../../lib/store';
 import { Btn, Icon, Field, Modal, Badge } from '../../components/ui';
-import RealChabaharMap from '../../components/RealChabaharMap';
+import RealChabaharMap from '../../components/MapOnDemand';
 import { cityRates, outsideAmount, zoneAt } from '../../../shared/dispatch.mjs';
 import { fmtToman, toFa, cn } from '../../lib/utils';
 export default function Settings() {
@@ -197,10 +198,11 @@ export default function Settings() {
         </Field>
       </div>
 
+      <MissionSettings enabled={!!s.missionSms} onChange={v=>set('missionSms',v)} />
       <div className="admin-panel">
         <h2>وضعیت اتصال</h2>
         <p>ورود مدیر، مالک و امدادگر: {state.availability.directStaff ? 'فقط رمز' : 'رمز و پیامک'} · ورود مشتری: پیامک</p>
-        <p>اعلان پیامکی همکاران: {state.configured.alerts ? 'تنظیم شده' : 'اختیاری، تنظیم نشده'} · پیامک ورود: {state.configured.sms ? 'تنظیم شده' : 'نیاز به تنظیم'} · زیبال: {state.configured.payment ? 'تنظیم شده' : 'نیاز به تنظیم'}</p>
+        <p>اعلان قدیمی تک‌کدی: {state.configured.alerts ? 'تنظیم شده' : 'اختیاری، تنظیم نشده'} · پیامک ورود: {state.configured.sms ? 'تنظیم شده' : 'نیاز به تنظیم'} · زیبال: {state.configured.payment ? 'تنظیم شده' : 'نیاز به تنظیم'}</p>
         <p>وارد شدن تنظیمات به معنی موفقیت تراکنش نیست. تغییر کلیدها و رمز مدیریت فقط در تنظیمات محرمانهٔ سرور انجام می‌شود.</p>
       </div>
       <Btn variant="primary" icon="check" onClick={save}>ذخیره تنظیمات</Btn>

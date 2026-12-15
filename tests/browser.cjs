@@ -16,12 +16,14 @@ async function createBrowser(t, h) {
   const browser = await chromium.launch({ executablePath:process.env.CHROME_PATH, headless:true,args:['--disable-dev-shm-usage','--disable-gpu'] });
   t.after(()=>browser.close());
   const errors=[];
-  async function site(key, mobile = true) {
+  async function site(key, mobile = true, allowSW = false) {
     const ctx = await browser.newContext({ viewport: mobile ? {width:390,height:844} : {width:1366,height:768}, isMobile:mobile, hasTouch:mobile,
-      locale:'fa-IR', timezoneId:'Asia/Tehran', serviceWorkers:'block',reducedMotion:'reduce' });
-    await ctx.addInitScript(() => sessionStorage.setItem('chb_preloaded_v3','1'));
+      locale:'fa-IR', timezoneId:'Asia/Tehran', serviceWorkers:allowSW ? 'allow' : 'block',reducedMotion:'reduce' });
+
     await ctx.route('**/*', async route => {
       const r = route.request(), u=new URL(r.url());
+      if (u.pathname === '/api/state' && h.options.stateDelay) await h.options.stateDelay;
+      if (h.options.disconnected) return route.abort('internetdisconnected');
       if(u.origin === 'https://gateway.zibal.ir' && u.pathname.startsWith('/start/')) {
         const tid = u.pathname.split('/').pop();const tx=h.transactions.get(tid);
         if (!tx) {errors.push('unmapped gateway');return route.abort();}
@@ -36,7 +38,7 @@ async function createBrowser(t, h) {
         const response=await h.raw(u.pathname + u.search, { method:r.method(), headers, payload:r.postData() || undefined });
         const out=Object.fromEntries(Object.entries(response.headers).map(([k,v])=>[k,String(v)]));
         // Playwright routes are not re-entered for HTTP redirects; follow the real server Location via a fresh navigation.
-        if(response.statusCode===303 && out.location?.startsWith('/#/pay?')) {
+        if(response.statusCode===303 && /^\/(app\/)?#\/pay\?/.test(out.location)) {
           return route.fulfill({contentType:'text/html',body:`<script>location.replace(${JSON.stringify(out.location)})</script>`});
         }
         if(response.statusCode>=400) errors.push([key,u.pathname.split('/').slice(0,3).join('/'),response.statusCode].join(':'));
@@ -708,5 +710,232 @@ test('homepage sign: correct call target, no cropping across the breakpoint, mat
   await wide.goto('');
   assert.equal(await wide.page.locator('.sign-live a:visible svg text').textContent(),phones.second);
   await snap(wide.page,'sign-changed-desktop');
+  assert.deepEqual(errors,[]);
+});
+
+test('SMS mobile: admin activation, weak-network offer, rejection, reassignment, live tracking and technician invoice without a login', {timeout:50000},async t=>{
+  const h = harness(t);
+  const {site,errors} = await createBrowser(t,h);
+  const m = await site('operator',false);
+  await m.goto('admin');await m.login('admin');await m.goto('admin/settings');
+  const patterns = m.page.locator('.mission-settings');
+  await patterns.locator('summary').click();
+  assert.equal(await patterns.locator('pre').count(),4);
+  assert.ok((await patterns.locator('pre').first().textContent()).includes(origin+'/t/#%token'));
+  await patterns.getByRole('checkbox').check();
+  await m.button('ذخیره تنظیمات').click();
+  await m.page.getByText(/تنظیمات روی سرور ذخیره شد/).waitFor();
+  assert.equal(h.db().settings.missionSms,true);
+  const admin = await h.client();h.advance(61000);await admin.login('admin');
+  await h.technician(admin);
+  const c = await h.client();await c.login();
+  const job = await c.request();
+  const paid = await c.pay('deposit',job.code,job.deposit.amount); await h.callback(paid.trackId);
+  const latest = name => h.notices.filter(n=>n.template==='emdad-'+name).at(-1);
+  const sms = await site('sms');const p = sms.page;
+  const requests = [];
+  p.on('request',r=>requests.push(r));
+  const open = async msg => {
+    const token = msg.token;
+    await p.goto(origin+'/t/#'+token);
+    await p.locator('h1').waitFor();
+    assert.equal(p.url(),origin+'/t/');
+    assert.ok(!await p.evaluate(t=>document.documentElement.innerHTML.includes(t),token));
+    assert.equal(await p.evaluate(()=>localStorage.length+sessionStorage.length),0);
+  };
+  await open(latest('job'));
+  assert.equal(await p.locator('button:visible').count(),5);
+  assert.equal(await p.locator('a[href^="tel:"]').count(),0);
+  assert.ok(await p.evaluate(()=>[...document.querySelectorAll('button:not([hidden])')].every(b=>b.offsetHeight>=48)));
+  await snap(p,'mission-offer');
+  await sms.button('در دسترس نیستم').click();
+  await p.locator('.closed').waitFor();
+  assert.ok(!h.db().requests[0].technicianId);
+  assert.equal(latest('reassign').token2,'عدم‌دسترسی');
+  await m.goto('admin/dispatch?open='+job.id);await m.page.reload();
+  const detail = m.page.locator('.modal');
+  await detail.getByText(/امدادگر در دسترس نیست/).waitFor();
+  await detail.getByRole('combobox').first().selectOption({index:1});
+  await detail.getByText(/منتظر پاسخ امدادگر/).waitFor();
+  await detail.getByRole('button',{name:/ارسال لینک تازه/}).waitFor();
+  await open(latest('job'));
+  await sms.button(/در حال حرکت/).click();
+  await p.locator('.closed').waitFor();
+  assert.equal(latest('moving').receptor,phones.customer);
+  await open(latest('finish'));
+  assert.equal(await p.locator('a[href^="tel:"]').getAttribute('href'),'tel:'+phones.customer);
+  assert.match(await p.getByText('مسیریابی').getAttribute('href'),/25\.31,60\.64/);
+  const battery = p.locator('form select').first();
+  await battery.selectOption('bt-azar-50');
+  const price = p.locator('form input');
+  assert.equal(await price.isEditable(),false);
+  assert.match(await p.locator('output').innerText(),/۴٬۸۵۰٬۰۰۰/);
+  await battery.selectOption('');
+  await price.fill('۷۷۰۰۰۰');
+  await p.locator('form select').last().selectOption({index:2});
+  assert.match(await p.locator('output').innerText(),/۲۷۰٬۰۰۰/);
+  await p.setViewportSize({width:390,height:1060});
+  await snap(p,'mission-invoice');
+  p.once('dialog', d=>d.accept());
+  await sms.button(/ثبت فاکتور و پایان کار/).click();
+  await p.locator('.closed').waitFor();
+  assert.equal(h.db().requests[0].report.price,770000);
+  assert.equal(h.db().requests[0].status,'done');
+  assert.deepEqual(await sms.ctx.cookies(),[]);
+  assert.ok(requests.every(r=>['/t/','/api/mission'].includes(new URL(r.url()).pathname)), 'no SPA, maps, fonts, providers or tracking on job page');
+  assert.ok(requests.every(r=>!r.headers().cookie && !r.headers().referer));
+  assert.deepEqual(errors,[]);
+});
+
+test('customer app: install sheet, independent web login, no panel on deep link, live shop changes, offline screen and recovery', {timeout:45000},async t=>{
+  const h=harness(t);
+  const {site,errors}=await createBrowser(t,h);
+  const u=await site('client');const p=u.page;
+  await u.goto('');
+  await p.getByRole('button',{name:'فهرست',exact:true}).click();
+  await p.locator('.drawer').getByText('نصب برنامه مشتریان').click();
+  const modal = p.locator('.install-panel');
+  await modal.getByText(/آیفون/).waitFor();
+  await snap(p,'app-install');
+  await p.locator('.modal').getByRole('button',{name:'بستن'}).click();
+  await u.goto('admin');await u.login('admin');
+  await p.locator('.admin-shell').waitFor();
+  const requests=[];
+  p.on('request',r=>requests.push(r));
+  let unblock;
+  h.options.stateDelay=new Promise(resolve=>{unblock=resolve;});
+  await p.goto(origin+'/app/#/admin/settings',{waitUntil:'domcontentloaded'});
+  await p.locator('#launch').waitFor();await snap(p,'app-launch');unblock();delete h.options.stateDelay;
+  await p.locator('html.customer-app .hero-sign').waitFor();
+  await p.evaluate(()=>document.fonts.ready);
+  await snap(p,'app-home');
+  for (const target of ['owner','tech/login','admin/login']) {
+    await p.evaluate(target=>{location.hash='/'+target;},target);
+    await p.waitForFunction(()=>location.hash==='#/');
+    await p.locator('.hero-sign').waitFor();
+  }
+  assert.equal(await p.locator('a[href*="/admin"],a[href*="/tech"],a[href*="/owner"],.secure-card,.admin-shell,.install-strip').count(),0);
+  assert.ok(!requests.some(r=>/StaffPages|\/map-|RealChabaharMap|\/api\/client-info/.test(r.url())));
+  assert.ok(requests.filter(r=>r.url().endsWith('api/state')).every(r=>r.headers()['x-emdad-app']==='customer'));
+  const initial = (await u.ctx.cookies()).map(c=>c.name);
+  assert.ok(initial.includes('__Host-emdad') && initial.includes('__Host-emdad-app'));
+  await p.evaluate(()=>{location.hash='/auth';});await u.login('customer');
+  await p.locator('.member-card').waitFor();
+  const admin=await h.client();h.advance(61000);await admin.login('admin');
+  await admin.act('settings',{patch:{brandShort:'آزمایش همگام‌سازی'}});
+  await u.ctx.setOffline(true);
+  await p.locator('#launch.failed').waitFor();
+  assert.equal(await p.locator('#urgent').getAttribute('href'),'tel:09378330096');
+  await snap(p,'app-offline');
+  await u.ctx.setOffline(false);
+  await p.locator('#launch').waitFor({state:'hidden'});
+  await p.locator('.site-header').getByText('آزمایش همگام‌سازی').waitFor();
+  await p.goto(origin+'/#/admin');
+  await p.locator('.admin-shell').waitFor();
+  await u.ctx.addInitScript(()=>Object.defineProperty(navigator,'standalone',{value:true}));
+  await p.goto(origin+'/?installed#/tech');
+  await p.locator('html.customer-app .hero-sign').waitFor();
+  assert.equal(await p.locator('a[href*="/tech"]').count(),0);
+  assert.deepEqual(errors,[]);
+});
+
+test('customer app: real checkout round-trip, rejection and acceptance on SMS links update a live paid order and install receipt', {timeout:55000},async t=>{
+  const h=harness(t);const a=await h.client();await a.login('admin');
+  await a.act('settings',{patch:{missionSms:true}});
+  const tech=await h.technician(a);
+  const {site,errors}=await createBrowser(t,h);
+  const guest=await site('shopper'), p=guest.page;
+  await p.goto(origin+'/app/#/batteries');
+  await guest.button('خرید فوری').click();
+  await p.getByPlaceholder(/مثلاً: محمد/).fill('مشتری آزمایشی');
+  await p.getByPlaceholder('0915 123 4567').fill(phones.second);
+  await p.getByPlaceholder(/چابهار، منطقه آزاد/).fill('چابهار، بلوار آزمایشی، ورودی دوم');
+  await guest.button(/ثبت سفارش و پرداخت/).click();
+  await guest.pay();
+  await p.getByText('منتظر پاسخ امدادگر').waitFor();
+  assert.equal(new URL(p.url()).pathname,'/app/');
+  const sms=await site('worker');
+  const last=()=>origin+'/t/#'+h.notices.at(-1).token;
+  await sms.page.goto(last());
+  await sms.button('در مأموریت دیگری هستم').click();await sms.page.locator('.closed').waitFor();
+  await p.getByText(/امدادگر در مأموریت دیگری است/).waitFor({timeout:10000});
+  await snap(p,'app-declined');
+  const id=h.db().orders[0].id;
+  await a.act('assignOrder',{id,techId:tech.state.viewer.id});
+  await sms.page.goto(last());
+  await sms.button(/در حال حرکت/).click();await sms.page.locator('.closed').waitFor();
+  await p.getByText(/پذیرفته شد؛ امدادگر در راه است/).waitFor({timeout:10000});
+  await p.evaluate(()=>{location.hash='/';});await p.locator('.in-progress').waitFor();
+  await p.evaluate(()=>document.fonts.ready);
+  await p.locator('.hero-sign img').evaluate(img=>img.decode());
+  await snap(p,'app-in-progress');
+  await p.locator('.in-progress').click();await p.locator('.dcc-status-pill').waitFor();
+  await sms.page.goto(last());sms.page.once('dialog',d=>d.accept());
+  await sms.button(/تحویل و نصب انجام شد/).click();await sms.page.locator('.closed').waitFor();
+  await p.getByText('تحویل و نصب انجام شد').waitFor({timeout:10000});
+  assert.equal(h.db().payments.length,1);
+  assert.deepEqual(errors,[]);
+});
+
+test('standalone service worker: real manifest, cold offline launch and retry without private data or queued writes', {timeout:24000},async t=>{
+  const h=harness(t);const {site,errors}=await createBrowser(t,h);
+  const u=await site('installed',true,true);const p=u.page;
+  const cdp=await u.ctx.newCDPSession(p);
+  await p.goto(origin+'/app/');
+  await p.locator('.hero-sign').waitFor();
+  await p.waitForFunction(()=>!!navigator.serviceWorker.controller);
+  assert.deepEqual((await cdp.send('Page.getInstallabilityErrors')).installabilityErrors,[]);
+  const result = await cdp.send('Page.getAppManifest');
+  assert.equal(result.errors.filter(e=>e.critical).length,0);
+  const manifest=JSON.parse(result.data);
+  assert.equal(manifest.display,'standalone');
+  assert.equal(manifest.start_url,'/app/');
+  assert.ok(manifest.shortcuts.every(s=>s.url.startsWith('/app/#/')));
+  for (const icon of manifest.icons) {
+    const size=await p.evaluate(async src=>{const img=new Image();img.src=src;await img.decode();return img.naturalWidth+'x'+img.naturalHeight;},icon.src);
+    assert.equal(size,icon.sizes);
+  }
+  assert.deepEqual(await p.evaluate(()=>caches.keys()),[]);
+  // Fail the actual navigation and all subresources even if the device
+  // still reports a network (e.g. Wi-Fi without internet).
+  h.options.disconnected=true;
+  await p.reload();
+  await p.getByText('ارتباط با مرکز برقرار نیست').waitFor();
+  assert.equal(await p.locator('a').getAttribute('href'),'tel:09378330096');
+  await snap(p,'app-cold-offline');
+  assert.deepEqual(await p.evaluate(()=>caches.keys()),[]);
+  h.options.disconnected=false;
+  await u.button('تلاش دوباره').click();
+  await p.locator('.hero-sign').waitFor();
+  assert.deepEqual(errors,[]);
+});
+
+test('idle app limits state checks; hidden app stops checking, then refreshes on foreground', {timeout:20000}, async t=>{
+  const h=harness(t);
+  const {site,errors}=await createBrowser(t,h);
+  const u=await site('idle');const p=u.page;
+  const checks=[];
+  p.on('request',r=>{if(r.url().endsWith('/api/state')) checks.push(r.headers());});
+  await p.clock.install({time:new Date()});
+  await p.goto(origin+'/app/#/terms');
+  await p.locator('.site-header').waitFor();
+  const initial=checks.length;
+  await p.clock.fastForward(30000);
+  assert.equal(checks.length,initial);
+  const response=p.waitForResponse(r=>r.url().endsWith('/api/state'));
+  await p.clock.fastForward(16000);
+  assert.deepEqual(await (await response).json(),{ok:true,unchanged:true});
+  assert.equal(checks.length,initial+1);
+  assert.ok(checks.at(-1)['x-emdad-revision']);
+  await p.evaluate(()=>{
+    Object.defineProperty(document,'hidden',{value:true,configurable:true});
+    document.dispatchEvent(new Event('visibilitychange'));
+  });
+  await p.clock.fastForward(180000);
+  assert.equal(checks.length,initial+1);
+  const foreground=p.waitForResponse(r=>r.url().endsWith('/api/state'));
+  await p.evaluate(()=>{delete document.hidden;document.dispatchEvent(new Event('visibilitychange'));});
+  await foreground;
+  assert.equal(checks.length,initial+2);
   assert.deepEqual(errors,[]);
 });

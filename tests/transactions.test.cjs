@@ -77,6 +77,8 @@ test('order belongs to its guest session; payment is durable and duplicate callb
   h.restart();await h.callback(trackId);assert.equal(h.db().orders[0].paid,true);
   await admin.refresh();await admin.login('admin');
   const tech=await h.technician(admin);await admin.act('assignOrder',{id:row.id,techId:tech.state.viewer.id});
+  await tech.act('deliver',{id:row.id},409);
+  await tech.act('startDelivery',{id:row.id});
   await tech.act('deliver',{id:row.id});await h.callback(trackId);
   const d=h.db();assert.equal(d.orders[0].status,'تحویل و نصب شد');assert.equal(d.payments.length,1);
   assert.equal(h.transactions.get(trackId).verifies,1);

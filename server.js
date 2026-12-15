@@ -6,6 +6,7 @@ const { Problem, check, permit, createLimiter, same } = require('./backend/commo
 const { deploymentSettings } = require('./backend/setup');
 const { providers } = require('./backend/providers');
 const { alerts } = require('./backend/alerts');
+const quick = require('./backend/quick');
 const { sessions } = require('./backend/sessions');
 const { project } = require('./backend/visibility');
 const { createRecord } = require('./backend/records');
@@ -21,7 +22,7 @@ function createApp({ dir = path.join(__dirname,'data'), env = process.env, trans
   const { settings, directStaff } = deploymentSettings(env);
   const services = providers(settings, transport);
   const limit = createLimiter(now);
-  const db = openStorage(dir, settings.REQUIRE_EXISTING_DATA === 'true', alerts({env: settings, services, limit}));
+  const db = openStorage(dir, settings.REQUIRE_EXISTING_DATA === 'true', alerts({env: settings, services, limit, now}));
   const auth = sessions({ db, env: settings, services, limit, now, directStaff });
   const ctx = { db, auth, services, now };
   const gateway = createGateway(ctx);
@@ -82,6 +83,13 @@ function createApp({ dir = path.join(__dirname,'data'), env = process.env, trans
     }
     next();
   });
+  app.get('/t/', quick.page);
+  // Capability-only endpoint. Never authorize via a web or app session.
+  app.post('/api/mission', (req,res,next) => {
+    limit('mission:' + req.ip, 45, 60000);
+    check(req.is('application/json'), 415);
+    next();
+  }, express.json({ limit:'6kb' }), (req,res) => quick.handle(ctx,req,res));
   // Check the session and CSRF before accepting a body. Only admin image edits need the larger limit.
   const small = express.json({ limit: '48kb' });
   const media = express.json({ limit: '5mb' });
@@ -140,7 +148,7 @@ function createApp({ dir = path.join(__dirname,'data'), env = process.env, trans
   });
   const dist = path.join(__dirname,'dist');
   app.use(express.static(dist, { dotfiles:'deny', setHeaders(res,file) {
-    res.set('Cache-Control', /-[\w-]{8,}\.(js|css)$/.test(file) ? 'public, max-age=31536000, immutable' : 'no-cache');
+    res.set('Cache-Control', /-[\w-]{8,}\.(js|css|woff2)$/.test(file) ? 'public, max-age=31536000, immutable' : 'no-cache');
   }}));
   app.get('*',(req,res) => {
     if (req.path.startsWith('/assets/') || req.path.includes('.')) return res.sendStatus(404);

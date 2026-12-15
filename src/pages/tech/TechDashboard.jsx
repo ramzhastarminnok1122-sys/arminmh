@@ -3,10 +3,25 @@ import { Link, Navigate, useNavigate } from 'react-router-dom';
 import { useStore, RANK, ORDER, LABEL } from '../../lib/store';
 import { Btn, Icon, Field, StatusBadge, Stars, Badge, Modal } from '../../components/ui';
 import { RouteInfo } from '../../components/RescueDeposit';
-import RealChabaharMap from '../../components/RealChabaharMap';
+import RealChabaharMap from '../../components/MapOnDemand';
 import { cn, toFa, toEn, dt, fmtToman, uid, isToday, telHref } from '../../lib/utils';
 
-const OLD_STATES = ['سالم — مشکلی نداشت', 'تخلیه کامل — قابل شارژ', 'سلول معیوب', 'کاملاً فرسوده — اسقاطی', 'در حال بررسی'];
+import { diagnoses as OLD_STATES, reasons } from '../../../shared/mission.mjs';
+
+function Decline({ row }) {
+  const { act } = useStore();
+  const choose = e => {
+    const reason = e.target.value;
+    e.target.value = '';
+    if (reason && window.confirm('این کار برای تعیین جایگزین به مدیر برگردد؟')) {
+      act(row.code ? 'decline' : 'declineOrder', { id:row.id, reason }, 'عدم پذیرش به پشتیبانی اعلام شد.');
+    }
+  };
+  return <select aria-label="علت نپذیرفتن" className="input" style={{width:'auto'}} onChange={choose}>
+    <option value="">امکان اعزام ندارم…</option>
+    {Object.entries(reasons).map(([name,r]) => <option value={name} key={name}>{r.button}</option>)}
+  </select>;
+}
 
 export default function TechDashboard() {
   const { state, act, toast, logout } = useStore();
@@ -165,7 +180,12 @@ export default function TechDashboard() {
                 <div className="sum-row"><span>مبلغ پرداخت‌شده</span><b>{fmtToman(o.price)}</b></div>
                 {o.note && <div className="sum-row"><span>یادداشت مشتری</span><b>{o.note}</b></div>}
               </div>
-              {o.status !== 'تحویل و نصب شد' && <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 12 }}><Btn variant="green" size="sm" icon="check" onClick={() => finishOrder(o)}>ثبت تحویل و نصب</Btn></div>}
+              {!o.deliveredAt && <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 12 }}>
+                {o.enrouteAt != null ? <Btn variant="green" size="sm" icon="check" onClick={() => finishOrder(o)}>ثبت تحویل و نصب</Btn> : <>
+                  <Btn variant="primary" icon="truck" size="sm" onClick={()=>act('startDelivery',{id:o.id},'حرکت برای تحویل ثبت شد.')}>در مسیر تحویل هستم</Btn>
+                  <Decline row={o} />
+                </>}
+              </div>}
             </div>
           ))}
           {!myOrders.length && <div className="empty" style={{ background: 'var(--surface)', border: '1px solid var(--line)', borderRadius: 18 }}><span className="empty-ic"><Icon name="battery" size={26} /></span><h3>سفارش باتری پرداخت‌شده‌ای وجود ندارد</h3><p>پس از تایید پرداخت، سفارش‌های فروشگاه در این تب نمایش داده می‌شوند.</p></div>}
@@ -194,6 +214,7 @@ export default function TechDashboard() {
                   تغییر وضعیت به «در مسیر»
                 </Btn>
               )}
+              {r.status === 'assigned' && r.deposit?.paid && <Decline row={r} />}
               {r.status === 'enroute' && (
                 <Btn variant="dark" size="sm" icon="pin" onClick={() => setStatus(r, 'arrived')}>
                   رسیدم به محل

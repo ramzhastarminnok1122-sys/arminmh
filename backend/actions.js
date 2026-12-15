@@ -4,6 +4,8 @@ const { defaults, businessLists, settingKeys, removeRadius } = require('./storag
 const { owns, publicFields, homeContent, techFields } = require('./visibility');
 const { shopPoint, confirmDrive } = require('./deposits');
 const { activeTech, cleared, paidDeposit, addCar, vehicle, available } = require('./records');
+const { reasons } = require('../shared/mission.mjs');
+const { verified, requestLink } = require('./missions');
 
 const pending = (d, key) => d.gatewayIntents.some(i => i.refId === key && ['pending','review','legacy-review'].includes(i.status));
 function event(d, actor, action, target, now) {
@@ -24,6 +26,16 @@ function assignment(d, techId) {
   const t = find(d, 'technicians', techId);
   check(activeTech(t), 409, 'امدادگر باید حساب فعال، رمز تنظیم‌شده و وضعیت آماده داشته باشد.');
   return t.id;
+}
+function respond(d, row, code, now) {
+  check(typeof code === 'string' && (code === 'accept' || Object.hasOwn(reasons, code)));
+  check(verified(d,row), 409, 'پرداخت تأییدشده برای این مأموریت پیدا نشد.');
+  row.reply = { id:id(), code, by:row.technicianId, at:now };
+  if (code !== 'accept') row.technicianId = null;
+}
+function decline(d, row, reason, now) {
+  check(typeof reason === 'string' && Object.hasOwn(reasons, reason));
+  respond(d, row, reason, now);
 }
 function job(d, session, body, now) {
   const { action, id: key } = body;
@@ -49,8 +61,15 @@ function job(d, session, body, now) {
     permit(manager);
     check(['new','assigned','reviewing'].includes(r.status) && !r.report && !r.legacyCheck, 409, 'امکان تغییر مسئول در این مرحله نیست.');
     check(r.deposit?.status !== 'awaiting_route', 409, 'ابتدا مسیر و مبلغ بیعانه را بررسی کنید.');
-    r.technicianId = assignment(d, body.techId);
+    const next = assignment(d, body.techId);
+    if (r.technicianId !== next) delete r.reply;
+    r.technicianId = next;
     progress(r, r.technicianId ? 'assigned' : 'reviewing', now);
+  } else if (action === 'decline') {
+    permit(assigned);
+    check(r.status === 'assigned' && !r.report, 409, 'وضعیت این درخواست تغییر کرده است.');
+    decline(d,r,body.reason,now);
+    progress(r, 'reviewing', now);
   } else if (action === 'advance') {
     const next = { new: 'reviewing', assigned: 'enroute', enroute: 'arrived' }[r.status];
     check(next && body.status === next && !r.report, 409, 'مرحله تغییر کرده یا ابتدا باید امدادگر را انتخاب کنید.');
@@ -59,6 +78,9 @@ function job(d, session, body, now) {
       const tech = find(d, 'technicians', r.technicianId);
       check(!tech.disabled && tech.digest && (next !== 'enroute' || tech.online), 409, 'امدادگر در دسترس نیست.');
     }
+    // A privately reconciled pre-migration offline credit can still progress
+    // in the authenticated panel, but is never eligible for a dispatch SMS.
+    if (next === 'enroute' && paidDeposit(r) && !r.matchedDeposit) respond(d,r,'accept',now);
     progress(r, next, now);
   } else if (action === 'report') {
     permit(assigned);
@@ -85,9 +107,24 @@ function order(d, actor, body, now) {
   check(o.paid === true && !o.legacyCheck && o.paymentRef && !o.deliveredAt && !pending(d, o.id), 409, 'تحویل یا تخصیص فقط برای سفارش پرداخت‌شده و باز مجاز است.');
   if (body.action === 'assignOrder') {
     permit(actor.role === 'admin');
-    o.technicianId = assignment(d, body.techId);
-    o.status = o.technicianId ? 'ارسال شد' : 'پرداخت شد — در حال آماده‌سازی';
+    check(o.enrouteAt == null, 409, 'سفارش در مسیر است.');
+    const next = assignment(d, body.techId);
+    if (o.technicianId !== next) delete o.reply;
+    o.technicianId = next;
+    o.status = next ? 'پرداخت شد — منتظر پاسخ امدادگر' : 'پرداخت شد — در حال آماده‌سازی';
+  } else if (body.action === 'startDelivery' || body.action === 'declineOrder') {
+    permit(actor.role === 'tech');
+    check(o.enrouteAt == null && activeTech(find(d,'technicians',actor.id)), 409, 'وضعیت سفارش یا امدادگر تغییر کرده است.');
+    if (body.action === 'startDelivery') {
+      respond(d,o,'accept',now);
+      o.status = 'امدادگر در مسیر تحویل است';
+      o.enrouteAt = now;
+    } else {
+      decline(d,o,body.reason,now);
+      o.status = 'پرداخت شد — منتظر تعیین جایگزین';
+    }
   } else {
+    check(actor.role === 'admin' || o.enrouteAt != null, 409, 'ابتدا حرکت برای تحویل را ثبت کنید.');
     o.status = 'تحویل و نصب شد';
     o.deliveredAt = now;
   }
@@ -198,9 +235,17 @@ async function applyAction(ctx, req) {
   }
   db.change(d => {
     const at = now();
-    if (['chat','advance','assign','waive','routeTime','note','report'].includes(action)) job(d, session, body, at);
-    else if (['assignOrder','deliver'].includes(action)) order(d, actor, body, at);
-    else if (action === 'online') {
+    if (action === 'settings' && body.patch?.missionSms === true) {
+      permit(actor.role === 'admin');
+      check(ctx.services.missionReady, 409, 'اول کلید پیامک، نشانی HTTPS و الگوهای مجزا را تنظیم کنید.');
+    }
+    if (['chat','advance','assign','waive','routeTime','note','report','decline'].includes(action)) job(d, session, body, at);
+    else if (['assignOrder','startDelivery','declineOrder','deliver'].includes(action)) order(d, actor, body, at);
+    else if (action === 'resendMission') {
+      permit(actor.role === 'admin');
+      check(['requests','orders'].includes(body.list));
+      requestLink(d,find(d,body.list,key),ctx.services,at);
+    } else if (action === 'online') {
       permit(actor.role === 'tech');
       check(typeof body.online === 'boolean');
       find(d,'technicians',actor.id).online = body.online;
@@ -235,4 +280,4 @@ async function applyAction(ctx, req) {
   if (action === 'customer' && body.blocked === true) auth.revoke('customer',key);
   if (['save','remove'].includes(action) && body.list === 'technicians' && key && (credential || action === 'remove' || body.item?.disabled)) auth.revoke('tech',key);
 }
-module.exports = { applyAction };
+module.exports = { applyAction, job, order, event };

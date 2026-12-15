@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { MissionStatus } from '../components/MissionStatus';
 import { Link, Navigate, useSearchParams } from 'react-router-dom';
 import { useStore } from '../lib/store';
 import { Btn, Icon, Field, Badge, StatusBadge, Empty } from '../components/ui';
@@ -154,6 +155,7 @@ export default function Account() {
                 return <div key={r.id} className="req-row">
                   <div>
                     <b>{r.problem}</b>
+                    <MissionStatus row={r} />
                     <div style={{ fontSize: '.82rem', color: 'var(--muted)' }}>{dt(r.createdAt)} — {r.location.desc}</div>
                   </div>
                   <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
@@ -186,6 +188,7 @@ export default function Account() {
                   <div key={o.id} className="req-row">
                     <div>
                       <b>{o.batteryLabel}</b>
+                      <MissionStatus row={o} />
                       <div style={{ fontSize: '.82rem', color: 'var(--muted)' }}>{dt(o.createdAt)} — {o.address}</div>
                       {isRejectedOrder && p?.note && (
                         <div style={{ fontSize: '.8rem', color: 'var(--red)', marginTop: 4 }}>علت رد: {p.note}</div>

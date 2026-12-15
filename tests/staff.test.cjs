@@ -137,7 +137,7 @@ test('individual technician passwords identify only their own work; customer OTP
   await guest.refresh();
   assert.equal(guest.state.requests[0].id,request.id);
   assert.deepEqual(worker2.state.requests,[]);
-  assert.deepEqual(h.notices.map(n => n.receptor),[phones.owner,phones.owner,phones.tech]);
+  assert.deepEqual(h.notices.map(n => n.receptor),[phones.owner,phones.tech]);
   const db = h.db();
   const views = JSON.stringify([guest.state,worker2.state,a.state,c.state]);
   for (const key of [db.techLookupSalt,...db.technicians.flatMap(t => [t.digest,t.entryTag])]) {
@@ -229,4 +229,32 @@ test('direct login has a shared retry limit across sessions; ambiguous technicia
   delete healthy.techLookupSalt;
   fs.writeFileSync(h.file,JSON.stringify(healthy));
   assert.throws(h.restart,/Invalid technician login index/);
+});
+
+test('e2 works without a manager phone: technician links are independent of OTP and customer app cannot use staff passwords', async t => {
+  const h=harness(t);
+  delete h.env.OWNER_PHONE;
+  delete h.env.ADMIN_PHONE;
+  enable(h);
+  const a=await login(h,'admin');
+  await save(a,technician(h,'tech'));
+  await a.act('settings',{patch:{missionSms:true}});
+  const app=await h.client({app:true});
+  await app.call('auth/password',{role:'admin',password:passwords.admin},403);
+  await app.call('auth/password',{role:'tech',password:h.passwords.tech},403);
+  await app.login();
+  const job=await app.request();
+  const {trackId}=await app.pay('deposit',job.code,job.deposit.amount);
+  await h.callback(trackId);
+  assert.deepEqual(h.notices.map(n=>[n.template,n.receptor]),[['emdad-job',phones.tech]]);
+  assert.deepEqual([...h.sms.keys()],[phones.customer]);
+  assert.equal(a.state.settings.missionSms,true);
+  // The protected panel can still finish the work and consumes any live grant.
+  const tech=await login(h,'tech',h.passwords.tech);
+  await tech.act('advance',{id:job.id,status:'enroute'});
+  await tech.act('advance',{id:job.id,status:'arrived'});
+  assert.equal(h.db().requests[0].ticket.stage,'finish');
+  await tech.act('report',{id:job.id,price:780000,batteryId:null,oldState:'بررسی شد'});
+  assert.ok(!h.db().requests[0].ticket);
+  assert.equal(h.notices.length,3);
 });

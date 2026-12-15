@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { MissionLink } from './MissionLink';
 import { useStore } from '../../lib/store';
 import { Badge, Btn, Empty } from '../../components/ui';
 import { fmtToman, dt, toFa, telHref } from '../../lib/utils';
@@ -31,8 +32,9 @@ export default function Payments() {
       <div>{o.name} — <a href={telHref(o.phone)} dir="ltr">{toFa(o.phone)}</a> · {dt(o.createdAt)}</div>
       <p>{o.address} {o.note}</p>
       <div><Badge tone={o.legacyCheck?'amber':o.paid?'green':'gray'}>{o.legacyCheck ? 'تطبیق گردش بانکی قبلی لازم است' : o.status}</Badge></div>
+      <MissionLink row={o} />
       {o.paid && !o.legacyCheck && !o.deliveredAt && <div className="secure-options">
-        <select className="input" aria-label="مسئول تحویل" value={o.technicianId || ''} onChange={e=>act('assignOrder',{id:o.id,techId:e.target.value},'مسئول تحویل ثبت شد.')}>
+        <select className="input" aria-label="مسئول تحویل" disabled={o.enrouteAt != null} value={o.technicianId || ''} onChange={e=>act('assignOrder',{id:o.id,techId:e.target.value},'مسئول تحویل ثبت شد.')}>
           <option value="">انتخاب مسئول تحویل</option>
           {state.technicians.map(t=><option disabled={!t.online || !t.configured} value={t.id} key={t.id}>{t.name}</option>)}
         </select>

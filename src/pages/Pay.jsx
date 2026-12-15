@@ -1,4 +1,5 @@
 import React, { useMemo, useState, useEffect, useRef } from 'react';
+import { MissionStatus } from '../components/MissionStatus';
 import { createPortal } from 'react-dom';
 import { useSearchParams, useNavigate } from 'react-router-dom';
 import { RouteInfo } from '../components/RescueDeposit';
@@ -350,7 +351,7 @@ export default function Pay() {
                 <Icon name="check" size={30} />
               </div>
               <span className="dcc-status-pill">
-                {kind === 'deposit' ? 'بیعانه تایید شد • آماده اعزام واحد سیار' : 'پرداخت شما با موفقیت تایید و تسویه شده است'}
+                {kind === 'deposit' ? 'بیعانه تأیید شد' : 'پرداخت شما با موفقیت تایید و تسویه شده است'}
               </span>
               <h2>
                 {kind === 'deposit'
@@ -364,6 +365,7 @@ export default function Pay() {
               </p>
             </div>
 
+            <MissionStatus row={order || req} />
             {req && (
               <div className="dcc-tech-strip">
                 <div className="dcc-tech-info">
@@ -373,7 +375,7 @@ export default function Pay() {
                     <b>
                       {assignedTechObj ? assignedTechObj.name : 'در حال هماهنگی واحد سیار چابهار'}
                     </b>
-                    <span>{assignedTechObj ? 'برای هماهنگی زمان رسیدن، صفحه پیگیری را ببینید.' : 'واحد پشتیبانی در حال تخصیص نزدیک‌ترین امدادگر فعال است'}</span>
+                    <span>{assignedTechObj ? 'برای هماهنگی زمان رسیدن، صفحه پیگیری را ببینید.' : 'برای هماهنگی با پشتیبانی تماس بگیرید.'}</span>
                   </div>
                 </div>
                 <a
@@ -569,6 +571,7 @@ export default function Pay() {
                 <p style={{ color: 'var(--muted)', fontSize: '0.92rem', marginBottom: 20 }}>
                   مبلغ <b>{fmtToman(amount)}</b> با موفقیت پرداخت شد و رسید آن در پروندهٔ شما ثبت شد.
                 </p>
+                <MissionStatus row={order || req} />
                 <div style={{ display: 'flex', gap: 10, justifyContent: 'center', flexWrap: 'wrap' }}>
                   {req && (
                     <Btn to={`/track/${req.code}`} variant="primary" icon="pin" onClick={() => setGatewayModal(null)}>

@@ -4,6 +4,9 @@ import { useStore } from '../lib/store';
 import { Btn, Icon, PhotoIcon, Reveal, SectionHead, Stars, Badge, isExternalUrl, normalizeExternalUrl } from '../components/ui';
 import { toFa, cn, telHref, bannerCtaText } from '../lib/utils';
 import HeroSign from '../components/HeroSign';
+import { customerApp } from '../lib/mode';
+import { InstallButton } from '../components/InstallApp';
+import { missionStatus } from '../components/MissionStatus';
 
 const SVC_PHOTOS = [
   '/assets/images/offer-free-install.webp',
@@ -188,6 +191,18 @@ function HeroTitle({ title }) {
   </h1>;
 }
 
+function InProgress({ state }) {
+  const r = state.requests.find(r => !r.legacyCheck && r.deposit?.paid && (!r.report || !r.invoicePaid));
+  const job = r || state.orders.find(o => o.paid && !o.legacyCheck && !o.deliveredAt);
+  if (!job) return null;
+  const to = r ? `/track/${r.code}` : `/pay?order=${job.id}`;
+  return <Link to={to} className="in-progress">
+    <Icon name="truck" size={21} />
+    <span>{r?.report ? 'فاکتور نهایی آماده است' : missionStatus(job)?.title}</span>
+    <b>پیگیری</b><Icon name="chevron" size={16} />
+  </Link>;
+}
+
 export default function Home() {
   const { state } = useStore();
   const hc = state.homeContent;
@@ -202,6 +217,7 @@ export default function Home() {
 
   return (
     <>
+      {customerApp && <InProgress state={state} />}
       <section className="hero hero-fullbleed-sign">
         <HeroSign hero={hc.hero} phone={s.emergencyPhone} />
         <div className="hero-in hero-in-royal">
@@ -227,6 +243,13 @@ export default function Home() {
       {/* ---------- بخش ۱: نوار وضعیت، اعتماد، آمار و اسلایدر تمام‌عکس (پس‌زمینه روشن مشبک مهندسی) ---------- */}
       <div className="sec-bg-light-grid">
         <LivePulse />
+        {!customerApp && <div className="container">
+          <div className="install-strip">
+            <img alt="" width="46" height="46" loading="lazy" src="/assets/images/app-192.png" />
+            <div><b>امداد روی صفحهٔ گوشی</b><span>درخواست و پیگیری، بدون جست‌وجوی دوباره</span></div>
+            <InstallButton className="btn btn-dark btn-sm" />
+          </div>
+        </div>}
 
         {hc.trust.enabled !== false && (
           <div className="container trust-strip">

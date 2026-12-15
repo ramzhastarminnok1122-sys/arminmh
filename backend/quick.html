@@ -1,0 +1,160 @@
+<!doctype html>
+<html dir="rtl" lang="fa">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#091a35">
+<meta name="referrer" content="no-referrer">
+<link rel="icon" href="data:,">
+<title>مأموریت | امداد باتری ایرانیان</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#eef2f7;color:#0b2344;font:16px/1.8 Tahoma,Arial,sans-serif;overflow-wrap:anywhere}header{background:#091a35;color:white;padding:16px;font-weight:bold}header div,main{max-width:460px;margin:auto}header div,.line{display:flex;align-items:center;gap:8px}svg{width:35px}bdi{margin-right:auto;color:#ffcf43;font-size:14px}main{padding:18px 15px 36px}section,form{background:white;border-radius:19px;padding:16px;border:1px solid #d9e1eb}h1{font-size:1.22rem;margin:4px 0}p{margin:4px 0;color:#506079}small{font-weight:bold;color:#036449}a,button,select,input,textarea{display:block;width:100%;font:inherit;color:inherit;padding:11px;border-radius:13px;min-height:53px;border:1px solid #cbd7e7;background:white;margin-top:9px}a,button{font-weight:bold;cursor:pointer;text-decoration:none;text-align:center;touch-action:manipulation}button:disabled{opacity:.6}button:active{transform:scale(.99)}.yes,.call{background:#007351;border:0;color:white;font-size:1.08rem}.strong{background:#ffc339;border:0}h2{font-size:1rem;margin:20px 2px 5px;color:#5b3540}form{margin:12px 0}label{display:block;font-size:.94rem;margin-bottom:12px}select{font-size:16px}input{font:20px Tahoma,Arial;text-align:center}output{display:block;background:#eef5ff;padding:12px;border-radius:12px;font-weight:bold}#msg{color:#98430f;font-size:.97rem}footer{margin-top:14px;text-align:center;font-size:.87rem;color:#536580}.closed{text-align:center;margin-top:16vh}.closed strong{display:block;color:#087052;font-size:1.3rem}.closed p{margin:12px 0}[hidden]{display:none}
+</style>
+</head>
+<body>
+<header><div><svg viewBox="0 0 40 40" aria-hidden="true"><rect width="40" height="40" rx="12" fill="#ffc339"/><path d="M23 4 8 23h10l-2 13 16-20H21Z" fill="#091a35"/></svg>امداد باتری ایرانیان<bdi id="ref"></bdi></div></header>
+<main>
+<p role="status" id="msg">در حال دریافت مأموریت…</p>
+<div id="content"></div>
+<button hidden id="retry">بررسی دوباره</button>
+<footer id="foot"></footer>
+</main>
+<script>
+(function(){
+'use strict';
+let ticket = location.hash.slice(1), sending = false;
+history.replaceState(null,'',location.pathname);
+const get = id => document.getElementById(id);
+const content = get('content'), msg = get('msg'), retry = get('retry');
+const fa = n => n.toLocaleString('fa-IR');
+const money = n => fa(n)+' تومان';
+function add(parent,tag,text,cls){
+  const el = document.createElement(tag);
+  if(text) el.textContent = text;
+  if(cls) el.className = cls;
+  parent.append(el);
+  return el;
+}
+function reset(){
+  content.textContent = get('foot').textContent = msg.textContent = '';
+  retry.hidden = true;
+}
+function close(title,text){
+  ticket = '';
+  reset();
+  const box = add(content,'section','','closed');
+  add(box,'strong',title);
+  add(box,'p',text);
+  add(box,'small','می‌توانید این صفحه را ببندید.');
+  window.scrollTo(0,0);
+}
+function invoice(j){
+  const form = add(content,'form');
+  form.autocomplete = 'off';
+  function field(label,tag){
+    return add(add(form,'label',label),tag);
+  }
+  const battery = field('خدمت انجام‌شده','select');
+  battery.add(new Option('فقط خدمات؛ بدون تعویض',''));
+  j.batteries.forEach(b=>battery.add(new Option(b.brand+' '+b.model+' · '+money(b.price),b.id)));
+  const price = field('کل مبلغ قبل از کسر بیعانه (تومان)','input');
+  price.inputMode = 'numeric'; price.required = true; price.placeholder = '۰'; price.dir = 'ltr';
+  const state = field('وضعیت باتری قبلی','select');
+  state.add(new Option('انتخاب کنید…','')); state.required = true;
+  j.diagnoses.forEach(s=>state.add(new Option(s,s)));
+  const note = field('توضیح برای مشتری (اختیاری)','textarea');
+  note.rows = 1; note.maxLength = 500;
+  add(form,'p','بیعانه پرداختی: '+money(j.deposit));
+  const total = add(form,'output');
+  const submit = add(form,'button','رسیدم؛ ثبت فاکتور و پایان کار','strong');
+  const value = ()=>Number(price.value.replace(/[۰-۹٠-٩]/g,d=>String(d.charCodeAt(0)&15)).replace(/[٬, ]/g,''));
+  function update(){
+    const raw = value();
+    const valid = /[۰-۹٠-٩0-9]/.test(price.value) && /^[۰-۹٠-٩0-9٬, ]+$/.test(price.value) && Number.isInteger(raw) && raw>=0 && raw<=200000000;
+    const due = raw - j.deposit;
+    total.textContent = !valid ? 'مبلغ کامل را به تومان وارد کنید.' : (due<0 ? 'مازاد برای رسیدگی: ' : 'مانده مشتری: ')+money(Math.abs(due));
+    submit.disabled = !valid;
+  }
+  battery.onchange = ()=>{
+    const b = j.batteries.find(b=>b.id===battery.value);
+    price.readOnly = !!b; price.value = b ? fa(b.price) : ''; update();
+  };
+  price.oninput = update;
+  update();
+  form.onsubmit = e=>{
+    e.preventDefault();
+    if(!submit.disabled && confirm('فاکتور '+money(value())+' و پایان کار ثبت شود؟\n'+total.textContent)) {
+      send({action:'report',arrived:true,batteryId:battery.value || null,price:value(),oldState:state.value,note:note.value});
+    }
+  };
+}
+function render(j){
+  reset();
+  get('ref').textContent = j.ref;
+  const box = add(content,'section');
+  add(box,'small',(j.rescue ? 'امداد خودرو' : 'ارسال باتری')+' · پرداخت تأیید شد');
+  add(box,'h1',j.title);
+  if(j.car || j.area) add(box,'p',[j.car,j.area].filter(Boolean).join(' · '));
+  if(j.stage === 'offer'){
+    add(content,'button','تأیید؛ در حال حرکت هستم','yes').onclick = ()=>send({action:'accept'});
+    add(content,'h2','امکان اعزام ندارم، چون…');
+    j.choices.forEach(([key,label])=>{ add(content,'button',label).onclick = ()=>send({action:key}); });
+    add(content,'p','با یک لمس، پاسخ به مشتری اعلام و این لینک بسته می‌شود.');
+  } else {
+    add(box,'p',j.address);
+    if(j.memo) add(box,'p',j.memo);
+    const line = add(box,'div','','line');
+    if(j.phone) add(line,'a','تماس با مشتری','call').href = 'tel:'+j.phone;
+    if(j.point){
+      const map = add(line,'a','مسیریابی');
+      map.href = 'https://www.google.com/maps?q='+j.point.lat+','+j.point.lng;
+      map.rel = 'noopener noreferrer'; map.target = '_blank';
+    }
+    if(j.rescue) invoice(j);
+    else add(content,'button','تحویل و نصب انجام شد','strong').onclick = ()=>{
+      if(confirm('تحویل و نصب سفارش ثبت شود؟')) send({action:'deliver'});
+    };
+  }
+  const duration = j.minutes%60 ? fa(j.minutes)+' دقیقه' : fa(j.minutes/60)+' ساعت';
+  get('foot').textContent = 'اعتبار در لحظه باز کردن: '+duration+' · لینک را نفرستید.';
+}
+async function send(data){
+  if(sending || !ticket) return;
+  sending = true;
+  const controls = Array.from(content.querySelectorAll('button:enabled,input,textarea,select'));
+  controls.forEach(b=>b.disabled = true);
+  retry.hidden = true;
+  msg.textContent = data ? 'در حال ثبت…' : 'در حال دریافت مأموریت…';
+  const abort = new AbortController();
+  const timer = setTimeout(()=>abort.abort(),15000);
+  try {
+    const r = await fetch('/api/mission',{method:'POST',credentials:'omit',cache:'no-store',referrerPolicy:'no-referrer',signal:abort.signal,
+      headers:{'Content-Type':'application/json'},body:JSON.stringify({ticket,...data})});
+    const out = await r.json();
+    if(r.status === 410) return close('لینک فعال نیست',out.error);
+    if(!r.ok || !out.ok){
+      msg.textContent = out.error || 'پاسخ دریافت نشد.';
+      retry.hidden = false;
+      window.scrollTo(0,0);
+    } else if(!data) render(out.job);
+    else close('ثبت شد؛ لینک بسته است',data.action === 'accept' ? 'برای نشانی، تماس با مشتری و پایان کار، پیامک دوم را باز کنید. اگر نرسید از مدیر لینک تازه بخواهید.' : 'وضعیت مأموریت به‌روز شد.');
+  } catch {
+    msg.textContent = 'پاسخ قطعی نرسید. اینترنت را بررسی کنید و وضعیت را دوباره ببینید.';
+    retry.hidden = false;
+    window.scrollTo(0,0);
+  } finally {
+    clearTimeout(timer);
+    sending = false;
+    controls.forEach(b=>b.disabled = false);
+  }
+}
+retry.onclick = ()=>send();
+// Some SMS clients reuse the current tab for a new fragment.
+window.addEventListener('hashchange',()=>{ if(location.hash) location.reload(); });
+window.addEventListener('pageshow',e=>{ if(e.persisted && ticket){ reset(); send(); } });
+if(/^[0-9a-f]{32}$/.test(ticket)) send();
+else close('لینک کامل نیست','لینک را از آخرین پیامک باز کنید.');
+})();
+</script>
+</body>
+</html>

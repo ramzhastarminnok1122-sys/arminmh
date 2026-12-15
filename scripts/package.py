@@ -67,16 +67,27 @@ def inputs():
     require(len(prices) == 12 and prices == actual and sum(row[3] for row in actual) == 101500000,
             'Approved prices do not match')
     require(not any(b.get('oldPrice') or b.get('discount') for b in seed['batteries']), 'Discount present')
-    names = ['server.js', 'liara.json', 'liara_nginx.conf', 'backend/defaults.json', 'shared/dispatch.mjs']
+    require(seed['settings'].get('missionSms') is False, 'Mission templates must be approved before opt-in')
+    names = ['server.js', 'liara.json', 'liara_nginx.conf', 'backend/defaults.json', 'backend/quick.html',
+             'shared/dispatch.mjs', 'shared/mission.mjs']
     names.extend('backend/' + name + '.js' for name in [
         'actions', 'alerts', 'common', 'deposits', 'gateway', 'hash-password', 'legacy', 'offline-credit',
-        'providers', 'records', 'reviews', 'sessions', 'setup', 'storage', 'visibility'
+        'missions', 'providers', 'quick', 'records', 'reviews', 'sessions', 'setup', 'storage', 'visibility'
     ])
     dist = ROOT / 'dist'
     public = ['index.html','sw.js','registerSW.js','manifest.webmanifest','48183196.txt']
     require(all((dist / name).is_file() for name in public), 'Missing application shell: run npm run build')
     index = (dist / 'index.html').read_text(encoding='utf-8')
     require('/assets/index-' in index and '/src/' not in index, 'Not a compiled build')
+    require('StaffPages-' not in index and '/assets/map-' not in index, 'Do not preload staff or map chunks')
+    for chunk in ['StaffPages', 'RealChabaharMap', 'map']:
+        require(len(list((dist/'assets').glob(chunk+'-*.js'))) == 1, 'Missing or stale dynamic chunk: ' + chunk)
+    manifest = read_json('dist/manifest.webmanifest')
+    require(manifest['start_url'] == '/app/' and manifest['display'] == 'standalone', 'Check customer launch path')
+    for icon in manifest['icons']:
+        png = (dist / icon['src'].lstrip('/')).read_bytes()
+        size = 'x'.join(str(int.from_bytes(png[i:i+4], 'big')) for i in [16,20])
+        require(png[:4] == b'\x89PNG' and icon['sizes'] == size, 'Check manifest icon dimensions')
     for name in re.findall(r'(?:href|src)="/([^"?]+)',index):
         require((dist / name).is_file(), 'Missing build asset ' + name)
     images = {str(p.relative_to(dist)) for p in (dist/'assets/images').glob('bat-*.webp')}
@@ -92,7 +103,7 @@ def inputs():
         if not p.is_file():
             continue
         name = p.relative_to(dist).as_posix()
-        require(name in public or re.fullmatch(r'assets/(?:images/[\w-]+\.(?:webp|png)|Vazirmatn-[\w-]+\.woff2|(?:index|map|vendor)-[\w-]+\.(?:js|css))', name),
+        require(name in public or re.fullmatch(r'assets/(?:images/[\w-]+\.(?:webp|png)|Vazirmatn_wght_-[\w-]+\.woff2|(?:index|map|vendor|StaffPages|RealChabaharMap)-[\w-]+\.(?:js|css))', name),
                 'Unexpected file in dist: ' + name)
         if name.endswith('.js'):
             code = p.read_text(encoding='utf-8')

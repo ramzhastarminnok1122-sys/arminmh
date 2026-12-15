@@ -3,7 +3,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useSearchParams, useLocation, Navigate } from 'react-router-dom';
 import { useStore } from '../lib/store';
 import { Btn, Icon, Field } from '../components/ui';
-import RealChabaharMap from '../components/RealChabaharMap';
+import RealChabaharMap from '../components/MapOnDemand';
 import { cn, toFa, fmtToman, uid, addrError, declError, aiCheckLocation, aiCheckVehicle, detectPinAddressConflict, normPhone, BRAND_GROUPS, VEHICLE_DB, telHref } from '../lib/utils';
 import { ZoneChoices, DriveEstimate, useDepositQuote } from '../components/RescueDeposit';
 import { zones, zoneAt, zoneConflict } from '../../shared/dispatch.mjs';
@@ -593,7 +593,7 @@ export default function Emergency() {
                   {!offer.quote ? 'برای ثبت درخواست، ابتدا مبلغ بیعانه را بررسی کنید.'
                     : review ? 'بعد از بررسی مسیر، مبلغ را در بخش پیگیری ببینید و در صورت تأیید، پرداخت کنید.'
                     : waived ? 'برای این درخواست نیازی به پرداخت بیعانه نیست.'
-                    : `بیعانه ${fmtToman(offer.quote.amount)} از فاکتور نهایی کسر می‌شود. اعزام پس از تأیید پرداخت است.`}
+                    : `بیعانه ${fmtToman(offer.quote.amount)} از فاکتور نهایی کسر می‌شود. بعد از پرداخت، حرکت امدادگر را در پیگیری بررسی کنید.`}
                 </div>
               </>
             )}

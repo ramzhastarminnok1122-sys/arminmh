@@ -3,7 +3,7 @@ import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useStore } from '../lib/store';
 import { Btn, Icon, PhotoIcon, Badge, Reveal } from '../components/ui';
-import RealChabaharMap from '../components/RealChabaharMap';
+import RealChabaharMap from '../components/MapOnDemand';
 import { toFa } from '../lib/utils';
 
 const prefillStorageKey = () => {

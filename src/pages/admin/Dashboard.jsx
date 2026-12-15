@@ -19,6 +19,10 @@ export default function Dashboard() {
   const today = reqs.filter((r) => isToday(r.createdAt)).length;
   const active = reqs.filter((r) => RANK[r.status] < 5).length;
   const pendingPays = state.pending.length;
+  const followUp = r => !r.legacyCheck && !r.report && !r.deliveredAt && (r.code ? r.deposit?.paid : r.paid) &&
+    (!r.technicianId || r.linkInfo?.sms === 'unknown' || r.reply?.sms === 'unknown' || r.linkInfo?.expiresAt <= Date.now());
+  const attention = reqs.filter(followUp);
+  const waitingOrders = state.orders.filter(followUp);
   const online = techs.filter((t) => t.online).length;
   const customersCount = (state.users || []).length;
 
@@ -45,6 +49,11 @@ export default function Dashboard() {
 
   return (
     <>
+      {(attention.length > 0 || waitingOrders.length > 0) && <div className="note-box" style={{flexWrap:'wrap', marginBottom:16}}>
+        <b>پیگیری فوری: کار پرداخت‌شده بدون مسئول یا مشکل پیامک</b>
+        {attention.length > 0 && <Btn to={`/admin/dispatch?open=${attention[0].id}`} variant="yellow" size="sm">{toFa(attention.length)} درخواست امداد</Btn>}
+        {waitingOrders.length > 0 && <Btn to="/admin/payments" variant="yellow" size="sm">{toFa(waitingOrders.length)} سفارش باتری</Btn>}
+      </div>}
       <div className="stat-cards">
         <div className="stat-card"><span className="stat-ic" style={{ background: 'var(--brand-soft)', color: 'var(--brand)' }}><Icon name="bolt" size={24} /></span><div><b>{toFa(today)}</b><span>درخواست امروز</span></div></div>
         <div className="stat-card"><span className="stat-ic" style={{ background: 'var(--yellow-soft)', color: '#9a6b00' }}><Icon name="truck" size={24} /></span><div><b>{toFa(active)}</b><span>درخواست فعال</span></div></div>

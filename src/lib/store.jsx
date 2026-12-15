@@ -1,5 +1,5 @@
-import React, { createContext, useContext, useEffect, useMemo, useState, useSyncExternalStore } from 'react';
-import { uid } from './utils';
+import React, { createContext, useContext, useEffect, useLayoutEffect, useMemo, useState, useSyncExternalStore } from 'react';
+import { uid, telHref } from './utils';
 import { currentState, subscribe, refreshState, customer, post } from './api';
 
 const CART_KEY = 'chb_battery_box_v1';
@@ -13,31 +13,63 @@ export const LABEL = {
   approved: 'تایید و پرداخت شد'
 };
 
+// Foreground jobs and staff keep their short refresh interval. An idle home
+// screen only checks the revision occasionally, and never when in the background.
+function needsLiveUpdates(state) {
+  return state && (['admin','owner','tech'].includes(state.viewer.role) || state.pending.length > 0 ||
+    state.requests.some(r => !r.report && !['done','approved','cancelled'].includes(r.status)) ||
+    state.orders.some(o => o.paid && !o.deliveredAt));
+}
 export function StoreProvider({ children }) {
   const state = useSyncExternalStore(subscribe, currentState);
-  const [failed, setFailed] = useState(false);
+  const [failed, setFailed] = useState(!navigator.onLine);
+  const period = needsLiveUpdates(state) ? 5000 : 45000;
+  useLayoutEffect(() => {
+    const launch = document.getElementById('launch');
+    launch.dataset.active = 'true';
+    launch.hidden = !!state && !failed;
+    launch.classList.toggle('failed',failed);
+    document.getElementById('root').inert = failed;
+    if (state) document.getElementById('urgent').href = telHref(state.settings.emergencyPhone || '09378330096');
+  }, [state, failed]);
   useEffect(() => {
-    const sync = () => {
-      if (!document.hidden) refreshState().then(() => setFailed(false)).catch(() => setFailed(true));
+    let timer, disposed = false;
+    const retry = document.getElementById('try-again');
+    const offline = () => {
+      clearTimeout(timer);
+      setFailed(true);
+      if (!document.hidden && navigator.onLine) timer = setTimeout(sync,15000);
     };
+    async function sync() {
+      clearTimeout(timer);
+      if (document.hidden) return;
+      if (!navigator.onLine) return offline();
+      try {
+        await refreshState();
+        if (disposed || !navigator.onLine) return;
+        setFailed(false);
+        clearTimeout(timer);
+        if (!document.hidden) timer = setTimeout(sync,period);
+      } catch { if (!disposed) offline(); }
+    }
+    retry.onclick = e => { e.preventDefault(); sync(); };
     sync();
-    const id = setInterval(sync, 5000);
     document.addEventListener('visibilitychange', sync);
     window.addEventListener('pageshow', sync);
     window.addEventListener('online', sync);
+    window.addEventListener('offline', offline);
+    window.addEventListener('emdad-disconnected', offline);
     return () => {
-      clearInterval(id);
+      disposed = true;
+      clearTimeout(timer);
       document.removeEventListener('visibilitychange', sync);
       window.removeEventListener('pageshow', sync);
       window.removeEventListener('online', sync);
+      window.removeEventListener('offline', offline);
+      window.removeEventListener('emdad-disconnected', offline);
     };
-  }, []);
-  if (!state) return <main className="secure-loading" aria-live="polite">
-    <strong>امداد باتری ایرانیان</strong>
-    {failed ? <><p>ارتباط با سرور برقرار نشد. برای خدمات فوری تماس بگیرید.</p>
-      <a href="tel:09378330096" className="btn btn-red">تماس فوری</a>
-      <button className="btn btn-ghost" onClick={() => location.reload()}>تلاش دوباره</button></> : <p>در حال دریافت اطلاعات…</p>}
-  </main>;
+  }, [period]);
+  if (!state) return null;
   return <SessionStore key={state.viewer.role + ':' + state.viewer.id} state={state}>{children}</SessionStore>;
 }
 function SessionStore({ state, children }) {

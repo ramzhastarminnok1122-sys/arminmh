@@ -1,25 +1,24 @@
 {
+  "id": "/",
   "name": "امداد باتری ایرانیان",
-  "short_name": "امداد باتری ایرانیان",
-  "description": "سامانه امداد باتری ایرانیان در چابهار و مرز ریمدان — ارسال، نصب و تست دینام رایگان در محل",
+  "short_name": "امداد باتری",
+  "description": "امداد شبانه‌روزی، سفارش باتری و پیگیری اعزام در چابهار، کنارک و مرز ریمدان",
   "lang": "fa",
   "dir": "rtl",
-  "start_url": "/",
+  "start_url": "/app/",
+  "scope": "/app/",
   "display": "standalone",
-  "background_color": "#060b18",
-  "theme_color": "#060b18",
+  "background_color": "#081630",
+  "theme_color": "#081630",
+  "prefer_related_applications": false,
   "icons": [
-    {
-      "src": "/assets/images/speed-dial-icon.png",
-      "sizes": "192x192",
-      "type": "image/png",
-      "purpose": "any maskable"
-    },
-    {
-      "src": "/assets/images/speed-dial-icon.png",
-      "sizes": "512x512",
-      "type": "image/png",
-      "purpose": "any maskable"
-    }
+    { "src": "/assets/images/app-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/assets/images/app-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/assets/images/app-maskable.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    { "name": "درخواست امداد", "url": "/app/#/emergency" },
+    { "name": "پیگیری امداد", "url": "/app/#/track" },
+    { "name": "خرید باتری", "url": "/app/#/batteries" }
   ]
 }

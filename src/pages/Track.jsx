@@ -1,9 +1,10 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { MissionStatus } from '../components/MissionStatus';
 import { useParams, useNavigate } from 'react-router-dom';
 import { useStore, LABEL, ORDER, RANK } from '../lib/store';
 import { Btn, Icon, StatusBadge, Stars, Badge } from '../components/ui';
 import { RouteInfo } from '../components/RescueDeposit';
-import RealChabaharMap from '../components/RealChabaharMap';
+import RealChabaharMap from '../components/MapOnDemand';
 import { cn, fmtToman, toFa, toEn, dt, normPhone, telHref } from '../lib/utils';
 
 function normalizeTrackInput(raw) {
@@ -257,12 +258,13 @@ export default function Track() {
             )}
 
             {/* ETA */}
-            {rank < 5 && !awaitingRoute && (
+            {rank < 5 && req.deposit?.paid && <MissionStatus row={req} />}
+            {rank < 5 && !req.deposit?.paid && !awaitingRoute && !req.legacyCheck && (
               <div className="eta-card">
                 <span className="eta-ring"><Icon name={rank === 4 ? 'pin' : 'truck'} size={30} /></span>
                 <div style={{ flex: 1 }}>
-                  {rank <= 1 && <><b style={{ fontSize: '1.15rem', color: '#ffd23f' }}>{depPending ? 'در انتظار تایید بیعانه…' : 'در حال بررسی…'}</b><span>{depPending ? 'پس از پرداخت بیعانه، امدادگر بلافاصله به‌سمت شما اعزام می‌شود.' : 'چند لحظه دیگر نزدیک‌ترین امدادگر آنلاین تعیین و اعزام می‌شود.'}</span></>}
-                  {rank === 2 && <><b style={{ fontSize: '1.15rem', color: '#ffd23f' }}>{tech ? 'امدادگر تعیین شد' : 'در صف تخصیص امدادگر'}</b><span>{tech ? `${tech.name} آماده حرکت است.` : 'در حال هماهنگی با نزدیک‌ترین امدادگر فعال هستیم…'}</span></>}
+                  {rank <= 1 && <><b style={{ fontSize: '1.15rem', color: '#ffd23f' }}>{depPending ? 'در انتظار تایید بیعانه…' : 'در حال بررسی…'}</b><span>{depPending ? 'پس از پرداخت، درخواست برای هماهنگی اعزام بررسی می‌شود.' : 'هنوز امدادگر مشخص نشده است.'}</span></>}
+                  {rank === 2 && <><b style={{ fontSize: '1.15rem', color: '#ffd23f' }}>{tech ? 'امدادگر تعیین شد' : 'در صف تخصیص امدادگر'}</b><span>{tech ? `${tech.name} هنوز حرکت را تأیید نکرده است.` : 'در حال هماهنگی با نزدیک‌ترین امدادگر فعال هستیم…'}</span></>}
                   {rank === 3 && <><b>امدادگر در مسیر شماست</b><span>برای هماهنگی زمان رسیدن با امدادگر تماس بگیرید.</span></>}
                   {rank === 4 && <><b style={{ fontSize: '1.15rem', color: '#4ae39a' }}>امدادگر در محل حاضر است ⚡</b><span>واحد امدادی کنار خودروی شماست و مشغول تست و انجام سرویس می‌باشد.</span></>}
                 </div>

@@ -17,6 +17,15 @@ function providers(env, transport = globalThis.fetch) {
   }
   const smsReady = !!key && !!template;
   const alertReady = smsReady && !!alertTemplate && alertTemplate !== template;
+  // The HTTPS address is fixed in each approved template. Only the fragment
+  // is substituted. Keep the server-side names distinct from the OTP template.
+  const patterns = {
+    offer: { name: 'emdad-job', text: `امداد باتری ایرانیان\nمأموریت پرداخت‌شده %token2\nاعلام وضعیت:\n${origin || ''}/t/#%token` },
+    finish: { name: 'emdad-finish', text: `امداد باتری ایرانیان\nنشانی و پایان کار %token2\n${origin || ''}/t/#%token` },
+    accept: { name: 'emdad-moving', text: 'امداد باتری ایرانیان\n%token پذیرفته شد. امدادگر در راه است.' },
+    decline: { name: 'emdad-reassign', text: 'امداد باتری ایرانیان\n%token پذیرفته نشد؛ %token2\nدر پیگیری' }
+  };
+  const missionReady = !!origin && smsReady && !Object.values(patterns).some(p => [template,alertTemplate].includes(p.name));
   const paymentReady = !!origin && !!merchant && merchant !== 'zibal';
   async function post(url, body, form = false) {
     try {
@@ -33,9 +42,9 @@ function providers(env, transport = globalThis.fetch) {
       throw new Problem(502, 'پاسخ قطعی از سرویس دریافت نشد. دوباره بررسی کنید.', 'PROVIDER');
     }
   }
-  async function lookup(phone, code, template) {
+  async function lookup(phone, code, template, token2) {
     check(smsReady, 503, 'پیامک ورود تنظیم نشده است.');
-    const body = await post(`https://api.kavenegar.com/v1/${encodeURIComponent(key)}/verify/lookup.json`, { receptor: phone, token: code, template }, true);
+    const body = await post(`https://api.kavenegar.com/v1/${encodeURIComponent(key)}/verify/lookup.json`, { receptor: phone, token: code, ...(token2 ? { token2 } : {}), template }, true);
     check(Number(body.return?.status) === 200 && body.entries?.length > 0, 502, 'ارسال کد پیامک تأیید نشد.');
   }
   async function zibal(endpoint, args) {
@@ -78,6 +87,10 @@ function providers(env, transport = globalThis.fetch) {
   }
   const sendCode = (phone,code) => lookup(phone,code,template);
   const sendAlert = (phone,ref) => lookup(phone,ref,alertTemplate);
-  return { origin, sendCode, sendAlert, drive, zibal, smsReady, paymentReady, alertReady };
+  function sendMission(phone, kind, value, second) {
+    check(missionReady && Object.hasOwn(patterns,kind));
+    return lookup(phone, value, patterns[kind].name, second);
+  }
+  return { origin, sendCode, sendAlert, drive, zibal, smsReady, paymentReady, alertReady, patterns, missionReady, sendMission };
 }
 module.exports = { providers };

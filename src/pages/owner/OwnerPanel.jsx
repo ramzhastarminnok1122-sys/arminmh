@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { MissionStatus } from '../../components/MissionStatus';
 import { Link, useNavigate } from 'react-router-dom';
 import { useStore, RANK, LABEL, ORDER } from '../../lib/store';
 import { Icon, StatusBadge, Badge, Modal, Btn } from '../../components/ui';
@@ -128,6 +129,7 @@ export default function OwnerPanel() {
           {r.status === 'done' && r.report && <span className="own-pay approved">کار شد — {r.report.battery}</span>}
         </div>
 
+        <MissionStatus row={r} />
         {/* تخصیص امدادگر */}
         {!r.legacyCheck && r.deposit?.status !== 'awaiting_route' && RANK[r.status] < 3 && (
           <div style={{ marginTop: 10, display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
@@ -168,6 +170,7 @@ export default function OwnerPanel() {
         <div className="own-item-head"><b>🛒 {o.batteryLabel}</b><small>{dt(o.createdAt)}</small></div>
         <p><Icon name="user" size={14} /> {o.name} — <a href={telHref(o.phone)} style={{ direction: 'ltr', color: 'var(--brand)', fontWeight: 700 }}>{toFa(o.phone)}</a></p>
         <p><Icon name="pin" size={14} /> {o.address} — {o.vehicle}</p>
+        <MissionStatus row={o} />
         {o.note && <p><Icon name="info" size={14} /> یادداشت سفارش: {o.note}</p>}
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 6 }}>
           <span className="own-pay amount">{toFa((o.price || 0).toLocaleString('en-US'))} تومان</span>
