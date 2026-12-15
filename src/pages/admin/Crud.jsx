@@ -110,7 +110,7 @@ const MODULES = {
   },
   technicians: {
     coll: 'technicians', title: 'امدادگران فعال', desc: 'تیم اعزام — وضعیت آنلاین بودن، منطقه سرویس، عملکرد و رمز ورود به پنل امدادگر',
-    defaults: { name: '', phone: '', zone: '', rating: 5, completed: 0, online: true, color: '#1e6bff', password: '123' },
+    defaults: { name: '', phone: '', zone: '', rating: 5, completed: 0, online: true, color: '#1e6bff', password: '' },
     schema: [
       { key: 'name', label: 'نام امدادگر', type: 'text', required: true },
       { key: 'phone', label: 'شماره تماس', type: 'text', required: true },

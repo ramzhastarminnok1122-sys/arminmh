@@ -26,9 +26,9 @@ export default function TechLogin() {
     }
     const t = (state.technicians || []).find((x) => x.id === id) || (state.technicians || [])[0];
     if (!t) { toast('امدادگر را انتخاب کنید', 'error'); return; }
-    if ((t.password ? hashPw(t.password) : hashPw('123')) !== hashPw(pw)) {
+    if ((t.password ? hashPw(t.password) : '') !== hashPw(pw)) {
       setShake(true); setTimeout(() => setShake(false), 450);
-      toast('رمز نادرست است. (رمز حمید: 123)', 'error');
+      toast('رمز نادرست است. (امکان ورود فعلاً غیرفعال است)', 'error');
       return;
     }
     localStorage.setItem(TECH_KEY, t.id);
@@ -55,7 +55,7 @@ export default function TechLogin() {
             <span className="logo-text"><b>{state.settings.brandShort}</b><small>ورود امدادگر</small></span>
           </Link>
           <h2 style={{ fontSize: '1.3rem', marginBottom: 6 }}>ورود به پنل امدادگر</h2>
-          <p style={{ color: 'var(--muted)', fontSize: '.9rem', marginBottom: 22 }}>نام خودت را انتخاب و رمز شیفت را وارد کن. (رمز تستی حمید: <b>123</b>)</p>
+          <p style={{ color: 'var(--muted)', fontSize: '.9rem', marginBottom: 22 }}>نام خودت را انتخاب و رمز شیفت را وارد کن. (ورود امدادگر تا راه‌اندازی احراز هویت امن غیرفعال است.)</p>
           <Field label="امدادگر">
             <select className="input" value={id} onChange={(e) => setId(e.target.value)}>
               {(state.technicians || []).map((t) => <option key={t.id} value={t.id}>{t.name} — {toFa(t.zone)}</option>)}
@@ -63,7 +63,7 @@ export default function TechLogin() {
           </Field>
           <Field label="رمز عبور">
             <div className={cn('pw-box', shake && 'shake')}>
-              <input className="input" type={show ? 'text' : 'password'} value={pw} onChange={(e) => setPw(e.target.value)} placeholder="123" autoFocus autoComplete="current-password" />
+              <input className="input" type={show ? 'text' : 'password'} value={pw} onChange={(e) => setPw(e.target.value)} placeholder="" autoFocus autoComplete="current-password" />
               <button type="button" className="icon-btn" onClick={() => setShow(!show)} aria-label="نمایش رمز"><Icon name="eye" size={17} /></button>
             </div>
           </Field>

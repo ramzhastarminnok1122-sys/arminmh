@@ -187,7 +187,7 @@ function checkProfanity(text) {
 
 /* ---------- API سلامت، پروکسی نقشه بدون وی‌پی‌ان و تشخیص شبکه ---------- */
 app.get('/api/health', function (req, res) {
-  res.json({ ok: true, app: 'emdad-battery', version: '18.5.0', ts: Date.now() });
+  res.json({ ok: true, app: 'emdad-battery', version: '18.6.0', ts: Date.now() });
 });
 
 const TILE_CACHE_DIR = path.join(DATA_DIR, 'tile-cache');
@@ -419,23 +419,12 @@ const V19_OFFICIAL_BATTERIES = [
   { id: 'bt-azar-66', brand: 'آذر باتری', model: 'AZAR ۶۶ آمپر', capacity: 66, cca: 590, type: '', warranty: 14, price: 7050000, oldPrice: null, stock: 'in', suitable: 'پژو ۴۰۵، پارس، سمند، دنا، سورن، تارا، شاهین', image: '/assets/images/bat-azar-66.webp', order: 4, active: true },
   { id: 'bt-azar-70', brand: 'آذر باتری', model: 'AZAR ۷۰ آمپر', capacity: 70, cca: 630, type: '', warranty: 14, price: 7500000, oldPrice: null, stock: 'in', suitable: 'سمند EF7، دنا پلاس، پژو پارس، زانتیا، سراتو، جک S5', image: '/assets/images/bat-azar-70.webp', order: 5, active: true },
   { id: 'bt-azar-74', brand: 'آذر باتری', model: 'AZAR ۷۴ آمپر', capacity: 74, cca: 680, type: '', warranty: 14, price: 7900000, oldPrice: null, stock: 'in', suitable: 'زانتیا، ماکسیما، اپتیما، سانتافه، توسان، تیگو ۷، هایلوکس', image: '/assets/images/bat-azar-74.webp', order: 6, active: true },
-  { id: 'bt-azar-90', brand: 'آذر باتری', model: 'AZAR ۹۰ آمپر نیمه‌سنگین', capacity: 90, cca: 780, type: '', warranty: 12, price: 9700000, oldPrice: null, stock: 'in', suitable: 'پاترول، رونیز، پیکاپ، لندکروز، نیسان دیزل، ایسوزو سبک', image: '/assets/images/bat-azar-90.webp', order: 7, active: true },
-  { id: 'bt-azar-100', brand: 'آذر باتری', model: 'AZAR ۱۰۰ آمپر سنگین', capacity: 100, cca: 850, type: '', warranty: 12, price: 10750000, oldPrice: null, stock: 'in', suitable: 'ایسوزو ۶ تن، خاور، مینی‌بوس، لندکروز، دیزل ژنراتور', image: '/assets/images/bat-azar-100.webp', order: 8, active: true },
-  { id: 'bt-azar-150', brand: 'آذر باتری', model: 'AZAR ۱۵۰ آمپر سنگین', capacity: 150, cca: 1050, type: '', warranty: 12, price: 16500000, oldPrice: null, stock: 'in', suitable: 'کامیون بنز تک و جفت، بادسان، اتوبوس، تراکتور سنگین، لنج سبک', image: '/assets/images/bat-azar-150.webp', order: 9, active: true },
   { id: 'bt-carpile-50', brand: 'کارپیل (اشجع)', model: 'CARPILE ۵۰ آمپر', capacity: 50, cca: 470, type: '', warranty: 16, price: 5850000, oldPrice: null, stock: 'in', suitable: 'پراید، تیبا، کوییک، ساینا، ام‌وی‌ام ۱۱۰', image: '/assets/images/bat-carpile-50.webp', order: 10, active: true },
   { id: 'bt-carpile-55', brand: 'کارپیل (اشجع)', model: 'CARPILE ۵۵ آمپر', capacity: 55, cca: 500, type: '', warranty: 16, price: 6450000, oldPrice: null, stock: 'in', suitable: 'کوییک، ساینا، پژو ۲۰۶، ۲۰۷، رانا پلاس', image: '/assets/images/bat-carpile-55.webp', order: 11, active: true },
   { id: 'bt-carpile-60', brand: 'کارپیل (اشجع)', model: 'CARPILE ۶۰ آمپر', capacity: 60, cca: 560, type: '', warranty: 16, price: 6950000, oldPrice: null, stock: 'in', suitable: 'پژو ۲۰۶، ۲۰۷، ال۹۰، ساندرو، برلیانس، آریو', image: '/assets/images/bat-carpile-60.webp', order: 12, active: true },
   { id: 'bt-carpile-66', brand: 'کارپیل (اشجع)', model: 'CARPILE ۶۶ آمپر', capacity: 66, cca: 610, type: '', warranty: 16, price: 7700000, oldPrice: null, stock: 'in', suitable: 'پژو پارس، ۴۰۵، سمند، دنا، تارا، شاهین، جک J5', image: '/assets/images/bat-carpile-66.webp', order: 13, active: true },
   { id: 'bt-carpile-70', brand: 'کارپیل (اشجع)', model: 'CARPILE ۷۰ آمپر', capacity: 70, cca: 650, type: '', warranty: 16, price: 8150000, oldPrice: null, stock: 'in', suitable: 'دنا پلاس توربو، سمند سورن، پژو پارس، مزدا ۳، سراتو، چری تیگو ۵', image: '/assets/images/bat-carpile-70.webp', order: 14, active: true },
-  { id: 'bt-carpile-74', brand: 'کارپیل (اشجع)', model: 'CARPILE ۷۴ آمپر', capacity: 74, cca: 700, type: '', warranty: 16, price: 8700000, oldPrice: null, stock: 'in', suitable: 'سوناتا، آزرا، سانتافه، اسپورتیج، فیدلیتی، دیگنیتی، هایلوکس', image: '/assets/images/bat-carpile-74.webp', order: 15, active: true },
-  { id: 'bt-carpile-90', brand: 'کارپیل (اشجع)', model: 'CARPILE ۹۰ آمپر نیمه‌سنگین', capacity: 90, cca: 800, type: '', warranty: 14, price: 10500000, oldPrice: null, stock: 'in', suitable: 'پاترول، رونیز، پیکاپ ریچ، کاپرا، ایسوزو، کلوت، آمیکو', image: '/assets/images/bat-carpile-90.webp', order: 16, active: true },
-  { id: 'bt-carpile-100', brand: 'کارپیل (اشجع)', model: 'CARPILE ۱۰۰ آمپر سنگین', capacity: 100, cca: 880, type: '', warranty: 14, price: 11750000, oldPrice: null, stock: 'in', suitable: 'ایسوزو ۶ و ۸ تن، هیوندای مایتی، خاور، لندکروز دیزل، قایق موتوری', image: '/assets/images/bat-carpile-100.webp', order: 17, active: true },
-  { id: 'bt-carpile-150', brand: 'کارپیل (اشجع)', model: 'CARPILE ۱۵۰ آمپر سنگین', capacity: 150, cca: 1100, type: '', warranty: 14, price: 18000000, oldPrice: null, stock: 'in', suitable: 'کامیون ۱۰ تن و جفت، اتوبوس بین‌شهری، لودر، لنج صیادی', image: '/assets/images/bat-carpile-150.webp', order: 18, active: true },
-  { id: 'bt-carpile-200', brand: 'کارپیل (اشجع)', model: 'CARPILE ۲۰۰ آمپر فوق‌سنگین', capacity: 200, cca: 1300, type: '', warranty: 14, price: 23500000, oldPrice: null, stock: 'in', suitable: 'تریلی و کشنده (ولوو FH، اسکانیا، داف، رنو)، لنج تجاری و شناور', image: '/assets/images/bat-carpile-200.webp', order: 19, active: true },
   { id: 'bt-carpile-225', brand: 'کارپیل (اشجع)', model: 'CARPILE ۲۲۵ آمپر فوق‌سنگین', capacity: 225, cca: 1450, type: '', warranty: 14, price: 26300000, oldPrice: null, stock: 'in', suitable: 'کشنده‌های سنگین ترانزیتی مرز ریمدان، ولوو، اسکانیا، لنج‌های بزرگ صیادی و ژنراتور صنعتی', image: '/assets/images/bat-carpile-225.webp', order: 20, active: true },
-  { id: 'bt-aplus-60', brand: 'ای‌پلاس (دورنا باتری)', model: 'A-PLUS ۶۰ آمپر', capacity: 60, cca: 550, type: '', warranty: 15, price: 6850000, oldPrice: null, stock: 'in', suitable: 'پژو ۲۰۶، ۲۰۷، ال۹۰، برلیانس، رانا، ساینا و کوییک', image: '/assets/images/bat-aplus-60.webp', order: 21, active: true },
-  { id: 'bt-aplus-74', brand: 'ای‌پلاس (دورنا باتری)', model: 'A-PLUS ۷۴ آمپر', capacity: 74, cca: 690, type: '', warranty: 15, price: 8550000, oldPrice: null, stock: 'in', suitable: 'پژو پارس، سمند، دنا پلاس، زانتیا، سانتافه، تیگو ۷ و جک S5', image: '/assets/images/bat-aplus-74.webp', order: 22, active: true },
-  { id: 'bt-kumho-225', brand: 'کومهو (وایا باتری)', model: 'KUMHO Heavy Duty ۲۲۵ آمپر', capacity: 225, cca: 1480, type: '', warranty: 14, price: 26300000, oldPrice: null, stock: 'in', suitable: 'ویژه تریلی و کشنده‌های سنگین ترانزیتی ریمدان، کمپرسی، لنج صیادی و دیزل ژنراتور', image: '/assets/images/bat-kumho-225.webp', order: 23, active: true }
 ];
 
 const OFFICIAL_CHART_PRICES_SRV = {
@@ -477,59 +466,49 @@ const V19_HOME_OFFERS_SEC = {
 };
 
 function sanitizeDbNoFakePricing(dbObj) {
-  if (!dbObj || typeof dbObj !== 'object') return dbObj;
+  if (!dbObj || typeof dbObj !== 'object') return { db: dbObj, mutated: false };
   let mutated = false;
-  if (Array.isArray(dbObj.batteries)) {
-    dbObj.batteries = dbObj.batteries.map(function (b) {
-      if (!b || typeof b !== 'object') return b;
-      let clean = b;
-      if (!Number.isFinite(Number(b.price)) || Number(b.price) <= 0) {
-        clean = Object.assign({}, clean, { active: false, stock: 'out' });
-        mutated = true;
-      }
-      if (clean.oldPrice !== null && clean.oldPrice !== undefined) {
-        clean = Object.assign({}, clean, { oldPrice: null });
-        mutated = true;
-      }
-      return clean;
+  {
+    const originalBatteries = Array.isArray(dbObj.batteries) ? dbObj.batteries : [];
+    const savedById = {};
+    originalBatteries.forEach(function (item) {
+      if (item && item.id) savedById[item.id] = item;
     });
+    const allowed = V19_OFFICIAL_BATTERIES.filter(function (item) {
+      return Object.prototype.hasOwnProperty.call(OFFICIAL_CHART_PRICES_SRV, item.id);
+    });
+    const cleanBatteries = allowed.map(function (official) {
+      const saved = savedById[official.id] || {};
+      return Object.assign({}, official, saved, {
+        id: official.id,
+        brand: official.brand,
+        model: official.model,
+        capacity: official.capacity,
+        price: OFFICIAL_CHART_PRICES_SRV[official.id],
+        oldPrice: null,
+        discountPercent: 0
+      });
+    });
+    if (originalBatteries.length !== cleanBatteries.length || cleanBatteries.some(function (item, index) {
+      const previous = originalBatteries[index];
+      return !previous || previous.id !== item.id || Number(previous.price) !== item.price ||
+        previous.brand !== item.brand || previous.model !== item.model || previous.capacity !== item.capacity ||
+        previous.oldPrice != null || Number(previous.discountPercent || 0) !== 0;
+    })) mutated = true;
+    dbObj.batteries = cleanBatteries;
   }
   if (Array.isArray(dbObj.offers)) {
-    const filteredOffers = [];
-    for (let i = 0; i < dbObj.offers.length; i++) {
-      const o = dbObj.offers[i];
-      if (!o || typeof o !== 'object') continue;
-      const codeStr = String(o.code || '').trim().toUpperCase();
-      if (LEGACY_OFFER_CODES_SRV[codeStr] || /آفر ویژه/.test(String(o.title || ''))) {
-        mutated = true;
-        continue;
-      }
-      const rawHl = o.highlight !== undefined ? o.highlight : (o.badge || '');
-      const cleanHl = /آفر|تخفیف/.test(String(rawHl || '')) ? '' : rawHl;
-      if (o.code || Number(o.discountPercent || 0) > 0 || o.oldPrice != null || o.newPrice != null || cleanHl !== o.highlight) {
-        mutated = true;
-        filteredOffers.push(Object.assign({}, o, {
-          code: '',
-          discountPercent: 0,
-          oldPrice: null,
-          newPrice: null,
-          ribbonEnabled: o.ribbonEnabled !== false,
-          highlight: cleanHl
-        }));
-      } else {
-        filteredOffers.push(o);
-      }
-    }
-    dbObj.offers = filteredOffers;
+    dbObj.offers = dbObj.offers.map(function (offer) {
+      if (!offer || typeof offer !== 'object') return offer;
+      if (offer.discountPercent || offer.oldPrice || offer.newPrice || offer.code) mutated = true;
+      return Object.assign({}, offer, { discountPercent: 0, oldPrice: null, newPrice: null, code: '' });
+    });
   }
   if (Array.isArray(dbObj.banners)) {
-    dbObj.banners = dbObj.banners.map(function (bn) {
-      if (!bn || typeof bn !== 'object') return bn;
-      if (bn.discount) {
-        mutated = true;
-        return Object.assign({}, bn, { discount: '' });
-      }
-      return bn;
+    dbObj.banners = dbObj.banners.map(function (banner) {
+      if (!banner || typeof banner !== 'object') return banner;
+      if (banner.discount) mutated = true;
+      return Object.assign({}, banner, { discount: '' });
     });
   }
   return { db: dbObj, mutated: mutated };
@@ -541,6 +520,10 @@ function upgradeServerDbIfNeeded(db) {
   if (ver >= 20) {
     const copy = Object.assign({}, db);
     const san = sanitizeDbNoFakePricing(copy);
+    if (ver < 21) {
+      copy.__v = 21;
+      san.mutated = true;
+    }
     return { db: san.db, upgraded: san.mutated };
   }
 
@@ -586,7 +569,7 @@ function upgradeServerDbIfNeeded(db) {
     out.homeContent.offers = Object.assign({}, V19_HOME_OFFERS_SEC);
   }
 
-  out.__v = 20;
+  out.__v = 21;
   out.settings = Object.assign({}, out.settings || {});
   const oldBrands = ['امداد باطری شبانه‌روزی چابهار', 'امداد باتری شبانه‌روزی چابهار', 'امداد باتری چابهار', 'امداد باطری چابهار', ''];
   if (oldBrands.indexOf(String(out.settings.brandName || '').trim()) !== -1) {
@@ -614,12 +597,39 @@ function upgradeServerDbIfNeeded(db) {
       if (bootRaw) {
         const bootRes = upgradeServerDbIfNeeded(bootRaw);
         if (bootRes.upgraded) {
+          const backupFile = DB_FILE + '.pre-v21.bak';
+          if (!fs.existsSync(backupFile)) fs.copyFileSync(DB_FILE, backupFile);
           writeDbAtomic(JSON.stringify(bootRes.db)).catch(function () {});
         }
       }
     }
   } catch (e) {}
 })();
+
+// Public fail-closed mode: only the official price catalog is readable. No customer, staff,
+// order, or settings records are exposed until authenticated server-side APIs are implemented.
+app.use('/api/db', function (req, res, next) {
+  res.set('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
+  if (req.method === 'GET') {
+    const raw = readDbSync();
+    const revision = raw && Number(raw.__rev) ? Number(raw.__rev) : 0;
+    const batteries = V19_OFFICIAL_BATTERIES.filter(function (item) {
+      return Object.prototype.hasOwnProperty.call(OFFICIAL_CHART_PRICES_SRV, item.id);
+    }).map(function (item) {
+      return Object.assign({}, item, { price: OFFICIAL_CHART_PRICES_SRV[item.id], oldPrice: null, discountPercent: 0 });
+    });
+    return res.json({ __v: 21, __rev: revision, batteries: batteries });
+  }
+  if (req.method === 'POST' || req.method === 'PUT' || req.method === 'PATCH' || req.method === 'DELETE') {
+    return res.status(503).json({ ok: false, error: 'Server-side authentication is not enabled; data writes are disabled.' });
+  }
+  return next();
+});
+
+app.use(['/api/customer-record', '/api/reviews/moderate', '/api/zibal/request', '/api/zibal/verify', '/api/sms'], function (req, res, next) {
+  if (req.method === 'GET' || req.method === 'HEAD') return next();
+  return res.status(503).json({ ok: false, error: 'This operation is disabled until secure server-side authentication and verification are configured.' });
+});
 
 app.get('/api/db', function (req, res) {
   res.set('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
@@ -869,7 +879,7 @@ app.post('/api/db', function (req, res) {
     return res.status(400).json({ ok: false, error: 'Invalid database payload' });
   }
   const incomingVer = Number(req.body.__v) || 0;
-  if (incomingVer < 20) {
+  if (incomingVer < 21) {
     // جلوگیری از بازنویسی دیتابیس جدید توسط تب‌های کش‌شده قدیمی مرورگر
     return res.json({ ok: true, skippedStaleVersion: incomingVer });
   }

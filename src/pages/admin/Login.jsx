@@ -19,7 +19,7 @@ export default function AdminLogin() {
 
   const submit = (e) => {
     e.preventDefault();
-    if (pw === state.settings.adminPassword) {
+    if (state.settings.adminPassword && pw === state.settings.adminPassword) {
       localStorage.setItem('chb_admin', '1');
       toast('خوش آمدید! ورود موفق بود.');
       nav('/admin', { replace: true });

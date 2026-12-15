@@ -31,7 +31,7 @@ export default function OwnerPanel() {
   const techs = state.technicians || [];
 
   const login = () => {
-    if (pw === (s.ownerPw || '123654')) { localStorage.setItem(KEY_O, '1'); setAuthed(true); setPw(''); }
+    if (s.ownerPw && pw === s.ownerPw) { localStorage.setItem(KEY_O, '1'); setAuthed(true); setPw(''); }
     else { setPwErr(true); setTimeout(() => setPwErr(false), 700); }
   };
   const logout = () => { localStorage.removeItem(KEY_O); setAuthed(false); };

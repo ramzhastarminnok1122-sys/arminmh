@@ -32,6 +32,15 @@ const OFFICIAL_CHART_PRICES = {
   'bt-carpile-225': 26300000
 };
 
+function canonicalBatteries(saved, base) {
+  const byId = new Map((Array.isArray(saved) ? saved : []).filter((item) => item && item.id).map((item) => [item.id, item]));
+  return base.batteries.filter((item) => Object.prototype.hasOwnProperty.call(OFFICIAL_CHART_PRICES, item.id)).map((official) => {
+    const previous = byId.get(official.id) || {};
+    return { ...official, ...previous, id: official.id, brand: official.brand, model: official.model, capacity: official.capacity,
+      price: OFFICIAL_CHART_PRICES[official.id], oldPrice: null, discountPercent: 0 };
+  });
+}
+
 function deepMerge(target, source) {
   if (typeof target !== 'object' || target === null) return source;
   if (typeof source !== 'object' || source === null) return target;
@@ -283,15 +292,12 @@ function migrate(s) {
     }
   }
 
-  state.__v = 20;
+  state.__v = 21;
 
-  if (Array.isArray(state.batteries)) {
-    state.batteries = state.batteries.map((b) => ({
-      ...b,
-      oldPrice: null,
-      image: fixImgPath(b.image)
-    }));
-  }
+  state.batteries = canonicalBatteries(state.batteries, base).map((b) => ({
+    ...b,
+    image: fixImgPath(b.image)
+  }));
   if (Array.isArray(state.offers)) {
     state.offers = state.offers
       .filter((o) => o && !LEGACY_OFFER_CODES.has(String(o.code || '').trim().toUpperCase()) && !/آفر ویژه/.test(String(o.title || '')) && !/آفر ویژه/.test(String(o.highlight || '')))
@@ -358,7 +364,7 @@ function loadCart() {
     if (raw) {
       const parsed = JSON.parse(raw);
       if (Array.isArray(parsed)) {
-        return parsed.map((it) => ({ ...it, oldPrice: null, image: fixImgPath(it.image) }));
+        return parsed.filter((it) => it && Object.prototype.hasOwnProperty.call(OFFICIAL_CHART_PRICES, it.id)).map((it) => ({ ...it, price: OFFICIAL_CHART_PRICES[it.id], oldPrice: null, image: fixImgPath(it.image) }));
       }
     }
   } catch (e) { /* ignore */ }
@@ -576,13 +582,17 @@ export function StoreProvider({ children }) {
     needsPushRef.current = true;
     return stamped;
   });
-  const upsert = (coll, item) => update((s) => {
+  const upsert = (coll, item) => {
+    if (coll === 'batteries' && (!item || !Object.prototype.hasOwnProperty.call(OFFICIAL_CHART_PRICES, item.id))) return;
+    if (coll === 'batteries') item = { ...item, price: OFFICIAL_CHART_PRICES[item.id], oldPrice: null, discountPercent: 0 };
+    return update((s) => {
     const list = [...(s[coll] || [])];
     const i = list.findIndex((x) => x.id === item.id);
     if (i >= 0) list[i] = { ...list[i], ...item, updatedAt: Date.now() };
     else list.push({ ...item, id: item.id || uid(), updatedAt: Date.now() });
     return { ...s, [coll]: list };
   });
+  };
   const remove = (coll, id) => update((s) => ({
     ...s,
     [coll]: (s[coll] || []).filter((x) => x.id !== id),

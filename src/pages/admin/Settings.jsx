@@ -160,7 +160,7 @@ export default function Settings() {
         <div className="panel-head"><div><h2>پنل صاحب‌کار و اعلان‌ها</h2><p>یک پنل ساده و جدا فقط برای دیدن سفارش‌ها، امدادها و فیش‌ها — به‌همراه زنگ خوردن گوشی</p></div></div>
         <div className="form-grid">
           <Field label="رمز ورود پنل مدیر" hint="آدرس پنل: /owner">
-            <input className="input" value={s.ownerPw || '123654'} onChange={(e) => update((st) => ({ ...st, settings: { ...st.settings, ownerPw: e.target.value } }))} />
+            <input className="input" value={s.ownerPw || ''} onChange={(e) => update((st) => ({ ...st, settings: { ...st.settings, ownerPw: e.target.value } }))} />
           </Field>
           <Field label="شناسه اعلان رایگان (ntfy)" hint="با دکمه بسازید و در نرم‌افزار ntfy روی گوشی صاحب‌کار عضو همین شوید">
             <div style={{ display: 'flex', gap: 8 }}>
