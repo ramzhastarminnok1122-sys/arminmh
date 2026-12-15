@@ -22,7 +22,7 @@ def read_json(name):
 
 
 def offline_panel_page(template):
-    # Bundle only into the ZIP root. Express serves dist/, not this private setup utility.
+    # A standalone local file, never served from the deployed Express dist/ folder.
     page = template.read_text(encoding='utf-8')
     library = ROOT / 'node_modules' / 'scrypt-js'
     sources = {
@@ -85,6 +85,8 @@ def inputs():
         sign = Path(f'assets/images/hero-sign-{device}.webp')
         require((dist / sign).is_file() and (dist / sign).read_bytes() == (ROOT / 'public' / sign).read_bytes(),
                 'Missing or stale home page sign: ' + device)
+    require((dist / 'assets/images/hero-main-sign.webp').read_bytes() ==
+            (dist / 'assets/images/hero-sign-desktop.webp').read_bytes(), 'Legacy sign must show the current number')
     for p in dist.rglob('*'):
         require(not p.is_symlink(), 'Symlink in output')
         if not p.is_file():
@@ -123,6 +125,8 @@ def main():
                 z.writestr(info, payload, compress_type=ZIP_DEFLATED, compresslevel=9)
         with ZipFile(tmp) as z:
             require(z.testzip() is None and z.namelist() == sorted(files), 'ZIP validation failed')
+            # The same blank form is also downloadable without unpacking or editing the ZIP.
+            (OUT / f'panel-pin-v{version}.html').write_bytes(z.read('panel-pin.html'))
         tmp.replace(dest)
     finally:
         tmp.unlink(missing_ok=True)

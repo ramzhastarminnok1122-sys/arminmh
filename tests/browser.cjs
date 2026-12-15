@@ -273,6 +273,12 @@ test('offline one-code setup: no network or storage; both SMS logins and payment
   page.on('request', req => { if (!req.url().startsWith('file:')) errors.push('external request from setup'); });
   page.on('pageerror', () => errors.push('offline script error'));
   const file = path.join(root, process.env.TEST_PACKAGE ? '' : 'scripts', 'panel-pin.html');
+  const original = fs.readFileSync(file);
+  if (process.env.TEST_PACKAGE) {
+    const {version} = require(path.join(root, 'package.json'));
+    const separate = path.join(__dirname,'..','releases',`panel-pin-v${version}.html`);
+    assert.ok(original.equals(fs.readFileSync(separate)), 'separate form and bundled form must be identical');
+  }
   await page.goto(pathToFileURL(file).href);
   await page.locator('form').waitFor({timeout:3000});
   await snap(page,'pin-setup');
@@ -315,6 +321,7 @@ test('offline one-code setup: no network or storage; both SMS logins and payment
     await page.click(`[data-copy=${id}]`);
     return page.evaluate(() => window.copied);
   };
+  assert.ok((await page.locator('#results').innerText()).includes('همان ZIP اصلی'));
   assert.equal(await copied('setting'),'EMDAD_SETUP');
   h.env.EMDAD_SETUP = await copied('setup');
   const values = JSON.parse(Buffer.from(h.env.EMDAD_SETUP.slice(3),'base64url'));
@@ -327,6 +334,7 @@ test('offline one-code setup: no network or storage; both SMS logins and payment
   assert.ok(await page.isHidden('#results'));
   for (const field of ['#setup','#admin','#owner']) assert.ok(!(await page.inputValue(field)));
   await page.close();
+  assert.ok(original.equals(fs.readFileSync(file)), 'generating a code must not edit the form');
   h.passwords.admin = pin;
   h.passwords.owner = persian;
   h.restart();
@@ -369,7 +377,15 @@ test('homepage sign: correct call target, no cropping across the breakpoint, mat
       const link = art.locator('a:visible');
       assert.equal(await link.count(),1);
       assert.equal(await link.getAttribute('href'),'tel:'+hotline);
-      assert.equal(await link.textContent(),hotline);
+      assert.equal(await link.locator('.sign-digits').textContent(),hotline);
+      assert.equal(await link.locator('svg').count(),0, 'use the actual printed number, not a painted rectangle');
+      assert.equal(await link.locator('.sign-digits').isVisible(),width <= 960);
+      assert.equal(await art.locator('.sign-caption:visible').count(),width <= 960 ? 1 : 0);
+      assert.ok(await art.locator('img').evaluate(img => {
+        const r = img.getBoundingClientRect();
+        const hit = (x,y) => document.elementFromPoint(r.left+r.width*x/1672,r.top+r.height*y/941)?.closest('.sign-call');
+        return hit(1240,630) && hit(1128,622) && !hit(1470,645) && !hit(1150,480);
+      }), 'only the original phone field is a call target');
       assert.ok(await art.locator('img').evaluate(img => Math.abs(img.clientHeight - img.clientWidth * img.naturalHeight/img.naturalWidth)<1));
       assert.ok(await link.evaluate(a => {
         const box = a.getBoundingClientRect();
@@ -401,6 +417,12 @@ test('homepage sign: correct call target, no cropping across the breakpoint, mat
   await viewer.goto('');
   const updated = viewer.page.locator('.sign-live a:visible');
   assert.equal(await updated.getAttribute('href'),'tel:'+phones.second);
-  assert.equal(await updated.textContent(),phones.second);
+  assert.equal(await updated.locator('.sign-digits').textContent(),phones.second);
+  assert.equal(await updated.locator('svg text').textContent(),phones.second);
+  await snap(viewer.page,'sign-changed-mobile');
+  const wide = await site('custom-line-desktop',false);
+  await wide.goto('');
+  assert.equal(await wide.page.locator('.sign-live a:visible svg text').textContent(),phones.second);
+  await snap(wide.page,'sign-changed-desktop');
   assert.deepEqual(errors,[]);
 });

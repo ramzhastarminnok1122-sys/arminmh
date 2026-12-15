@@ -41,7 +41,7 @@
   <header>امداد باتری ایرانیان <span>ابزار آفلاین</span></header>
   <h1>تنظیم سایت برای لیارا</h1>
   <form autocomplete="off" spellcheck="false" hidden>
-    <p>این فرم روی دستگاه خودتان کار می‌کند. چیزی به اینترنت نمی‌فرستد. در پایان فقط یک کد را در لیارا وارد می‌کنید.</p>
+    <p>این فرم فقط یک کد می‌سازد. چیزی به اینترنت نمی‌فرستد و هیچ فایلی را تغییر نمی‌دهد. <strong>برای نصب، همان ZIP اصلی را نگه دارید.</strong></p>
     <h2>۱. ورود مدیر و مالک</h2>
     <label for="phone">کد پیامکی ورود به کدام موبایل بیاید؟</label>
     <input id="phone" type="tel" inputmode="tel" autocomplete="off" placeholder="09xxxxxxxxx" maxlength="20" required>
@@ -64,21 +64,21 @@
       <label for="template">نام الگوی تأییدشدهٔ ورود</label>
       <input id="template" autocomplete="off" maxlength="128" placeholder="chabahar-auth">
     </details>
-    <label for="merchant">کد مرچنت از حساب زیبال</label>
+    <label for="merchant">کد مرچنت زیبال (نه رمز ورود)</label>
     <input id="merchant" type="password" autocomplete="off" maxlength="1024">
     <label for="origin">آدرس سایت برای برگشت از درگاه</label>
     <input id="origin" type="text" inputmode="url" autocomplete="off" maxlength="512" placeholder="https://example.ir">
     <button type="submit">ساخت یک کد برای لیارا</button>
   </form>
   <section id="results" hidden>
-    <p>در <strong>لیارا ← برنامهٔ سایت ← متغیرهای محیطی</strong> یک ردیف با نام و مقدار زیر بسازید.</p>
+    <p>۱. کد آماده است. هنوز سایت تغییر نکرده است. در <strong>لیارا ← برنامهٔ سایت ← متغیرهای محیطی</strong> نام و مقدار زیر را ذخیره کنید.</p>
     <label for="setting">نام</label>
     <div class="line"><input id="setting" readonly value="EMDAD_SETUP"><button type="button" data-copy="setting">کپی نام</button></div>
     <label for="setup">مقدار</label>
     <div class="line"><input id="setup" type="password" readonly autocomplete="off"><button type="button" data-copy="setup">کپی کد</button></div>
     <p class="warn">این کد خصوصی است. هر کسی آن را داشته باشد می‌تواند کلیدهای داخلش را بخواند. آن را فقط در لیارا بگذارید، نه در گیت‌هاب یا چت.</p>
     <p id="included"></p>
-    <p>نصب همین نسخه، ذخیره و راه‌اندازی مجدد در لیارا لازم است. بعد، صفحهٔ ورود مدیر را باز کنید تا ببینید تنظیمات پیامک و پرداخت ثبت شده‌اند یا نه.</p>
+    <p>۲. برای نصب، <strong>همان ZIP اصلی</strong> را در لیارا بارگذاری کنید، نه پوشهٔ بازشده یا این فرم را. اگر همین نسخه نصب است، فایل لازم نیست. بعد از ذخیره، برنامه را دوباره راه‌اندازی کنید.</p>
     <button id="clear" type="button">پاک کردن مقادیر از صفحه</button>
     <details>
       <summary>روش قبلی برای مسئول فنی: دو مقدار جداگانهٔ رمز</summary>
@@ -89,7 +89,7 @@
       <p>برای این روش به‌جای کد یکپارچه، شماره‌ها و کلیدها را هم جداگانه وارد کنید.</p>
     </details>
   </section>
-  <p id="status" role="status">ابتدا بسته را از حالت فشرده خارج کنید و فایل panel-pin.html را مستقیم در مرورگر باز کنید.</p>
+  <p id="status" role="status">فایل فرم را دانلود کنید و از پوشهٔ دانلودها با مرورگر باز کنید. لازم نیست ZIP سایت را باز کنید.</p>
   <footer>رمز مشترک از دو رمز بلند و جداگانه ضعیف‌تر است. فقط از موبایلی استفاده کنید که در اختیار خودتان است. بعد از انتقال، حافظهٔ کپی را پاک کنید.</footer>
 </main>
 <script src="../node_modules/scrypt-js/scrypt.js"></script>

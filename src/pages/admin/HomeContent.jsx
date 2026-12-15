@@ -78,7 +78,7 @@ export default function HomeContent() {
 
         <h3 style={{ marginTop: 32, marginBottom: 16 }}>عکس بالای صفحهٔ اصلی</h3>
         <div className="form-grid">
-          <Field label="عکس کامپیوتر" hint="اندازهٔ پیشنهادی: ۱۹۲۰ در ۸۴۰ پیکسل">
+          <Field label="عکس کامپیوتر" hint="اندازهٔ پیشنهادی: ۱۶۷۲ در ۹۴۱ پیکسل">
             <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
               <HeroSign hero={hc.hero} phone={state.settings.emergencyPhone} preview="desktop" />
               <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
@@ -93,7 +93,7 @@ export default function HomeContent() {
             </div>
           </Field>
           
-          <Field label="عکس گوشی" hint="اندازهٔ پیشنهادی: ۱۰۸۰ در ۱۴۴۰ پیکسل">
+          <Field label="عکس گوشی" hint="اندازهٔ پیشنهادی: ۱۰۸۰ در ۶۰۸ پیکسل">
             <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
               <HeroSign hero={hc.hero} phone={state.settings.emergencyPhone} preview="mobile" />
               <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>

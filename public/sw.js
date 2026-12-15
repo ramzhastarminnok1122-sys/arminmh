@@ -1,5 +1,5 @@
-/* Emdad Battery Iranian — Zero-Stale Live Network Service Worker (v18.7.2) */
-const SW_VERSION = 'v18.7.2';
+/* Emdad Battery Iranian — Zero-Stale Live Network Service Worker (v18.7.3) */
+const SW_VERSION = 'v18.7.3';
 
 const OFFLINE_HTML =
   '<!DOCTYPE html><html lang="fa" dir="rtl"><head><meta charset="UTF-8"/>' +
