@@ -4,8 +4,17 @@ import { useStore } from '../lib/store';
 import { Btn, Icon, Modal, Field, Badge, Empty } from '../components/ui';
 import { cn, isMobile, normPhone, toFa, toEn, fmtToman, uid } from '../lib/utils';
 import { notifyOwner, fmMoney } from '../lib/notify';
+import { persistCustomerRecord } from '../lib/customerRecords';
 
 const CUST_KEY = 'chb_customer';
+const normalizeSearchText = (value) => toEn(String(value || ''))
+  .toLowerCase()
+  .replace(/[أإآٱ]/g, 'ا')
+  .replace(/ك/g, 'ک')
+  .replace(/[يى]/g, 'ی')
+  .replace(/[\u200c\u200e\u200f\u0640]/g, '')
+  .replace(/\s+/g, ' ')
+  .trim();
 
 export default function Batteries() {
   const {
@@ -31,6 +40,7 @@ export default function Batteries() {
     note: ''
   }));
   const [touched, setTouched] = useState(false);
+  const [submittingOrder, setSubmittingOrder] = useState(false);
 
   const all = (state.batteries || []).filter((b) => b.active !== false);
   const brands = [...new Set(all.map((b) => b.brand))];
@@ -43,7 +53,7 @@ export default function Batteries() {
   }, [cart]);
 
   const list = useMemo(() => {
-    const qClean = toEn(q).trim().toLowerCase();
+    const qClean = normalizeSearchText(q);
     let l = all.filter((b) => {
       if (category === 'light' && b.capacity > 74) return false;
       if (category === 'semi' && (b.capacity <= 74 || b.capacity > 100)) return false;
@@ -51,7 +61,7 @@ export default function Batteries() {
       if (brand && b.brand !== brand) return false;
       if (cap && String(b.capacity) !== cap) return false;
       if (qClean) {
-        const hay = toEn(`${b.brand} ${b.model} ${b.capacity} ${b.suitable || ''}`).toLowerCase();
+        const hay = normalizeSearchText(`${b.brand} ${b.model} ${b.capacity} ${b.suitable || ''}`);
         if (!qClean.split(/\s+/).every((token) => /^\d+$/.test(token) ? hay.split(/\D+/).includes(token) : hay.includes(token))) return false;
       }
       return true;
@@ -67,9 +77,9 @@ export default function Batteries() {
   const orderPriceChanged = Boolean(orderFor && liveOrderFor && Number(liveOrderFor.price) !== Number(orderFor.price));
   const orderValid = form.name.trim().length >= 3 && isMobile(form.phone) && form.address.trim().length >= 5;
 
-  const submitOrder = () => {
-    if (!navigator.onLine) {
-      toast('شما آفلاین هستید. لطفاً اینترنت خود را بررسی کنید.', 'error');
+  const submitOrder = async () => {
+    if (!navigator.onLine || submittingOrder) {
+      toast('اتصال سرور برقرار نیست یا سفارش در حال ثبت است؛ هیچ سفارش تازه‌ای ثبت نشد.', 'error');
       return;
     }
     const liveBat = (state.batteries || []).find((x) => x.id === orderFor?.id);
@@ -86,7 +96,17 @@ export default function Batteries() {
       toast('قیمت باتری تغییر کرده است؛ مبلغ جدید را بررسی و دوباره تایید کنید.', 'error');
       return;
     }
-    if (!orderValid) { setTouched(true); return; }
+    if (!orderValid) {
+      setTouched(true);
+      setTimeout(() => {
+        const firstInvalid = document.querySelector('.modal-body .input.err');
+        if (firstInvalid) {
+          firstInvalid.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          firstInvalid.focus({ preventScroll: true });
+        }
+      }, 0);
+      return;
+    }
     if (normPhone(form.phone) && (state.users || []).some((u) => normPhone(u.phone) === normPhone(form.phone) && u.blocked)) { toast('امکان ثبت سفارش برای این شماره به‌دلیل محدودیت حساب وجود ندارد.', 'error'); return; }
     const finalPrice = livePrice;
     const label = `${liveBat.brand} — ${liveBat.model}`;
@@ -108,16 +128,28 @@ export default function Batteries() {
       status: 'در انتظار پرداخت',
       createdAt: Date.now()
     };
-    update((s) => ({ ...s, orders: [order, ...(s.orders || [])] }));
-    notifyOwner(state, {
-      title: '🛒 سفارش باتری جدید',
-      body: `${order.name} — ${order.phone}\n${order.batteryLabel} — ${fmMoney(order.price)} تومان\n${order.address}`
-    });
-    setOrderFor(null);
-    setPriceNeedsConfirm(false);
-    setTouched(false);
-    toast('سفارش ثبت شد؛ در حال انتقال به درگاه پرداخت...');
-    nav(`/pay?order=${order.id}`, { replace: true });
+    setSubmittingOrder(true);
+    try {
+      const savedOrder = await persistCustomerRecord('order', order);
+      update((s) => ({ ...s, orders: [savedOrder, ...(s.orders || []).filter((x) => x.id !== savedOrder.id)] }));
+      notifyOwner(state, {
+        title: '🛒 سفارش باتری جدید',
+        body: `${savedOrder.name} — ${savedOrder.phone}\n${savedOrder.batteryLabel} — ${fmMoney(savedOrder.price)} تومان\n${savedOrder.address}`
+      });
+      setOrderFor(null);
+      setPriceNeedsConfirm(false);
+      setTouched(false);
+      toast('ثبت سفارش توسط سرور تأیید شد؛ در حال انتقال به پرداخت…');
+      nav(`/pay?order=${savedOrder.id}`, { replace: true });
+    } catch (error) {
+      if (error.code === 'PRICE_CHANGED' && Number(error.currentPrice) > 0) {
+        setOrderFor({ ...orderFor, price: Number(error.currentPrice) });
+        setPriceNeedsConfirm(true);
+      }
+      toast(error.message || 'سرور سفارش را ثبت نکرد؛ هیچ سفارش یا پرداختی انجام نشده است.', 'error');
+    } finally {
+      setSubmittingOrder(false);
+    }
   };
 
   return (
@@ -283,9 +315,9 @@ export default function Batteries() {
         title={orderFor ? `ثبت سریع سفارش — ${orderFor.brand} ${orderFor.model}` : ''}
         footer={
           <>
-            <Btn variant="ghost" onClick={() => { setOrderFor(null); setPriceNeedsConfirm(false); }}>انصراف</Btn>
-            <Btn variant="primary" icon="check" onClick={submitOrder}>
-              {priceNeedsConfirm || orderPriceChanged ? 'تایید قیمت جدید و پرداخت' : 'ثبت سفارش و پرداخت'} — {liveOrderFor ? fmtToman(liveOrderFor.price) : ''}
+            <Btn variant="ghost" disabled={submittingOrder} onClick={() => { setOrderFor(null); setPriceNeedsConfirm(false); }}>انصراف</Btn>
+            <Btn variant="primary" icon="check" disabled={submittingOrder} onClick={submitOrder}>
+              {submittingOrder ? 'در حال ثبت در سرور…' : (priceNeedsConfirm || orderPriceChanged ? 'تایید قیمت جدید و پرداخت' : 'ثبت سفارش و پرداخت')} — {liveOrderFor ? fmtToman(liveOrderFor.price) : ''}
             </Btn>
           </>
         }

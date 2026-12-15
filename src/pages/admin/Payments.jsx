@@ -13,16 +13,35 @@ export default function Payments() {
   const orders = state.orders || [];
 
   const approve = (p) => {
+    if (p.status === 'approved') {
+      toast('این پرداخت قبلاً تایید شده است.');
+      setViewing(null);
+      return;
+    }
     patch('payments', p.id, { status: 'approved', note: '' });
-    if (p.kind === 'order') update((s) => ({ ...s, orders: s.orders.map((o) => o.id === p.refId ? { ...o, paid: true, paidAt: o.paidAt || Date.now(), paymentRef: p.refCode || o.paymentRef, status: 'پرداخت شد — در حال آماده‌سازی' } : o) }));
+    if (p.kind === 'order') update((s) => ({ ...s, orders: s.orders.map((o) => {
+      if (o.id !== p.refId) return o;
+      const delivered = o.status === 'تحویل و نصب شد' || Boolean(o.deliveredAt);
+      return { ...o, paid: true, paidAt: o.paidAt || Date.now(), paymentRef: p.refCode || o.paymentRef,
+        status: delivered ? o.status : 'پرداخت شد — در حال آماده‌سازی' };
+    }) }));
     else if (p.kind === 'deposit') update((s) => ({ ...s, requests: s.requests.map((r) => r.code === p.refId ? { ...r, deposit: { ...(r.deposit || {}), status: 'approved', paid: true } } : r) }));
     else update((s) => ({ ...s, requests: s.requests.map((r) => r.code === p.refId ? { ...r, invoicePaid: true, invoiceRejected: false, invoiceOverrideAt: Date.now() } : r) }));
     toast(p.kind === 'deposit' ? 'بیعانه تایید شد؛ اعزام فعال شد.' : 'پرداخت تایید شد و به مشتری منعکس شد.');
     setViewing(null);
   };
   const reject = (p) => {
+    if (p.status === 'approved') {
+      toast('پرداخت تاییدشده را نمی‌توان رد کرد.');
+      setViewing(null);
+      return;
+    }
     patch('payments', p.id, { status: 'rejected', note: rejectNote.trim() });
-    if (p.kind === 'order') update((s) => ({ ...s, orders: s.orders.map((o) => o.id === p.refId ? { ...o, status: 'رد شد — بازآپلود رسید' } : o) }));
+    if (p.kind === 'order') update((s) => ({ ...s, orders: s.orders.map((o) => {
+      if (o.id !== p.refId) return o;
+      const delivered = o.status === 'تحویل و نصب شد' || Boolean(o.deliveredAt);
+      return { ...o, status: delivered ? o.status : 'رد شد — بازآپلود رسید' };
+    }) }));
     else if (p.kind === 'deposit') update((s) => ({ ...s, requests: s.requests.map((r) => r.code === p.refId ? { ...r, deposit: { ...(r.deposit || {}), status: 'rejected' } } : r) }));
     else update((s) => ({ ...s, requests: s.requests.map((r) => r.code === p.refId ? { ...r, invoicePaid: false, invoiceRejected: true, invoiceOverrideAt: Date.now() } : r) }));
     setRejectNote('');
@@ -88,7 +107,8 @@ export default function Payments() {
                       <td>
                         <select className="input" style={{ width: 'auto', padding: '6px 10px', fontSize: '.82rem' }} value={o.status}
                           onChange={(e) => { patch('orders', o.id, { status: e.target.value }); toast('وضعیت سفارش به‌روز شد.'); }}>
-                          {['در انتظار پرداخت', 'در انتظار تایید پرداخت', 'رد شد — بازآپلود رسید', 'پرداخت شد — در حال آماده‌سازی', 'ارسال شد', 'تحویل و نصب شد'].map((st) => <option key={st}>{st}</option>)}
+                          {o.status === 'پرداخت شد — در حال آماده‌سازی' && <option value={o.status} disabled>{o.status} — فقط با تأیید پرداخت</option>}
+                          {['در انتظار پرداخت', 'در انتظار تایید پرداخت', 'رد شد — بازآپلود رسید', 'ارسال شد', 'تحویل و نصب شد'].map((st) => <option key={st}>{st}</option>)}
                         </select>
                       </td>
                       <td style={{ fontSize: '.8rem', color: 'var(--muted)' }}>{dt(o.createdAt)}</td>

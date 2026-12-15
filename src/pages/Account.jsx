@@ -185,8 +185,8 @@ export default function Account() {
               myOrders.map((o) => {
                 const p = payStatus(o);
                 const isRejectedOrder = p?.status === 'rejected' || String(o.status || '').includes('رد شد');
-                const paidOrder = Boolean(o.paid || o.paymentRef || o.paidAt || p?.status === 'approved' || String(o.status || '').startsWith('پرداخت شد'));
-                const canPayOrder = !paidOrder && (o.status === 'در انتظار پرداخت' || isRejectedOrder);
+                const paidOrder = Boolean(o.paid || o.paymentRef || o.paidAt || (p?.kind === 'order' && p?.status === 'approved'));
+                const canPayOrder = !paidOrder && o.status !== 'لغو شده';
                 return (
                   <div key={o.id} className="req-row">
                     <div>
