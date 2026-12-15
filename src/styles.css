@@ -3107,139 +3107,61 @@ html, body {
   font-weight: 800;
 }
 
-/* ---------- 5. FULLSCREEN DUAL HERO (دقیق و تراز در دسکتاپ و موبایل با نمایش کامل عکس ۱) ---------- */
-.hero.hero-fullbleed-sign {
-  position: relative;
-  min-height: clamp(540px, 78svh, 760px);
-  display: flex;
-  align-items: flex-end;
-  background: linear-gradient(180deg, #01133b 0%, #011849 100%);
-  overflow: hidden;
-  isolation: isolate;
-}
-.hero.hero-fullbleed-sign .hero-bg {
-  position: absolute;
-  inset: 0;
-  z-index: -2;
-}
-.hero-media-desktop,
-.hero-media-mobile {
-  width: 100%;
-  height: 100%;
-}
-.hero-media-desktop {
-  display: block;
-  object-fit: contain;
-  object-position: center top;
-}
-.hero-media-mobile {
-  display: none;
-  object-fit: contain;
-  object-position: center top;
+/* Artwork has its own aspect ratio. The live call target follows the number on the sign. */
+.hero.hero-fullbleed-sign { background: #021334; }
+.hero-sign { width: 100%; position: relative; overflow: hidden; background: #021334; }
+.hero-sign picture, .hero-sign img { display: block; width: 100%; height: auto; object-fit: contain; }
+.hero-sign.sign-live { margin-inline: auto; max-width: 1600px; }
+.sign-live img { max-height: 820px; }
+.sign-preview-mobile, .sign-preview-desktop { border-radius: 12px; }
+.sign-preview-mobile { max-width: 280px; }
+.sign-preview-desktop { max-width: 580px; }
+.sign-veil { position: absolute; inset: 0; pointer-events: none; }
+.sign-call { display: block; position: absolute; border-radius: 3.5% / 20%; }
+.sign-call:hover, .sign-call:focus-visible { outline: 3px solid white; outline-offset: 3px; }
+.sign-call svg { display: block; position: absolute; left: 11.5%; top: 13%; width: 58%; height: 74%; }
+/* Desktop: (1128, 558) to (1794, 674) on 1920x840. Mobile: (76, 1134) to (1004, 1286) on 1080x1440. */
+.sign-call-desktop { left: 58.75%; top: 66.42857%; width: 34.6875%; height: 13.80952%; }
+.sign-call-mobile { left: 7.03704%; top: 78.75%; width: 85.92593%; height: 10.55556%; }
+.sign-live .sign-call-mobile { display: none; }
+@media (max-width: 640px) {
+  .sign-live .sign-call-mobile { display: block; }
+  .sign-live .sign-call-desktop { display: none; }
+  .hero-sign.sign-live { max-width: 500px; }
 }
 
-.hero-sign-veil {
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  background:
-    linear-gradient(180deg,
-      rgba(1, 19, 59, 0.0) 0%,
-      rgba(1, 21, 66, 0.06) 46%,
-      color-mix(in srgb, var(--hero-ov-color, #011542) calc(var(--hero-ov-alpha, 0.24) * 145%), transparent) 72%,
-      rgba(2, 12, 38, 0.88) 100%);
-  pointer-events: none;
-}
-
-/* حفظ دقیق کادر استاندارد container در دسکتاپ تا متن به راست نچسبد و بیش از حد پایین نیفتد */
 .hero-in.hero-in-royal {
-  position: relative;
-  z-index: 2;
-  display: flex !important;
-  flex-direction: column;
-  align-items: flex-start;
-  justify-content: flex-end;
-  width: min(1200px, 100%) !important;
-  margin-inline: auto !important;
-  padding-top: clamp(210px, 31svh, 295px) !important;
-  padding-bottom: 52px !important;
-  padding-inline: clamp(20px, 4vw, 32px) !important;
+  display: block;
+  padding: 16px 0 54px !important;
 }
 .hero-floating-copy {
-  max-width: 680px;
-  width: 100%;
-  background: none !important;
-  border: none !important;
-  box-shadow: none !important;
-  padding: 0 !important;
-}
-.hero-floating-copy .hero-badge {
-  display: inline-flex;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(260px, 32%);
+  column-gap: clamp(22px, 5vw, 60px);
   align-items: center;
-  gap: 8px;
-  background: rgba(6, 16, 42, 0.76);
-  border: 1px solid rgba(255, 210, 63, 0.52);
-  color: #ffe57f;
+  padding: clamp(22px, 2.8vw, 38px);
+  border-radius: 20px;
+  border: 1px solid #ffffff1c;
+  background: #0a2047;
 }
-.hero-floating-copy h1 {
-  color: #ffffff;
-  font-size: clamp(1.85rem, 3.4vw, 2.85rem);
-  font-weight: 900;
-  line-height: 1.32;
-  margin: 12px 0 12px;
-  text-shadow: 0 4px 22px rgba(0, 0, 0, 0.88), 0 2px 6px rgba(0, 0, 0, 0.75);
-}
-.hero-floating-copy .hero-sub {
-  color: rgba(248, 250, 255, 0.96);
-  font-size: clamp(0.94rem, 1.2vw, 1.06rem);
-  line-height: 1.85;
-  max-width: 620px;
-  margin-bottom: 22px;
-  text-shadow: 0 3px 16px rgba(0, 0, 0, 0.88);
-}
+.hero-floating-copy .hero-badge { margin: 0; justify-self: start; color: #ffe57f; }
+.hero-floating-copy h1 { font-weight: 900; font-size: clamp(1.65rem, 3vw, 2.5rem); margin: 12px 0; }
+.hero-floating-copy .hero-sub { color: #e5efff; margin: 0; font-size: clamp(.94rem, 1.15vw, 1.05rem); }
+.hero-floating-copy .hero-cta { grid-area: 1 / 2 / 4 / 3; display: grid; grid-template-columns: minmax(0,1fr); gap: 10px; }
+.hero-floating-copy .hero-cta .btn { padding: 12px; font-size: 1rem; white-space: normal; }
 .hero-tour-pill {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  min-height: 48px;
-  padding: 10px 18px;
-  border-radius: 14px;
-  background: rgba(8, 18, 44, 0.78);
-  border: 1.5px solid rgba(255, 196, 36, 0.52);
-  color: #ffe066;
-  font-family: inherit;
-  font-weight: 800;
-  font-size: 0.9rem;
-  cursor: pointer;
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  min-height: 44px; padding: 8px 14px; border-radius: 14px;
+  background: #041739; border: 1px solid #ffca2778; color: #ffdc70;
+  font-weight: 800; font-size: .9rem;
 }
-
-@media (max-width: 640px) {
-  .hero.hero-fullbleed-sign {
-    min-height: clamp(580px, 84svh, 740px);
-    align-items: flex-end;
-  }
-  .hero-media-desktop { display: none !important; }
-  .hero-media-mobile {
-    display: block !important;
-    object-fit: contain !important;
-    object-position: center top !important;
-  }
-  .hero-sign-veil {
-    background: linear-gradient(180deg,
-      rgba(1, 19, 59, 0.0) 0%,
-      rgba(1, 21, 66, 0.06) 42%,
-      rgba(2, 16, 52, 0.70) 60%,
-      rgba(2, 12, 38, 0.92) 100%);
-  }
-  .hero-in.hero-in-royal {
-    padding-top: clamp(245px, 68vw, 395px) !important;
-    padding-bottom: 38px !important;
-    padding-inline: 18px !important;
-  }
-  .hero-floating-copy h1 { font-size: 1.58rem; }
-  .hero-floating-copy .hero-sub { font-size: 0.89rem; margin-bottom: 16px; }
-  .hero-cta { gap: 10px; }
-  .hero-cta .btn, .hero-tour-pill { width: 100%; justify-content: center; }
+@media (max-width: 760px) {
+  .hero-in.hero-in-royal { padding: 10px 0 36px !important; }
+  .hero-floating-copy { display: flex; flex-direction: column; padding: 16px; text-align: center; }
+  .hero-floating-copy .hero-cta { order: -1; width: 100%; margin-bottom: 18px; }
+  .hero-floating-copy .hero-badge { font-size: .78rem; }
+  .hero-floating-copy h1 { font-size: 1.45rem; }
+  .hero-floating-copy .hero-sub { font-size: .9rem; }
 }
 
 /* ---------- 6. PURE FULL-PHOTO 16:9 SLIDER (نمایش ۱۰۰٪ عکس بدون پوشیده شدن در موبایل و دسکتاپ) ---------- */
@@ -4919,79 +4841,6 @@ body.chatbot-is-open .speed-dial {
 .banner-hero picture { position: absolute; inset: 0; display: block; }
 .banner-hero picture img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 
-/* Final hero collision fix: keep the sign art and copy in separate vertical regions. */
-.hero.hero-fullbleed-sign {
-  display: block;
-  min-height: 0;
-  padding-top: clamp(300px, 56.25vw, 650px);
-  background: #01133b;
-}
-.hero.hero-fullbleed-sign .hero-bg {
-  inset: 0 0 auto;
-  height: clamp(300px, 56.25vw, 650px);
-  z-index: 0;
-  overflow: hidden;
-}
-.hero.hero-fullbleed-sign .hero-media-desktop {
-  display: block;
-  width: 100%;
-  height: 100%;
-  object-fit: contain;
-  object-position: center top;
-}
-.hero.hero-fullbleed-sign .hero-media-mobile { display: none; }
-.hero.hero-fullbleed-sign .hero-sign-veil {
-  inset: 0 0 auto;
-  height: clamp(300px, 56.25vw, 650px);
-  z-index: 1;
-  background: linear-gradient(180deg, transparent 58%, rgba(1, 19, 59, .22) 78%, #01133b 100%);
-}
-.hero.hero-fullbleed-sign .hero-in.hero-in-royal {
-  position: relative;
-  z-index: 2;
-  width: min(1200px, 100%);
-  min-height: 0;
-  margin: 0 auto;
-  padding: 24px clamp(20px, 4vw, 32px) 52px !important;
-  display: flex !important;
-  align-items: flex-start;
-  justify-content: flex-start;
-}
-.hero.hero-fullbleed-sign .hero-floating-copy {
-  max-width: 760px;
-  padding: 22px 24px !important;
-  border: 1px solid rgba(255,255,255,.12) !important;
-  border-radius: 20px;
-  background: rgba(4, 16, 47, .72) !important;
-  box-shadow: 0 16px 42px rgba(0,0,0,.26) !important;
-}
-@media (max-width: 640px) {
-  .hero.hero-fullbleed-sign {
-    padding-top: min(177.78vw, 620px);
-  }
-  .hero.hero-fullbleed-sign .hero-bg {
-    height: min(177.78vw, 620px);
-  }
-  .hero.hero-fullbleed-sign .hero-media-desktop { display: none !important; }
-  .hero.hero-fullbleed-sign .hero-media-mobile {
-    display: block !important;
-    width: 100%;
-    height: 100%;
-    object-fit: contain !important;
-    object-position: center top !important;
-  }
-  .hero.hero-fullbleed-sign .hero-sign-veil {
-    height: min(177.78vw, 620px);
-  }
-  .hero.hero-fullbleed-sign .hero-in.hero-in-royal {
-    padding: 18px 16px 34px !important;
-  }
-  .hero.hero-fullbleed-sign .hero-floating-copy {
-    padding: 18px !important;
-    background: rgba(4, 16, 47, .90) !important;
-  }
-}
-
 /* Recovered 18.4 mobile checkout/table fixes retained from the pre-handoff working tree. */
 .tbl td.tbl-thumb-cell {
   width: 88px;
@@ -5049,6 +4898,9 @@ body.chatbot-is-open .speed-dial {
 .secure-card .btn:disabled,.secure-actions button:disabled{opacity:.62}
 .secure-actions,.secure-card footer{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;font-size:.85rem;font-weight:700;color:var(--brand)}
 .secure-actions button,.secure-card footer a{min-height:44px;display:inline-flex;align-items:center;color:#174da0}
+.login-services { margin-top: 18px; padding: 12px 16px; border-radius: 14px; background: #f1f5fb; color: #172e4b; font-size: .86rem; }
+.login-services div { display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.login-services small { display: block; margin-top: 6px; color: #405674; line-height: 1.8; font-size: .78rem; }
 .secure-card footer{border-top:1px solid #e4eaf4;margin-top:16px;padding-top:8px}
 .secure-card footer a:last-child,.secure-error{color:#ab1533}
 .secure-error{background:#fff0f3;border-radius:10px;padding:11px;font-size:.9rem;margin-block:14px}

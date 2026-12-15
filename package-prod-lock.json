@@ -1,12 +1,12 @@
 {
   "name": "chabahar-battery-production",
-  "version": "18.7.1",
+  "version": "18.7.2",
   "lockfileVersion": 3,
   "requires": true,
   "packages": {
     "": {
       "name": "chabahar-battery-production",
-      "version": "18.7.1",
+      "version": "18.7.2",
       "dependencies": {
         "express": "4.22.3"
       },

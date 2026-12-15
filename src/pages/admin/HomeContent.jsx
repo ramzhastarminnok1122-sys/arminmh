@@ -1,10 +1,8 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import { useStore } from '../../lib/store';
 import { Btn, Icon, Field, Switch } from '../../components/ui';
 import { ICON_CHOICES } from '../../lib/seed';
-
-const DEFAULT_DESK = '/assets/images/hero-sign-desktop.webp?v=16';
-const DEFAULT_MOB = '/assets/images/hero-sign-mobile.webp?v=16';
+import HeroSign, { DEFAULT_DESK, DEFAULT_MOB } from '../../components/HeroSign';
 
 export default function HomeContent() {
   const { state, act, toast } = useStore();
@@ -65,23 +63,10 @@ export default function HomeContent() {
     <>
       <div className="admin-panel">
         <div className="panel-head" style={{ position: 'sticky', top: 0, zIndex: 10, background: 'var(--surface)', padding: '10px 0', borderBottom: '1px solid var(--line)', marginBottom: 20 }}>
-          <div><h2>بخش Hero (بالای صفحه اصلی)</h2><p>پس از اتمام تغییرات، روی دکمه ذخیره کلیک کنید</p></div>
+          <div><h2>بالای صفحهٔ اصلی</h2><p>پس از اتمام تغییرات، روی دکمه ذخیره کلیک کنید</p></div>
           <Btn onClick={save} icon="check">ذخیره نهایی تغییرات</Btn>
         </div>
         
-        <h3 style={{ marginBottom: 16 }}>حالت نمایش بالای صفحه اول (Hero)</h3>
-        <div className="form-grid" style={{ marginBottom: 24 }}>
-          <Field label="نوع نمایش بخش آغازین" className="span2" hint="تصویر اصلی تابلوی سه‌بعدی رسمی امداد باتری ایرانیان با تنظیم تاریکی و Blur نمایش داده می‌شود.">
-            <select
-              className="input"
-              value="image"
-              onChange={() => setHero('heroMode', 'image')}
-            >
-              <option value="image">تصویر ثابت تابلوی رسمی (فیت کامل با تنظیم تاریکی و Blur)</option>
-            </select>
-          </Field>
-        </div>
-
         <h3 style={{ marginBottom: 16 }}>متن‌ها و دکمه‌ها</h3>
         <div className="form-grid">
           <Field label="نشان بالای تیتر"><input className="input" value={hc.hero.badge} onChange={(e) => setHero('badge', e.target.value)} /></Field>
@@ -91,41 +76,33 @@ export default function HomeContent() {
           <Field label="متن دکمه دوم"><input className="input" value={hc.hero.cta2} onChange={(e) => setHero('cta2', e.target.value)} /></Field>
         </div>
 
-        <h3 style={{ marginTop: 32, marginBottom: 16 }}>تصویر پس‌زمینه تابلوی رسمی (دسکتاپ و موبایل) و تنظیم هاله</h3>
+        <h3 style={{ marginTop: 32, marginBottom: 16 }}>عکس بالای صفحهٔ اصلی</h3>
         <div className="form-grid">
-          <Field label="تصویر پس‌زمینه کامپیوتر (Landscape — 1920x1080)" hint="نسخه افقی تابلوی رسمی سه‌بعدی — تمام‌صفحه پشت متون Hero">
+          <Field label="عکس کامپیوتر" hint="اندازهٔ پیشنهادی: ۱۹۲۰ در ۸۴۰ پیکسل">
             <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-              <img
-                src={hc.hero.bgDesktop || DEFAULT_DESK}
-                style={{ width: 220, height: 124, objectFit: 'cover', borderRadius: 12, border: '1px solid var(--line)' }}
-                alt="پیش‌نمایش دسکتاپ"
-              />
+              <HeroSign hero={hc.hero} phone={state.settings.emergencyPhone} preview="desktop" />
               <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
                 <label className="btn btn-outline-brand btn-sm" style={{ cursor: 'pointer' }}>
-                  <Icon name="image" /> آپلود عکس دسکتاپ جدید
+                  <Icon name="image" /> انتخاب عکس کامپیوتر
                   <input type="file" accept="image/*" style={{ display: 'none' }} onChange={uploadImage('bgDesktop', 1920)} />
                 </label>
                 <button type="button" className="btn btn-ghost btn-sm" onClick={() => setHero('bgDesktop', DEFAULT_DESK)}>
-                  بازگردانی تابلوی اصلی دسکتاپ
+                  برگرداندن عکس اصلی کامپیوتر
                 </button>
               </div>
             </div>
           </Field>
           
-          <Field label="تصویر پس‌زمینه موبایل (Portrait — 1080x1920)" hint="نسخه عمودی اختصاصی موبایل — نمایش کامل بدون برش تابلو در گوشی">
+          <Field label="عکس گوشی" hint="اندازهٔ پیشنهادی: ۱۰۸۰ در ۱۴۴۰ پیکسل">
             <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-              <img
-                src={hc.hero.bgMobile || DEFAULT_MOB}
-                style={{ width: 92, height: 156, objectFit: 'cover', borderRadius: 12, border: '1px solid var(--line)' }}
-                alt="پیش‌نمایش موبایل"
-              />
+              <HeroSign hero={hc.hero} phone={state.settings.emergencyPhone} preview="mobile" />
               <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
                 <label className="btn btn-outline-brand btn-sm" style={{ cursor: 'pointer' }}>
-                  <Icon name="image" /> آپلود عکس موبایل جدید
+                  <Icon name="image" /> انتخاب عکس گوشی
                   <input type="file" accept="image/*" style={{ display: 'none' }} onChange={uploadImage('bgMobile', 1080)} />
                 </label>
                 <button type="button" className="btn btn-ghost btn-sm" onClick={() => setHero('bgMobile', DEFAULT_MOB)}>
-                  بازگردانی تابلوی اصلی موبایل
+                  برگرداندن عکس اصلی گوشی
                 </button>
               </div>
             </div>
@@ -134,10 +111,10 @@ export default function HomeContent() {
           <Field label="رنگ فیلتر روی عکس">
             <input type="color" className="input" style={{ padding: 4, height: 44 }} value={hc.hero.overlayColor || '#040c24'} onChange={(e) => setHero('overlayColor', e.target.value)} />
           </Field>
-          <Field label={`میزان تاریکی: ${hc.hero.overlayOpacity ?? 42}%`}>
-            <input type="range" min="0" max="100" value={hc.hero.overlayOpacity ?? 42} onChange={(e) => setHero('overlayOpacity', Number(e.target.value))} />
+          <Field label={`میزان تاریکی: ${hc.hero.overlayOpacity ?? 0}%`}>
+            <input type="range" min="0" max="100" value={hc.hero.overlayOpacity ?? 0} onChange={(e) => setHero('overlayOpacity', Number(e.target.value))} />
           </Field>
-          <Field label={`میزان تار شدن (Blur): ${hc.hero.overlayBlur ?? 0}px`}>
+          <Field label={`میزان تاری: ${hc.hero.overlayBlur ?? 0}px`}>
             <input type="range" min="0" max="20" value={hc.hero.overlayBlur ?? 0} onChange={(e) => setHero('overlayBlur', Number(e.target.value))} />
           </Field>
         </div>

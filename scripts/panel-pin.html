@@ -1,58 +1,96 @@
 <!doctype html>
-<html lang="fa" dir="rtl">
+<html lang="fa" dir="rtl" translate="no">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
-  <title>پین مدیر و مالک | امداد باتری ایرانیان</title>
+  <title>تنظیم سایت برای لیارا | امداد باتری ایرانیان</title>
   <style>
     * { box-sizing: border-box }
-    body { margin: 0; padding: 32px 14px; font: 16px/1.9 Tahoma, Arial, sans-serif; background: #f1f4f8; color: #132541 }
-    main { max-width: 540px; margin: auto; padding: clamp(18px, 5vw, 34px); border-radius: 20px; background: white; box-shadow: 0 12px 32px #182f5212 }
-    header { display: flex; align-items: center; justify-content: space-between; font-size: 14px; font-weight: bold }
+    body { margin: 0; padding: 24px 12px; font: 16px/1.85 Tahoma, Arial, sans-serif; background: #f1f4f8; color: #132541 }
+    main { max-width: 570px; margin: auto; padding: clamp(18px, 5vw, 32px); border-radius: 20px; background: white; box-shadow: 0 12px 32px #182f5212 }
+    header { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; justify-content: space-between; font-size: 14px; font-weight: bold }
     header span { background: #e5f6ee; color: #155c42; padding: 1px 12px; border-radius: 22px }
-    h1 { font-size: 23px; margin: 20px 0 6px }
-    p { margin: 6px 0 14px; color: #43536c }
-    label { display: block; margin: 12px 0 4px; font-weight: bold }
-    input, button { font: inherit; padding: 10px; min-width: 0; border: 1px solid #b9c5d6; border-radius: 10px; width: 100% }
-    input { direction: ltr; font: 15px/1.75 monospace; color: #142645 }
-    input[type=password] { letter-spacing: 6px; text-align: center; font-size: 18px }
+    h1 { font-size: 22px; margin: 16px 0 4px }
+    h2 { font-size: 17px; margin: 18px 0 4px; padding-top: 12px; border-top: 1px solid #dbe2eb }
+    p { margin: 4px 0 10px; color: #43536c; font-size: 15px }
+    label { display: block; margin: 10px 0 3px; font-weight: bold; font-size: 15px }
+    input, button { font: inherit; padding: 8px 12px; min-width: 0; border: 1px solid #b9c5d6; border-radius: 10px; width: 100% }
+    input { direction: ltr; font: 16px/1.7 monospace; color: #142645 }
+    .pair { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 10px }
+    .pair input { letter-spacing: 3px; text-align: center }
     button { font-weight: bold; border: none; cursor: pointer; background: #194baf; color: white }
-    form button { margin-top: 20px }
+    button[type=submit] { margin-top: 20px }
     button:disabled { opacity: .55; cursor: progress }
-    button:focus-visible, input:focus-visible { outline: 3px solid #3474d8; outline-offset: 3px }
-    section div { display: flex; gap: 8px }
-    section div button { width: auto; flex: none; padding-inline: 18px }
+    button:focus-visible, input:focus-visible, summary:focus-visible { outline: 3px solid #3474d8; outline-offset: 3px }
+    details { margin-top: 10px; font-size: 14px }
+    summary { cursor: pointer; color: #1649a0; font-weight: bold }
+    #business { padding: 6px 0; font-size: 14px; text-align: right; background: white; color: #1649a0 }
+    .line { display: flex; gap: 8px }
+    .line button { width: auto; flex: none; padding-inline: 18px }
     #clear { color: #194baf; background: #edf3ff; margin: 16px 0 0 }
+    .warn { background: #fff4d3; color: #693f00; border-radius: 10px; padding: 10px 12px; margin-block: 14px }
     #status { font-size: 15px; color: #1e4f92; margin: 10px 0 0 }
     #status.error { color: #a32020 }
-    footer { margin-top: 20px; padding-top: 14px; border-top: 1px solid #dbe2eb; font-size: 14px; color: #5a6478 }
+    footer { margin-top: 18px; padding-top: 12px; border-top: 1px solid #dbe2eb; font-size: 14px; color: #5a6478 }
     code { direction: ltr; display: inline-block; font-size: 14px }
   </style>
 </head>
 <body>
 <main>
   <header>امداد باتری ایرانیان <span>ابزار آفلاین</span></header>
-  <h1>پین مدیر و مالک</h1>
-  <form autocomplete="off" hidden>
-    <p>یک پین ۶ رقمی برای هر دو پنل وارد کنید. این فایل چیزی به اینترنت نمی‌فرستد. برای ورود به هر پنل، کد پیامکی آن شماره هم لازم است.</p>
-    <label for="pin">پین ۶ رقمی</label>
-    <input id="pin" type="password" inputmode="numeric" autocomplete="off" maxlength="12" required>
-    <label for="confirm">تکرار پین</label>
-    <input id="confirm" type="password" inputmode="numeric" autocomplete="off" maxlength="12" required>
-    <button type="submit">ساخت تنظیمات هر دو پنل</button>
+  <h1>تنظیم سایت برای لیارا</h1>
+  <form autocomplete="off" spellcheck="false" hidden>
+    <p>این فرم روی دستگاه خودتان کار می‌کند. چیزی به اینترنت نمی‌فرستد. در پایان فقط یک کد را در لیارا وارد می‌کنید.</p>
+    <h2>۱. ورود مدیر و مالک</h2>
+    <label for="phone">کد پیامکی ورود به کدام موبایل بیاید؟</label>
+    <input id="phone" type="tel" inputmode="tel" autocomplete="off" placeholder="09xxxxxxxxx" maxlength="20" required>
+    <button id="business" type="button">استفاده از شمارهٔ روی تابلو: <bdi dir="ltr">09378330096</bdi></button>
+    <details>
+      <summary>مالک شمارهٔ دیگری دارد؟</summary>
+      <label for="ownerPhone">شمارهٔ مالک (اگر خالی باشد، همان شمارهٔ بالاست)</label>
+      <input id="ownerPhone" type="tel" inputmode="tel" autocomplete="off" maxlength="20">
+    </details>
+    <div class="pair">
+      <label>رمز ۶ رقمی<input id="pin" type="password" inputmode="numeric" autocomplete="off" maxlength="12" required></label>
+      <label>تکرار رمز<input id="confirm" type="password" inputmode="numeric" autocomplete="off" maxlength="12" required></label>
+    </div>
+    <h2>۲. پیامک و پرداخت</h2>
+    <p>اگر این موارد را قبلاً جداگانه در لیارا گذاشته‌اید، آن‌ها را خالی بگذارید. اگر کد یکپارچهٔ قبلی را عوض می‌کنید، همهٔ موارد را دوباره وارد کنید.</p>
+    <label for="sms">کلید API از حساب کاوه‌نگار</label>
+    <input id="sms" type="password" autocomplete="off" maxlength="1024">
+    <details>
+      <summary>نام الگوی پیامک با chabahar-auth فرق دارد؟</summary>
+      <label for="template">نام الگوی تأییدشدهٔ ورود</label>
+      <input id="template" autocomplete="off" maxlength="128" placeholder="chabahar-auth">
+    </details>
+    <label for="merchant">کد مرچنت از حساب زیبال</label>
+    <input id="merchant" type="password" autocomplete="off" maxlength="1024">
+    <label for="origin">آدرس سایت برای برگشت از درگاه</label>
+    <input id="origin" type="text" inputmode="url" autocomplete="off" maxlength="512" placeholder="https://example.ir">
+    <button type="submit">ساخت یک کد برای لیارا</button>
   </form>
   <section id="results" hidden>
-    <p>در <strong>لیارا ← برنامه ← متغیرهای محیطی</strong> مقدار هر ردیف را با نام همان ردیف ذخیره کنید. خود پین را در لیارا ننویسید.</p>
-    <label for="admin">مدیر · <code>ADMIN_PASSWORD_HASH</code></label>
-    <div><input id="admin" readonly autocomplete="off"><button type="button" data-copy="admin" aria-label="کپی مقدار مدیر">کپی</button></div>
-    <label for="owner">مالک · <code>OWNER_PASSWORD_HASH</code></label>
-    <div><input id="owner" readonly autocomplete="off"><button type="button" data-copy="owner" aria-label="کپی مقدار مالک">کپی</button></div>
-    <p>شماره‌های <code>ADMIN_PHONE</code> و <code>OWNER_PHONE</code> را بررسی و برنامه را دوباره راه‌اندازی کنید. این فایل خودش تنظیمات سرور را تغییر نمی‌دهد.</p>
+    <p>در <strong>لیارا ← برنامهٔ سایت ← متغیرهای محیطی</strong> یک ردیف با نام و مقدار زیر بسازید.</p>
+    <label for="setting">نام</label>
+    <div class="line"><input id="setting" readonly value="EMDAD_SETUP"><button type="button" data-copy="setting">کپی نام</button></div>
+    <label for="setup">مقدار</label>
+    <div class="line"><input id="setup" type="password" readonly autocomplete="off"><button type="button" data-copy="setup">کپی کد</button></div>
+    <p class="warn">این کد خصوصی است. هر کسی آن را داشته باشد می‌تواند کلیدهای داخلش را بخواند. آن را فقط در لیارا بگذارید، نه در گیت‌هاب یا چت.</p>
+    <p id="included"></p>
+    <p>نصب همین نسخه، ذخیره و راه‌اندازی مجدد در لیارا لازم است. بعد، صفحهٔ ورود مدیر را باز کنید تا ببینید تنظیمات پیامک و پرداخت ثبت شده‌اند یا نه.</p>
     <button id="clear" type="button">پاک کردن مقادیر از صفحه</button>
+    <details>
+      <summary>روش قبلی برای مسئول فنی: دو مقدار جداگانهٔ رمز</summary>
+      <label for="admin"><code>ADMIN_PASSWORD_HASH</code></label>
+      <div class="line"><input id="admin" type="password" readonly autocomplete="off"><button type="button" data-copy="admin" aria-label="کپی مقدار مدیر">کپی</button></div>
+      <label for="owner"><code>OWNER_PASSWORD_HASH</code></label>
+      <div class="line"><input id="owner" type="password" readonly autocomplete="off"><button type="button" data-copy="owner" aria-label="کپی مقدار مالک">کپی</button></div>
+      <p>برای این روش به‌جای کد یکپارچه، شماره‌ها و کلیدها را هم جداگانه وارد کنید.</p>
+    </details>
   </section>
   <p id="status" role="status">ابتدا بسته را از حالت فشرده خارج کنید و فایل panel-pin.html را مستقیم در مرورگر باز کنید.</p>
-  <footer>پین مشترک از دو رمز بلند و متفاوت ضعیف‌تر است. پین و مقادیر ساخته‌شده را خصوصی نگه دارید. بعد از انتقال، حافظهٔ کپی را پاک کنید.</footer>
+  <footer>رمز مشترک از دو رمز بلند و جداگانه ضعیف‌تر است. فقط از موبایلی استفاده کنید که در اختیار خودتان است. بعد از انتقال، حافظهٔ کپی را پاک کنید.</footer>
 </main>
 <script src="../node_modules/scrypt-js/scrypt.js"></script>
 <script src="panel-pin.js"></script>

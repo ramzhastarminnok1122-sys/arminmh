@@ -3,6 +3,7 @@ const express = require('express');
 const path = require('node:path');
 const { openStorage } = require('./backend/storage');
 const { Problem, check, permit, createLimiter, same } = require('./backend/common');
+const { deploymentSettings } = require('./backend/setup');
 const { providers } = require('./backend/providers');
 const { alerts } = require('./backend/alerts');
 const { sessions } = require('./backend/sessions');
@@ -16,6 +17,7 @@ const { version } = require('./package.json');
 const wrap = fn => (req, res, next) => Promise.resolve(fn(req,res)).catch(next);
 function createApp({ dir = path.join(__dirname,'data'), env = process.env, transport, now = Date.now } = {}) {
   const app = express();
+  env = deploymentSettings(env);
   const services = providers(env, transport);
   const limit = createLimiter(now);
   const db = openStorage(dir, env.REQUIRE_EXISTING_DATA === 'true', alerts({env, services, limit}));

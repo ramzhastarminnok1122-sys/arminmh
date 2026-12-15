@@ -32,24 +32,25 @@ function harness(t, { legacy, emptyConfig = false, alerts = false } = {}) {
   let time = Date.now(), app;
   const notices = [];
   const sms = new Map(), transactions = new Map();
-  const options = { smsFail:false, verifyFail:false };
+  const options = { smsFail:false, verifyFail:false, expectedServices:env };
   async function transport(url, request) {
+    const expected = options.expectedServices;
     assert.equal(request.method,'POST');
     if (url.startsWith('https://api.kavenegar.com/')) {
-      assert.ok(url === `https://api.kavenegar.com/v1/${encodeURIComponent(env.KAVENEGAR_API_KEY)}/verify/lookup.json`);
+      assert.ok(url === `https://api.kavenegar.com/v1/${encodeURIComponent(expected.KAVENEGAR_API_KEY)}/verify/lookup.json`);
       const form = new URLSearchParams(request.body);
-      if (alerts && form.get('template') === env.KAVENEGAR_ALERT_TEMPLATE) {
+      if (alerts && form.get('template') === expected.KAVENEGAR_ALERT_TEMPLATE) {
         notices.push(Object.fromEntries(form));
         return Response.json({return:{status:200},entries:[{status:1}]});
       }
-      assert.equal(form.get('template'),env.KAVENEGAR_TEMPLATE || 'chabahar-auth');
+      assert.equal(form.get('template'),expected.KAVENEGAR_TEMPLATE || 'chabahar-auth');
       if (options.smsFail) return Response.json({return:{status:401}});
       sms.set(form.get('receptor'),form.get('token'));
       return Response.json({ return:{status:200}, entries:[{status:1}] });
     }
     assert.ok(url.startsWith('https://gateway.zibal.ir/v1/'));
     const data = JSON.parse(request.body);
-    assert.equal(data.merchant,env.ZIBAL_MERCHANT);
+    assert.equal(data.merchant,expected.ZIBAL_MERCHANT);
     if (url.endsWith('/request')) {
       assert.ok(data.callbackUrl.startsWith(origin+'/api/zibal/return/'));
       const trackId = String(100001 + transactions.size);

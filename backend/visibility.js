@@ -14,6 +14,13 @@ function homeContent(raw) {
   for (const [section, sample] of Object.entries(defaults.homeContent)) {
     const o = { ...sample, ...pick(raw?.[section], Object.keys(sample)) };
     if (sample.items) o.items = Array.isArray(o.items) ? o.items.map(x => pick(x, Object.keys(sample.items[0]))) : sample.items;
+    if (section === 'hero') {
+      // Refresh only the shipped artwork, not uploaded images or other saved edits.
+      const builtIn = src => !src || /^\/assets\/images\/hero-(?:main-sign|sign-(?:mobile|desktop))\.webp(?:\?.*)?$/.test(src);
+      if (builtIn(o.bgDesktop) && builtIn(o.bgMobile) && /\?v=16$/.test(o.bgDesktop) &&
+          o.overlayColor === '#011542' && o.overlayOpacity === 24) o.overlayOpacity = sample.overlayOpacity;
+      for (const key of ['bgDesktop','bgMobile']) if (builtIn(o[key])) o[key] = sample[key];
+    }
     result[section] = o;
   }
   return result;
@@ -60,6 +67,8 @@ function project(db, session, services) {
   const state = {
     viewer: actor, __rev: db.__rev,
     availability: {
+      // The login screen can explain a missing setup without revealing any credentials.
+      smsConfigured: services.smsReady, paymentConfigured: services.paymentReady,
       online: db.technicians.filter(t => t.online && !t.disabled && t.digest).length,
       active: db.requests.filter(r => ['assigned','enroute','arrived'].includes(r.status)).length
     },

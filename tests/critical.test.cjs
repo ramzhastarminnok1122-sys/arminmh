@@ -13,7 +13,7 @@ function catalog(rows) {
 }
 test('fresh runtime has the full application and exactly 12 prices, no demo users or customer data',async t=>{
   const h = harness(t);const c = await h.client();
-  assert.equal((await h.raw('/api/health')).json().version,'18.7.1');
+  assert.equal((await h.raw('/api/health')).json().version,'18.7.2');
   assert.equal((await h.raw('/')).statusCode,200);
   catalog(c.state.batteries); catalog((await h.raw('/api/catalog')).json().batteries);
   for (const k of ['users','technicians','orders','requests','payments','messages','garage']) assert.deepEqual(h.db()[k],[]);
@@ -262,4 +262,72 @@ test('no default PIN, no short standard passwords, no PIN-only fallback when SMS
   await a.refresh();
   await a.call('auth/start', start, 503);
   assert.equal(a.state.viewer.role,'guest');
+});
+
+const makeCode = data => 'e1.' + Buffer.from(JSON.stringify(data)).toString('base64url');
+
+test('one private setting keeps existing provider variables when omitted; a shared phone still needs two SMS challenges', async t => {
+  const { hashPanelPin } = require(path.join(root,'backend/common.js'));
+  const pin = String(require('node:crypto').randomInt(1000000)).padStart(6,'0');
+  const h = harness(t);
+  const settings = { ADMIN_PHONE:phones.admin, OWNER_PHONE:phones.admin, ...await hashPanelPin(pin) };
+  h.env.EMDAD_SETUP = makeCode(settings);
+  h.restart();
+  const a = await h.client(), owner = await h.client(), guest = await h.client();
+  assert.equal(guest.state.availability.smsConfigured, true);
+  assert.equal(guest.state.availability.paymentConfigured, true);
+  assert.equal(guest.state.configured, undefined);
+  await a.login('admin','admin',pin);
+  const ownerStart = {role:'owner',phone:phones.admin,password:pin};
+  await owner.call('auth/start',ownerStart,429);
+  assert.equal(owner.state.viewer.role,'guest');
+  h.advance(61000);
+  await owner.login('owner','admin',pin);
+  await owner.act('settings',{patch:{status:'offline'}},403);
+  await a.act('settings',{patch:{EMDAD_SETUP:secret()}},403);
+  const outputs = JSON.stringify([a.state, owner.state, guest.state, h.db(), (await h.raw('/api/health')).json()]);
+  for (const privateValue of [h.env.EMDAD_SETUP,settings.ADMIN_PASSWORD_HASH,settings.OWNER_PASSWORD_HASH,h.env.KAVENEGAR_API_KEY,h.env.ZIBAL_MERCHANT]) {
+    assert.ok(!outputs.includes(privateValue));
+  }
+  delete h.env.ZIBAL_MERCHANT;
+  h.restart();
+  await guest.refresh();
+  assert.equal(guest.state.availability.paymentConfigured,false);
+  assert.equal(guest.state.availability.smsConfigured,true);
+});
+
+test('bad setup codes stop startup without revealing secrets or silently retaining earlier credentials', async t => {
+  const h = harness(t);
+  const {ADMIN_PHONE, OWNER_PHONE, ADMIN_PASSWORD_HASH, OWNER_PASSWORD_HASH} = h.env;
+  const settings = {ADMIN_PHONE, OWNER_PHONE, ADMIN_PASSWORD_HASH, OWNER_PASSWORD_HASH};
+  const before = h.db();
+  for (const bad of [secret(), 'e1.', 'e1.'+'x'.repeat(8193), makeCode(null), makeCode([]), makeCode({}),
+    ...[{ADMIN_PHONE:''},{OWNER_PHONE:[OWNER_PHONE]},{ADMIN_PASSWORD_HASH:'short'},{OWNER_PASSWORD_HASH:ADMIN_PASSWORD_HASH},{KAVENEGAR_API_KEY:' '},
+      {ZIBAL_MERCHANT:secret()},{ZIBAL_MERCHANT:'zibal',APP_ORIGIN:h.env.APP_ORIGIN},{APP_ORIGIN:'http://shop.example.test'},
+      {APP_ORIGIN:`https://${secret()}@shop.example.test`},{APP_ORIGIN:'https://shop.example.test/pay'},
+      {REQUIRE_EXISTING_DATA:'false'},{['__proto__']:{status:'active'}},{PIN:secret()}].map(patch => makeCode({...settings,...patch}))]) {
+    h.env.EMDAD_SETUP = bad;
+    assert.throws(h.restart, error => error.message === 'Invalid EMDAD_SETUP. Recreate it with the offline panel-pin.html file.');
+  }
+  assert.deepEqual(h.db(),before);
+});
+
+test('old sign paths refresh on existing disks; custom photos, titles and emergency line survive', async t => {
+  const old = { bgDesktop:'/assets/images/hero-sign-desktop.webp?v=16',bgMobile:'/assets/images/hero-sign-mobile.webp?v=16',
+    title:'متن دلخواه',overlayColor:'#011542',overlayOpacity:24 };
+  const h = harness(t,{ legacy:{__v:20, batteries:[], homeContent:{hero:old}} });
+  const admin = await h.client();
+  await admin.login('admin');
+  const hero = admin.state.homeContent.hero;
+  assert.equal(hero.bgDesktop,'/assets/images/hero-sign-desktop.webp?v=18.7.2');
+  assert.equal(hero.bgMobile,'/assets/images/hero-sign-mobile.webp?v=18.7.2');
+  assert.equal(hero.title,old.title);
+  assert.equal(hero.overlayOpacity,0);
+  const custom = {...hero,bgMobile:'/assets/images/hero-van.webp',overlayOpacity:18};
+  await admin.act('home',{item:{...admin.state.homeContent,hero:custom}});
+  await admin.act('settings',{patch:{emergencyPhone:phones.second}});
+  h.restart();
+  const guest = await h.client();
+  assert.deepEqual(guest.state.homeContent.hero,custom);
+  assert.equal(guest.state.settings.emergencyPhone,phones.second);
 });

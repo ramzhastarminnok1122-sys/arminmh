@@ -70,7 +70,7 @@ def inputs():
     names = ['server.js', 'liara.json', 'liara_nginx.conf', 'backend/defaults.json']
     names.extend('backend/' + name + '.js' for name in [
         'actions', 'alerts', 'common', 'gateway', 'hash-password', 'legacy', 'offline-credit',
-        'providers', 'records', 'reviews', 'sessions', 'storage', 'visibility'
+        'providers', 'records', 'reviews', 'sessions', 'setup', 'storage', 'visibility'
     ])
     dist = ROOT / 'dist'
     public = ['index.html','sw.js','registerSW.js','manifest.webmanifest','48183196.txt']
@@ -81,6 +81,10 @@ def inputs():
         require((dist / name).is_file(), 'Missing build asset ' + name)
     images = {str(p.relative_to(dist)) for p in (dist/'assets/images').glob('bat-*.webp')}
     require(images == {b['image'].lstrip('/') for b in seed['batteries']}, 'Check battery images')
+    for device in ['desktop', 'mobile']:
+        sign = Path(f'assets/images/hero-sign-{device}.webp')
+        require((dist / sign).is_file() and (dist / sign).read_bytes() == (ROOT / 'public' / sign).read_bytes(),
+                'Missing or stale home page sign: ' + device)
     for p in dist.rglob('*'):
         require(not p.is_symlink(), 'Symlink in output')
         if not p.is_file():
@@ -91,7 +95,7 @@ def inputs():
         if name.endswith('.js'):
             code = p.read_text(encoding='utf-8')
             for marker in ['/api/db','/api/sms','api.kavenegar.com','ZIBAL_MERCHANT','KAVENEGAR_API_KEY',
-                           'ADMIN_PASSWORD_HASH','OWNER_PASSWORD_HASH','adminPassword','chb#']:
+                           'ADMIN_PASSWORD_HASH','OWNER_PASSWORD_HASH','EMDAD_SETUP','adminPassword','chb#']:
                 require(marker not in code, 'Legacy API or server setting in the browser build: ' + marker)
         names.append('dist/' + name)
     files = {name: ROOT / name for name in names}
@@ -115,6 +119,7 @@ def main():
                 payload = offline_panel_page(path) if name == 'panel-pin.html' else path.read_bytes()
                 require(not re.search(rb'(?:s1|p1\.(?:admin|owner))\.[\w-]{43}\.[\w-]{86}', payload),
                         'Credential digest found in ' + name)
+                require(not re.search(rb'e1\.[\w-]{180,}', payload), 'Private setup code found in ' + name)
                 z.writestr(info, payload, compress_type=ZIP_DEFLATED, compresslevel=9)
         with ZipFile(tmp) as z:
             require(z.testzip() is None and z.namelist() == sorted(files), 'ZIP validation failed')

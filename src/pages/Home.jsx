@@ -3,9 +3,7 @@ import { Link } from 'react-router-dom';
 import { useStore } from '../lib/store';
 import { Btn, Icon, PhotoIcon, Reveal, SectionHead, Stars, Badge, isExternalUrl, normalizeExternalUrl } from '../components/ui';
 import { toFa, cn, telHref, bannerCtaText } from '../lib/utils';
-
-const DEFAULT_HERO_DESKTOP = '/assets/images/hero-sign-desktop.webp?v=16';
-const DEFAULT_HERO_MOBILE = '/assets/images/hero-sign-mobile.webp?v=16';
+import HeroSign from '../components/HeroSign';
 
 const SVC_PHOTOS = [
   '/assets/images/offer-free-install.webp',
@@ -193,37 +191,10 @@ export default function Home() {
   const galleryTop = (state.galleryItems || []).slice(0, 5);
   const AV = ['#1e6bff', '#0d9488', '#d97706', '#0284c7', '#dc2626', '#0a44c8'];
 
-  const desktopBg = hc.hero.bgDesktop || DEFAULT_HERO_DESKTOP;
-  const mobileBg = hc.hero.bgMobile || desktopBg || DEFAULT_HERO_MOBILE;
-  const overlayColor = hc.hero.overlayColor || '#011542';
-  const overlayAlpha = Math.min(0.92, Math.max(0.08, (hc.hero.overlayOpacity ?? 24) / 100));
-  const blurStyle = hc.hero.overlayBlur ? { filter: `blur(${hc.hero.overlayBlur}px)` } : undefined;
-
   return (
     <>
-      {/* ---------- Hero تمام‌صفحه دوحالته (دسکتاپ + موبایل متصل به پنل ادمین) ---------- */}
       <section className="hero hero-fullbleed-sign">
-        <div className="hero-bg">
-          <img
-            src={desktopBg}
-            alt="امداد باتری ایرانیان"
-            className="hero-media-desktop"
-            style={blurStyle}
-          />
-          <img
-            src={mobileBg}
-            alt="امداد باتری ایرانیان"
-            className="hero-media-mobile"
-            style={blurStyle}
-          />
-        </div>
-        <div
-          className="hero-sign-veil"
-          style={{
-            '--hero-ov-color': overlayColor,
-            '--hero-ov-alpha': overlayAlpha
-          }}
-        />
+        <HeroSign hero={hc.hero} phone={s.emergencyPhone} />
         <div className="container hero-in hero-in-royal">
           <div className="hero-floating-copy">
             <span className="hero-badge"><i className="dot" /> {hc.hero.badge}</span>

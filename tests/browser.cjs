@@ -2,7 +2,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { chromium } = require('playwright-core');
-const { root, harness, phones, origin } = require('./harness.cjs');
+const { root, harness, phones, origin, secret, order } = require('./harness.cjs');
 const { pathToFileURL } = require('node:url');
 const fs = require('node:fs');
 const path = require('node:path');
@@ -237,7 +237,6 @@ test('authenticated cart, stock, account receipt, staff dispatch and chat, revie
 });
 
 test('fresh navigation: public pages, receipt recovery after a session restart, pending bank inquiry and admin routes', {timeout:70000},async t=>{
-  const {order}=require('./harness.cjs');
   const h=harness(t);const {site,errors}=await createBrowser(t,h);
   const member=await h.client();await member.login();
   const o=await member.record('order',order());const tx=await member.pay('order',o.id,o.price);
@@ -260,9 +259,14 @@ test('fresh navigation: public pages, receipt recovery after a session restart, 
   assert.deepEqual(errors,[]);
 });
 
-test('offline PIN setup works without network or storage; admin and owner still need their own SMS', {timeout:45000}, async t=>{
-  const h = harness(t);
-  const { browser, site, errors } = await createBrowser(t, h);
+test('offline one-code setup: no network or storage; both SMS logins and payment from the same code', {timeout:45000}, async t=>{
+  const h = harness(t,{emptyConfig:true});
+  const { browser, site, errors } = await createBrowser(t,h);
+  const before = await site('unconfigured');
+  await before.goto('admin');
+  await before.page.locator('.login-services').waitFor();
+  assert.deepEqual(await before.page.locator('.login-services strong').allTextContents(),['تنظیم نشده','تنظیم نشده']);
+  await before.ctx.close();
   const pin = String(require('node:crypto').randomInt(100000)).padStart(6,'0');
   const persian = pin.replace(/\d/g, d => '۰۱۲۳۴۵۶۷۸۹'[d]);
   const page = await browser.newPage({offline:true, viewport:{width:390,height:844}});
@@ -277,35 +281,126 @@ test('offline PIN setup works without network or storage; admin and owner still 
     await page.fill('#confirm', second);
     await page.click('button[type=submit]');
   };
+  await page.click('#business');
+  assert.equal(await page.inputValue('#phone'),'09378330096');
+  await page.fill('#phone', phones.admin);
+  await page.locator('form summary').first().click();
+  await page.fill('#ownerPhone', phones.owner);
   await generate(pin.slice(1),pin.slice(1));
   assert.ok(await page.isVisible('#status.error'));
-  await generate(persian, '1'+pin.slice(1));
+  await generate(persian,'1'+pin.slice(1));
   assert.ok(await page.isVisible('#status.error'));
   assert.ok(await page.isHidden('#results'));
-  await generate(persian, pin);
+  h.options.expectedServices = { KAVENEGAR_API_KEY:secret(), KAVENEGAR_TEMPLATE:'example-login', ZIBAL_MERCHANT:secret() };
+  await page.fill('#sms',h.options.expectedServices.KAVENEGAR_API_KEY);
+  await page.locator('form summary').last().click();
+  await page.fill('#template',h.options.expectedServices.KAVENEGAR_TEMPLATE);
+  await page.fill('#merchant',h.options.expectedServices.ZIBAL_MERCHANT);
+  for (const badOrigin of ['', 'http://shop.example.test', origin+'/checkout']) {
+    await page.fill('#origin',badOrigin);
+    await generate(persian,pin);
+    assert.ok(await page.isVisible('#status.error'));
+    assert.ok(await page.isHidden('#results'));
+  }
+  await page.fill('#origin', origin+'/');
+  await generate(persian,pin);
   await page.locator('#results').waitFor({timeout:18000});
   assert.ok(await page.evaluate(() => !localStorage.length && !sessionStorage.length && !location.search && !location.hash));
-  for (const field of ['#pin','#confirm']) assert.ok(!(await page.inputValue(field)));
-  // Don't write even synthetic hashes to the host clipboard.
-  await page.evaluate(() => Object.defineProperty(navigator, 'clipboard', {
+  for (const field of ['#pin','#confirm','#phone','#ownerPhone','#sms','#template','#merchant','#origin']) assert.ok(!(await page.inputValue(field)));
+  // Never write even synthetic credentials to the host clipboard.
+  await page.evaluate(() => Object.defineProperty(navigator,'clipboard', {
     value: { writeText(value) { window.copied = value; } }
   }));
-  for (const role of ['admin','owner']) {
-    await page.click(`[data-copy=${role}]`);
-    h.env[`${role.toUpperCase()}_PASSWORD_HASH`] = await page.evaluate(() => window.copied);
-  }
+  const copied = async id => {
+    await page.click(`[data-copy=${id}]`);
+    return page.evaluate(() => window.copied);
+  };
+  assert.equal(await copied('setting'),'EMDAD_SETUP');
+  h.env.EMDAD_SETUP = await copied('setup');
+  const values = JSON.parse(Buffer.from(h.env.EMDAD_SETUP.slice(3),'base64url'));
+  assert.deepEqual(Object.keys(values).sort(),['ADMIN_PASSWORD_HASH','ADMIN_PHONE','APP_ORIGIN','KAVENEGAR_API_KEY','KAVENEGAR_TEMPLATE','OWNER_PASSWORD_HASH','OWNER_PHONE','ZIBAL_MERCHANT']);
+  assert.equal(await page.locator('#setup').getAttribute('type'),'password');
+  await page.click('#results summary');
+  for (const role of ['admin','owner']) assert.ok(await copied(role) === values[`${role.toUpperCase()}_PASSWORD_HASH`]);
   await page.click('#clear');
-  for (const field of ['#admin','#owner']) assert.ok(!(await page.inputValue(field)));
+  assert.ok(await page.isEnabled('button[type=submit]'));
+  assert.ok(await page.isHidden('#results'));
+  for (const field of ['#setup','#admin','#owner']) assert.ok(!(await page.inputValue(field)));
   await page.close();
   h.passwords.admin = pin;
   h.passwords.owner = persian;
   h.restart();
   assert.equal((await h.raw('/panel-pin.html')).statusCode,404);
   for (const role of ['admin','owner']) {
-    const client=await site('pin-'+role);
-    await client.goto(role);await client.login(role);
+    const client = await site('pin-'+role);
+    await client.goto(role);
+    await client.page.locator('.login-services').waitFor();
+    assert.deepEqual(await client.page.locator('.login-services strong').allTextContents(),['کلید وارد شده','اطلاعات وارد شده']);
+    await client.login(role);
     await client.page.locator('.'+role+'-shell').waitFor();
     assert.ok(h.sms.has(phones[role]));
   }
+  const guest = await h.client();
+  const item = await guest.record('order',order());
+  const {trackId} = await guest.pay('order',item.id,item.price);
+  await h.callback(trackId);
+  assert.equal(h.db().orders[0].paid,true);
+  assert.deepEqual(errors,[]);
+});
+
+test('homepage sign: correct call target, no cropping across the breakpoint, matching admin previews', {timeout:45000}, async t => {
+  const h = harness(t);
+  const {site,errors} = await createBrowser(t,h);
+  const hotline = '09378330096';
+  for (const isMobile of [true,false]) {
+    const screen = await site('sign', isMobile);
+    const p = screen.page;
+    await screen.goto('');
+    await p.locator('.hero-sign').waitFor();
+    for (const [width,height] of (isMobile ? [[390,844],[320,700],[640,910]] : [[1366,768],[641,900],[1920,1080]])) {
+      await p.setViewportSize({width,height});
+      const kind = width<=640 ? 'mobile' : 'desktop';
+      await p.waitForFunction(k => {
+        const image = document.querySelector('.sign-live img');
+        return image.complete && image.naturalWidth && image.currentSrc.includes(`hero-sign-${k}.webp`);
+      },kind);
+      await p.evaluate(() => document.fonts.ready);
+      const art = p.locator('.sign-live');
+      const link = art.locator('a:visible');
+      assert.equal(await link.count(),1);
+      assert.equal(await link.getAttribute('href'),'tel:'+hotline);
+      assert.equal(await link.textContent(),hotline);
+      assert.ok(await art.locator('img').evaluate(img => Math.abs(img.clientHeight - img.clientWidth * img.naturalHeight/img.naturalWidth)<1));
+      assert.ok(await link.evaluate(a => {
+        const box = a.getBoundingClientRect();
+        return document.elementFromPoint(box.x+box.width/2, box.y+box.height/2)?.closest('a') === a;
+      }));
+      await snap(p,`home-${width}`);
+    }
+    await screen.ctx.close();
+  }
+  const manager = await site('previews',false);
+  await manager.goto('admin');
+  await manager.login('admin');
+  await manager.goto('admin/home-content');
+  const previews = manager.page.locator('.admin-panel .hero-sign');
+  await previews.first().waitFor();
+  assert.equal(await previews.count(),2);
+  for (const layout of ['desktop','mobile']) {
+    const preview = manager.page.locator('.sign-preview-'+layout);
+    assert.equal(await preview.locator('a').getAttribute('href'),'tel:'+hotline);
+    assert.ok((await preview.locator('img').getAttribute('src')).includes('hero-sign-'+layout+'.webp'));
+  }
+  // The number printed on the downloadable sign must not override later admin edits.
+  await manager.goto('admin/phones');
+  await manager.page.locator('.admin-panel input').first().fill(phones.second);
+  const saved = manager.page.waitForResponse(r => r.url().endsWith('/api/actions') && r.ok());
+  await manager.button('ذخیره شماره‌ها').click();
+  await saved;
+  const viewer = await site('custom-line');
+  await viewer.goto('');
+  const updated = viewer.page.locator('.sign-live a:visible');
+  assert.equal(await updated.getAttribute('href'),'tel:'+phones.second);
+  assert.equal(await updated.textContent(),phones.second);
   assert.deepEqual(errors,[]);
 });

@@ -17,7 +17,8 @@ export default function Auth({ role = 'customer' }) {
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const isCustomer = role === 'customer';
-  const loginLabel = role === 'admin' || role === 'owner' ? 'رمز یا پین مدیریت' : 'رمز ورود';
+  const isManager = role === 'admin' || role === 'owner';
+  const loginLabel = isManager ? 'رمز یا پین مدیریت' : 'رمز ورود';
   const next = sp.get('next');
   const destination = isCustomer ? (/^\/(account|emergency|track|pay|batteries|reviews)(?:[/?]|$)/.test(next || '') ? next : '/account') : '/' + role;
   useEffect(() => {
@@ -80,6 +81,11 @@ export default function Auth({ role = 'customer' }) {
           <button type="button" disabled={wait>0 || busy} onClick={isCustomer ? start : change}>{wait ? `ارسال مجدد (${toFa(wait)})` : 'ارسال مجدد'}</button>
         </div>}
       </form>}
+      {isManager && !ticket && <aside className="login-services" aria-label="وضعیت پیامک و پرداخت">
+        <div>پیامک کاوه‌نگار <strong>{state.availability.smsConfigured ? 'کلید وارد شده' : 'تنظیم نشده'}</strong></div>
+        <div>درگاه زیبال <strong>{state.availability.paymentConfigured ? 'اطلاعات وارد شده' : 'تنظیم نشده'}</strong></div>
+        <small>این وضعیت فقط نشان می‌دهد اطلاعات وارد شده یا نه. برای اطمینان، پیامک و پرداخت را امتحان کنید.</small>
+      </aside>}
       <footer><Link to="/">بازگشت به خانه</Link><a href={telHref(state.settings.emergencyPhone)}>تماس فوری با امداد</a></footer>
     </section>
   </main>;
