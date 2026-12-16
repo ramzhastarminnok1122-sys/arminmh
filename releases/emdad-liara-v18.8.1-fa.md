@@ -1,5 +1,7 @@
 # یادداشت و راهنمای نسخهٔ ۱۸٫۸٫۱
 
+[دانلود مستقیم فایل ZIP از GitHub](https://github.com/ramzhastarminnok1122-sys/arminmh/raw/refs/tags/v18.8.1/releases/emdad-liara-v18.8.1.zip)
+
 ## تغییرات
 
 - عنوان پنل مدیریت به «پنل ادمین» تغییر کرد.
