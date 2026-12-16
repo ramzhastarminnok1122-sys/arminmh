@@ -1,11 +1,9 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { useStore, RANK } from '../lib/store';
+import { useStore } from '../lib/store';
 import { Btn, Icon, PhotoIcon, Reveal, SectionHead, Stars, Badge, isExternalUrl, normalizeExternalUrl } from '../components/ui';
-import { toFa, cn } from '../lib/utils';
-
-const DEFAULT_HERO_DESKTOP = '/assets/images/hero-sign-desktop.webp?v=16';
-const DEFAULT_HERO_MOBILE = '/assets/images/hero-sign-mobile.webp?v=16';
+import { toFa, cn, telHref, bannerCtaText } from '../lib/utils';
+import HeroSign from '../components/HeroSign';
 
 const SVC_PHOTOS = [
   '/assets/images/offer-free-install.webp',
@@ -20,7 +18,7 @@ const SVC_PHOTOS = [
 const DEFAULT_PERKS = [
   ['تست دیجیتال شارژ دینام قبل از تعویض', 'نصب استاندارد بدون ریست شدن ECU', 'پوشش ۲۴ ساعته شهری و جاده‌ای'],
   ['بازگشایی کارتن پلمپ در حضور مشتری', 'برگه گارانتی معتبر شرکتی و فاکتور رسمی', 'مقاوم در برابر گرما و رطوبت چابهار'],
-  ['موجودی کامل ۹۰ تا ۲۲۵ آمپر سنگین', 'اعزام سریع به محور ترانزیتی ریمدان', 'پشتیبانی کامیون، تریلی و لنج']
+  ['باتری سنگین ۲۲۵ آمپر کارپیل', 'اعزام سریع به محور ترانزیتی ریمدان', 'پشتیبانی کامیون، تریلی و لنج']
 ];
 
 const REVIEW_ROUTES = ['چابهار — مسیر تیس', 'منطقه آزاد چابهار', 'محور ترانزیتی مرز ریمدان'];
@@ -28,26 +26,16 @@ const REVIEW_ROUTES = ['چابهار — مسیر تیس', 'منطقه آزاد 
 /* نبض زنده امداد — آمار واقعی لحظه‌ای */
 function LivePulse() {
   const { state } = useStore();
-  const online = (state.technicians || []).filter((t) => t.online);
-  const active = (state.requests || []).filter((r) => RANK[r.status] >= 2 && RANK[r.status] < 5);
-  const todayDone = (state.requests || []).filter(
-    (r) => r.doneAt && new Date(r.doneAt).toDateString() === new Date().toDateString()
-  );
-  const avg = online.length
-    ? Math.max(12, Math.round(online.reduce((t, x) => t + (x.travel || 25), 0) / online.length / 6))
-    : 25;
-
+  const { online, active } = state.availability;
   return (
     <div className="container live-pulse-wrap">
       <div className="live-pulse">
         <span className="lp-dot" />
-        <span><b>وضعیت لحظه‌ای:</b> {toFa(online.length)} واحد سیار آماده اعزام</span>
+        <span><b>وضعیت لحظه‌ای:</b> {toFa(online)} واحد سیار آماده اعزام</span>
         <span className="lp-sep" />
-        <span>{toFa(active.length)} مأموریت در جریان</span>
+        <span>{toFa(active)} مأموریت در جریان</span>
         <span className="lp-sep" />
-        <span>امروز {toFa(todayDone.length)} خودرو سرویس شد</span>
-        <span className="lp-sep" />
-        <span>میانگین حضور ~{toFa(avg)} دقیقه</span>
+        <span>{state.settings.status === 'offline' ? 'پذیرش تلفنی' : 'پذیرش درخواست امداد'}</span>
       </div>
     </div>
   );
@@ -191,6 +179,16 @@ function PhotoOnlySlider({ slides }) {
   );
 }
 
+function HeroTitle({ title }) {
+  if (!/⚡\ufe0f?$/.test(title)) return <h1>{title}</h1>;
+  const phrase = title.replace(/\s*⚡\ufe0f?$/, '');
+  const splitAt = phrase.indexOf('؟') + 1;
+  return <h1>{splitAt > 0 && <>{phrase.slice(0, splitAt)}{' '}</>}
+    <span>{phrase.slice(splitAt).trim()}{'\u00a0'}<em>⚡</em></span>
+  </h1>;
+}
+
+
 export default function Home() {
   const { state } = useStore();
   const hc = state.homeContent;
@@ -203,41 +201,14 @@ export default function Home() {
   const galleryTop = (state.galleryItems || []).slice(0, 5);
   const AV = ['#1e6bff', '#0d9488', '#d97706', '#0284c7', '#dc2626', '#0a44c8'];
 
-  const desktopBg = hc.hero.bgDesktop || DEFAULT_HERO_DESKTOP;
-  const mobileBg = hc.hero.bgMobile || desktopBg || DEFAULT_HERO_MOBILE;
-  const overlayColor = hc.hero.overlayColor || '#011542';
-  const overlayAlpha = Math.min(0.92, Math.max(0.08, (hc.hero.overlayOpacity ?? 24) / 100));
-  const blurStyle = hc.hero.overlayBlur ? { filter: `blur(${hc.hero.overlayBlur}px)` } : undefined;
-
   return (
     <>
-      {/* ---------- Hero تمام‌صفحه دوحالته (دسکتاپ + موبایل متصل به پنل ادمین) ---------- */}
       <section className="hero hero-fullbleed-sign">
-        <div className="hero-bg">
-          <img
-            src={desktopBg}
-            alt="امداد باتری ایرانیان"
-            className="hero-media-desktop"
-            style={blurStyle}
-          />
-          <img
-            src={mobileBg}
-            alt="امداد باتری ایرانیان"
-            className="hero-media-mobile"
-            style={blurStyle}
-          />
-        </div>
-        <div
-          className="hero-sign-veil"
-          style={{
-            '--hero-ov-color': overlayColor,
-            '--hero-ov-alpha': overlayAlpha
-          }}
-        />
-        <div className="container hero-in hero-in-royal">
+        <HeroSign hero={hc.hero} phone={s.emergencyPhone} />
+        <div className="hero-in hero-in-royal">
           <div className="hero-floating-copy">
             <span className="hero-badge"><i className="dot" /> {hc.hero.badge}</span>
-            <h1>{hc.hero.title}</h1>
+            <HeroTitle title={hc.hero.title} />
             <p className="hero-sub">{hc.hero.subtitle}</p>
             <div className="hero-cta">
               <Btn to="/emergency" variant="red" size="lg" icon="bolt">{hc.hero.cta1}</Btn>
@@ -257,7 +228,6 @@ export default function Home() {
       {/* ---------- بخش ۱: نوار وضعیت، اعتماد، آمار و اسلایدر تمام‌عکس (پس‌زمینه روشن مشبک مهندسی) ---------- */}
       <div className="sec-bg-light-grid">
         <LivePulse />
-
         {hc.trust.enabled !== false && (
           <div className="container trust-strip">
             <div className="trust-grid">
@@ -341,13 +311,13 @@ export default function Home() {
             />
             {banner && (
               <Reveal className="banner-hero" style={{ marginBottom: 28 }}>
-                <img src={banner.imageDesktop} alt={banner.title} loading="lazy" />
+                <picture><source media="(max-width: 640px)" srcSet={banner.imageMobile || banner.imageDesktop} /><img src={banner.imageDesktop} alt={banner.title} loading="lazy" /></picture>
                 <div className="banner-ov">
                   <div>
                     <h3>{banner.title}</h3>
                     <p>{banner.subtitle}</p>
                   </div>
-                  <Btn to={banner.link || '/batteries'} variant="yellow" iconEnd="chevron">مشاهده فروشگاه</Btn>
+                  <Btn to={banner.link || '/batteries'} variant="yellow" iconEnd="chevron">{bannerCtaText(banner.link, banner.ctaText)}</Btn>
                 </div>
               </Reveal>
             )}
@@ -461,7 +431,7 @@ export default function Home() {
                 <div>
                   <h2>{hc.cta.title}</h2>
                   <p>{hc.cta.desc}</p>
-                  <a className="cta-phone" href={`tel:${s.emergencyPhone.replace(/\s/g, '')}`} style={{ marginTop: 14 }}>
+                  <a className="cta-phone" href={telHref(s.emergencyPhone)} style={{ marginTop: 14 }}>
                     <small>خط مستقیم امداد — {s.hours}</small>
                     <b>{toFa(s.emergencyPhone)} <Icon name="phone" size={19} /></b>
                   </a>

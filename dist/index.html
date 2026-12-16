@@ -3,39 +3,50 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-    <meta name="theme-color" content="#0a1226" />
-    <meta name="mobile-web-app-capable" content="yes" />
-    <meta name="apple-mobile-web-app-capable" content="yes" />
-    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-    <meta name="apple-mobile-web-app-title" content="امداد باتری ایرانیان" />
-    <meta name="description" content="امداد باتری ایرانیان — خدمات شبانه‌روزی باتری در چابهار، کنارک، منطقه آزاد و مرز ریمدان؛ اعزام فوری زیر ۲۰ دقیقه، ارسال و نصب رایگان باتری سبک و سنگین با گارانتی معتبر شرکتی." />
-    <link rel="manifest" href="/manifest.webmanifest" />
-    <link rel="icon" type="image/png" href="/assets/images/speed-dial-icon.png" />
-    <link rel="apple-touch-icon" href="/assets/images/speed-dial-icon.png" />
+    <meta name="theme-color" content="#081630" />
+    <meta name="description" content="امداد باتری ایرانیان — خدمات شبانه‌روزی باتری در چابهار، کنارک، منطقه آزاد و مرز ریمدان؛ ثبت درخواست امداد، ارسال و نصب رایگان باتری سبک و سنگین با گارانتی معتبر شرکتی." />
     <title>امداد باتری ایرانیان | امداد باتری شبانه‌روزی و ارسال رایگان در محل</title>
     <style>
       html, body { background-color: #f4f6fa; color: #0b101b; margin: 0; padding: 0; }
       .slide-corner-cta { display: none !important; }
+      #launch:not([hidden]){display:grid;place-items:center;position:fixed;inset:0;z-index:2147483646;overflow:auto;background:radial-gradient(ellipse at 50% 28%,#133770,#081630 65%);text-align:center;color:#fff;font:16px/1.85 Vazirmatn,Tahoma,sans-serif;padding:24px}
+      #launch>div{width:100%;max-width:328px}#launch svg{display:block;margin:0 auto 15px;filter:drop-shadow(0 8px 22px #0b122ebb)}
+      #launch strong{font-size:1.4rem;font-weight:900}#launch b{color:#ffcf54}#launch p{color:#ccdaee;font-size:.94rem;margin:8px 0 22px}
+      #launch .bar{height:4px;width:160px;background:#fff2;border-radius:8px;margin:auto;overflow:hidden}
+      #launch .bar:before{content:'';display:block;height:100%;width:48%;background:#ffcb33;border-radius:inherit;animation:charge 1.2s ease-in-out infinite alternate}
+      #launch .help{display:none;margin-top:18px}#launch.failed .opening{display:none}#launch.failed .help{display:block}
+      #launch a{display:block;background:#ffcb36;color:#081630;font-weight:800;margin-top:12px;border-radius:15px;text-decoration:none;padding:12px}
+      #launch #try-again{background:#ffffff0d;color:white;border:1px solid #597197}
+      @keyframes charge{to{transform:translateX(-110%)}}
+      @media(prefers-reduced-motion:reduce){#launch .bar:before{animation:none;width:100%}}
     </style>
-    <script>
-      (function(){
-        try {
-          if (window.caches && localStorage.getItem('chb_sw_purged') !== '18') {
-            localStorage.setItem('chb_sw_purged', '18');
-            caches.keys().then(function(ks){
-              ks.forEach(function(k){ caches.delete(k); });
-            });
-          }
-        } catch(e){}
-      })();
-    </script>
-    <script src="/registerSW.js?v=18.0" defer></script>
-    <script type="module" crossorigin src="/assets/index-B82wriw-.js"></script>
-    <link rel="modulepreload" crossorigin href="/assets/vendor-BKIn0j1s.js">
-    <link rel="modulepreload" crossorigin href="/assets/map-QksqE5e-.js">
-    <link rel="stylesheet" crossorigin href="/assets/index-CpPmbEm5.css">
+    <script type="module" crossorigin src="/assets/index-XvGask_e.js"></script>
+    <link rel="modulepreload" crossorigin href="/assets/vendor-Cs43LYlP.js">
+    <link rel="stylesheet" crossorigin href="/assets/index-CDLNrPp1.css">
   </head>
   <body>
+    <div id="launch" role="status" aria-live="polite">
+      <div>
+        <svg width="96" height="96" viewBox="0 0 128 128" aria-hidden="true">
+          <g fill="#ffcd38">
+            <rect x="31" y="22" width="19" height="13" rx="3"/><rect x="78" y="22" width="19" height="13" rx="3"/>
+            <rect x="20" y="37" width="88" height="61" rx="9" stroke="#ffcd38" fill="none" stroke-width="10"/>
+            <rect x="30" y="46" width="68" height="43" rx="4"/>
+          </g>
+          <path d="M73 35 43 70h19l-8 25 31-37H66Z" fill="#081630"/>
+          <path d="M35 54h10m37 26h11m-5.5-5.5v11" stroke="#081630" stroke-width="3" stroke-linecap="round"/>
+        </svg>
+        <strong>امداد باتری ایرانیان</strong>
+        <p class="opening">در حال اتصال به مرکز امداد…</p>
+        <div class="opening bar"></div>
+        <div class="help">
+          <b>ارتباط با مرکز برقرار نیست</b>
+          <p>برای امداد فوری تماس بگیرید. پس از اتصال، قبل از ثبت یا پرداخت دوباره، وضعیت را بررسی کنید.</p>
+          <a id="urgent" href="tel:09378330096">تماس فوری با امداد</a>
+          <a id="try-again" href="">تلاش دوباره</a>
+        </div>
+      </div>
+    </div>
     <div id="root"></div>
   </body>
 </html>

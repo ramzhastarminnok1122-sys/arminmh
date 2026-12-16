@@ -15,7 +15,6 @@ const VALUES = [
 export default function About() {
   const { state } = useStore();
   const s = state.settings;
-  const techs = (state.technicians || []).filter((t) => t.online);
 
   return (
     <div className="page">
@@ -57,9 +56,9 @@ export default function About() {
 
         <Reveal className="cta-band">
           <div>
-            <h2>تیم آماده — همین حالا آنلاین‌اند</h2>
+            <h2>هماهنگی با تیم امداد</h2>
             <p style={{ marginTop: 8 }}>
-              {techs.map((t) => t.name).join(' • ')} و بقیه همکاران، در شیفت شبانه‌روز آماده اعزام هستند.
+              {toFa(state.availability.online)} واحد آنلاین است. برای هماهنگی زمان رسیدن با خط امداد تماس بگیرید.
             </p>
           </div>
           <div className="cta-band-actions">

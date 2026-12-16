@@ -14,6 +14,40 @@ export const normPhone = (p) => {
   return raw;
 };
 
+export function bannerCtaText(link, customText) {
+  const custom = String(customText || '').trim();
+  if (custom) return custom;
+  const path = String(link || '/batteries').split(/[?#]/)[0].replace(/\/+$/, '') || '/';
+  const labels = {
+    '/': 'مشاهده صفحه اصلی',
+    '/batteries': 'مشاهده فروشگاه',
+    '/offers': 'مشاهده مزایا',
+    '/account': 'ورود به حساب',
+    '/faq': 'سوالات متداول',
+    '/services': 'مشاهده خدمات',
+    '/areas': 'مناطق تحت پوشش',
+    '/contact': 'تماس با ما',
+    '/emergency': 'درخواست امداد'
+  };
+  return labels[path] || (/^https?:/i.test(path) ? 'مشاهده جزئیات' : 'مشاهده صفحه');
+}
+
+export const telHref = (p) => {
+  const en = toEn(String(p || '')).trim();
+  const plus = en.startsWith('+') ? '+' : '';
+  const digits = en.replace(/\D/g, '');
+  return digits ? `tel:${plus}${digits}` : 'tel:09378330096';
+};
+
+export const waHref = (p) => {
+  let digits = toEn(String(p || '')).replace(/\D/g, '');
+  if (!digits) return 'https://wa.me/989378330096';
+  if (digits.startsWith('0098')) digits = '98' + digits.slice(4);
+  else if (digits.startsWith('0')) digits = '98' + digits.slice(1);
+  else if (!digits.startsWith('98') && digits.length === 10 && digits.startsWith('9')) digits = '98' + digits;
+  return `https://wa.me/${digits}`;
+};
+
 const VALID_IR_PREFIXES = new Set([
   '0910','0911','0912','0913','0914','0915','0916','0917','0918','0919',
   '0990','0991','0992','0993','0994','0996',
@@ -36,14 +70,18 @@ export function isMobile(p) {
 }
 
 export const uid = () => Math.random().toString(36).slice(2, 10);
-export const reqCode = () => 'CHB-' + Math.floor(100000 + Math.random() * 900000);
 
 const dtf = new Intl.DateTimeFormat('fa-IR', { dateStyle: 'short', timeStyle: 'short' });
 const dfOnly = new Intl.DateTimeFormat('fa-IR', { dateStyle: 'medium' });
 const dayFmt = new Intl.DateTimeFormat('fa-IR', { weekday: 'short', day: 'numeric', month: 'short' });
-export const dt = (ts) => dtf.format(new Date(ts));
-export const dOnly = (ts) => dfOnly.format(new Date(ts));
-export const dayLabel = (ts) => dayFmt.format(new Date(ts));
+// Seed media and older records can legitimately have no timestamp.
+function showDate(formatter, ts) {
+  const date = new Date(ts);
+  return ts != null && Number.isFinite(date.getTime()) ? formatter.format(date) : '—';
+}
+export const dt = (ts) => showDate(dtf, ts);
+export const dOnly = (ts) => showDate(dfOnly, ts);
+export const dayLabel = (ts) => showDate(dayFmt, ts);
 export const isToday = (ts) => dOnly(ts) === dOnly(Date.now());
 
 export const ago = (ts) => {
@@ -105,7 +143,6 @@ export function declError(t) {
   return null;
 }
 
-export const hashPw = (p) => btoa(unescape(encodeURIComponent('chb#' + p))).split('').reverse().join('');
 
 export function phoneError(p) {
   const t = normPhone(p);
@@ -148,7 +185,8 @@ export function normalizeObfuscatedText(text) {
 
 export function checkReviewProfanity(text) {
   const raw = String(text || '').trim();
-  const squashed = normalizeObfuscatedText(raw);
+  const sanitizedRaw = raw.replace(/اسکله(?:‌?ها|‌?ای)?/g, ' ');
+  const squashed = normalizeObfuscatedText(sanitizedRaw);
   for (const w of PROFANITY_LIST_FA) {
     const cw = normalizeObfuscatedText(w);
     if (cw && squashed.includes(cw)) {
@@ -202,7 +240,7 @@ export const VEHICLE_DB = {
 
 export const BRAND_GROUPS = [
   { label: 'سواری، شاسی و وانت', items: ['پراید', 'تیبا', 'کوییک', 'ساینا', 'پژو', 'سمند', 'دنا', 'تارا', 'رانا', 'شاهین', 'تویوتا', 'هیوندای', 'کیا', 'نیسان', 'مزدا', 'ام‌وی‌ام', 'جک', 'وانت'] },
-  { label: 'سنگین، تریلی و شناور (تا شعاع ۱۵۰ کیلومتر و مرز ریمدان)', items: ['کامیون بنز', 'ولوو', 'اسکانیا', 'داف / رنو', 'تریلی / کشنده', 'خاور', 'ایسوزو', 'فوتون', 'لنج و شناور', 'ماشین‌آلات راه‌سازی', 'سایر'] }
+  { label: 'سنگین، تریلی و شناور', items: ['کامیون بنز', 'ولوو', 'اسکانیا', 'داف / رنو', 'تریلی / کشنده', 'خاور', 'ایسوزو', 'فوتون', 'لنج و شناور', 'ماشین‌آلات راه‌سازی', 'سایر'] }
 ];
 
 export function aiCheckVehicle({ brand, model, year }) {
@@ -243,9 +281,9 @@ export function aiCheckVehicle({ brand, model, year }) {
 /* ================= باشگاه مشتریان ================= */
 
 export const LOYALTY_TIERS = [
-  { name: 'برنزی', min: 0, disc: 0, color: '#c47a3d', bg: 'rgba(196,122,61,.13)' },
-  { name: 'نقره‌ای', min: 80, disc: 3, color: '#7c8aa0', bg: 'rgba(124,138,160,.14)' },
-  { name: 'طلایی', min: 200, disc: 7, color: '#c99a10', bg: 'rgba(217,165,20,.15)' }
+  { name: 'برنزی', min: 0, color: '#c47a3d', bg: 'rgba(196,122,61,.13)' },
+  { name: 'نقره‌ای', min: 80, color: '#7c8aa0', bg: 'rgba(124,138,160,.14)' },
+  { name: 'طلایی', min: 200, color: '#c99a10', bg: 'rgba(217,165,20,.15)' }
 ];
 
 export function loyaltyOf(state, phone) {
@@ -258,22 +296,13 @@ export function loyaltyOf(state, phone) {
   LOYALTY_TIERS.forEach((t, i) => { if (points >= t.min) ti = i; });
   const next = LOYALTY_TIERS[ti + 1] || null;
   return {
-    points, tier: LOYALTY_TIERS[ti], next, discount: LOYALTY_TIERS[ti].disc,
+    points, tier: LOYALTY_TIERS[ti], next,
     progress: next ? Math.min(100, Math.round(((points - LOYALTY_TIERS[ti].min) / (next.min - LOYALTY_TIERS[ti].min)) * 100)) : 100
   };
 }
 
 /* ================= بررسی هوشمند موقعیت جغرافیایی چابهار تا مرز ریمدان ================= */
-const SERVICE_HUBS = [
-  { name: 'شهر چابهار', lat: 25.2919, lng: 60.6430 },
-  { name: 'منطقه آزاد چابهار', lat: 25.3282, lng: 60.6214 },
-  { name: 'تیس و اسکله‌ها', lat: 25.3585, lng: 60.6231 },
-  { name: 'بندر کنارک', lat: 25.3604, lng: 60.3995 },
-  { name: 'نوبندیان و دشتیاری', lat: 25.4680, lng: 61.1250 },
-  { name: 'مرز ریمدان', lat: 25.3986, lng: 61.5392 }
-];
-
-function haversineKm(lat1, lon1, lat2, lon2) {
+export function haversineKm(lat1, lon1, lat2, lon2) {
   const R = 6371;
   const dLat = ((lat2 - lat1) * Math.PI) / 180;
   const dLon = ((lon2 - lon1) * Math.PI) / 180;
@@ -283,14 +312,46 @@ function haversineKm(lat1, lon1, lat2, lon2) {
   return 2 * R * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
 }
 
+export function detectPinAddressConflict(desc = '', point = null) {
+  if (!point || point.lat == null || point.lng == null) return null;
+  const lat = Number(point.lat);
+  const lng = Number(point.lng);
+  if (!Number.isFinite(lat) || !Number.isFinite(lng) || lat <= 10) return null;
+
+  const t = String(desc || '').trim();
+  if (!t) return null;
+  const distKonarak = haversineKm(lat, lng, 25.3604, 60.3995);
+  const distRimdan = haversineKm(lat, lng, 25.3986, 61.5392);
+  const distChabahar = Math.min(
+    haversineKm(lat, lng, 25.2919, 60.6430),
+    haversineKm(lat, lng, 25.3282, 60.6214),
+    haversineKm(lat, lng, 25.3585, 60.6231)
+  );
+
+  const mentionsKonarak = t.includes('کنارک') && !t.includes('چابهار به کنارک') && !t.includes('محور تیس به کنارک');
+  const mentionsRimdan = t.includes('ریمدان') && !t.includes('چابهار به') && !t.includes('مسیر ریمدان') && !t.includes('محور ترانزیتی چابهار');
+  const mentionsChabaharOnly = (t.includes('بلوار امام') || t.includes('مرکز شهر چابهار')) && !t.includes('کنارک') && !t.includes('ریمدان');
+
+  if (mentionsKonarak && distKonarak > 15 && distChabahar < distKonarak) {
+    return 'متن آدرس «کنارک» است اما پین نقشه روی نقطه دیگری قرار دارد؛ لطفاً نقطه کنارک را روی نقشه انتخاب کنید یا پین قبلی را پاک کنید.';
+  }
+  if (mentionsRimdan && distRimdan > 35 && distChabahar < 25) {
+    return 'متن آدرس «ریمدان» است اما پین نقشه هنوز روی چابهار قرار دارد؛ لطفاً نقطه جدید را روی نقشه انتخاب کنید یا پین قبلی را پاک کنید.';
+  }
+  if (mentionsChabaharOnly && distChabahar > 22) {
+    return 'متن آدرس با نقطه انتخاب‌شده روی نقشه هم‌خوانی ندارد؛ لطفاً نقطه روی نقشه را اصلاح یا حذف کنید.';
+  }
+  return null;
+}
+
 const ADDR_KW = ['بلوار', 'خیابان', 'کوچه', 'میدان', 'جاده', 'شهرک', 'فلکه', 'پمپ', 'جنب', 'نبش', 'چابهار', 'منطقه آزاد', 'کنارک', 'تیس', 'ریمدان', 'مرز', 'اسکله', 'کمربندی', 'بریدگی', 'دشتیاری', 'نگور'];
 
 export function aiCheckLocation({ desc = '', point = null }) {
   const flags = [];
   let score = 0;
   const text = (desc || '').trim();
-  const hasRealCoords = Boolean(point && point.lat && point.lng);
-  if (hasRealCoords || point) score += 50;
+  const hasRealCoords = Boolean(point && point.lat != null && point.lng != null && Number(point.lat) > 10);
+  if (hasRealCoords) score += 50;
   else flags.push('نقطه دقیق روی نقشه علامت‌گذاری نشده است');
 
   if (ADDR_KW.some((k) => text.includes(k))) score += 30;
@@ -299,21 +360,16 @@ export function aiCheckLocation({ desc = '', point = null }) {
   if (text.length >= 12) score += 20;
   else flags.push('توضیح آدرس کوتاه است');
 
-  let nearest = null;
-  let minKm = Infinity;
   if (hasRealCoords) {
-    for (const h of SERVICE_HUBS) {
-      const km = haversineKm(point.lat, point.lng, h.lat, h.lng);
-      if (km < minKm) { minKm = km; nearest = h; }
-    }
-    if (minKm > 160) {
-      flags.push('موقعیت خارج از شعاع ۱۵۰ کیلومتری چابهار و مرز ریمدان به نظر می‌رسد — هماهنگی تلفنی انجام می‌شود');
+    const conflict = detectPinAddressConflict(text, point);
+    if (conflict) {
+      score = Math.min(score, 35);
+      flags.push(conflict);
     }
   }
 
   return {
     confidence: clamp(score, 15, 99),
-    area: nearest ? `${nearest.name} (~${toFa(Math.max(1, Math.round(minKm)))} کیلومتر)` : null,
     ok: score >= 60,
     flags
   };
@@ -341,8 +397,9 @@ export function compressImage(file, maxW = 1000, q = 0.72) {
 }
 
 export const getBestTech = (state) => {
-  const techs = (state.technicians || []).filter((t) => t.online && t.phone);
-  if (techs.length === 0) return (state.technicians || [])[0] || null;
+  const list = Array.isArray(state) ? state : (state?.technicians || []);
+  const techs = list.filter((t) => t.online);
+  if (techs.length === 0) return null;
   if (techs.length === 1) return techs[0];
 
   const counts = {};
@@ -353,7 +410,7 @@ export const getBestTech = (state) => {
     if (r.technicianId && counts[r.technicianId] !== undefined) counts[r.technicianId]++;
   });
 
-  const activeOrders = (state.orders || []).filter((o) => o.status === 'paid' || o.status === 'ارسال شد' || o.status === 'پرداخت شد — در حال آماده‌سازی');
+  const activeOrders = (state.orders || []).filter((o) => o.paid === true || !!o.paymentRef || !!o.paidAt || (state.payments || []).some((p) => p.kind === 'order' && p.refId === o.id && p.status === 'approved'));
   activeOrders.forEach((o) => {
     if (o.technicianId && counts[o.technicianId] !== undefined) counts[o.technicianId]++;
   });

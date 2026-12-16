@@ -1,8 +1,7 @@
-import React, { createContext, useContext, useEffect, useMemo, useState } from 'react';
-import { seed } from './seed';
-import { uid } from './utils';
+import React, { createContext, useContext, useEffect, useLayoutEffect, useMemo, useState, useSyncExternalStore } from 'react';
+import { uid, telHref } from './utils';
+import { currentState, subscribe, refreshState, customer, post } from './api';
 
-const KEY = 'chb_store_v18';
 const CART_KEY = 'chb_battery_box_v1';
 const Ctx = createContext(null);
 
@@ -14,415 +13,111 @@ export const LABEL = {
   approved: 'تایید و پرداخت شد'
 };
 
-const LEGACY_BATTERY_IDS = new Set(['bt1', 'bt2', 'bt3', 'bt4', 'bt5', 'bt6', 'bt7', 'bt8']);
-const LEGACY_OFFER_CODES = new Set(['CHB15', 'FREEINSTALL', 'SAFAR30']);
-
-function deepMerge(target, source) {
-  if (typeof target !== 'object' || target === null) return source;
-  if (typeof source !== 'object' || source === null) return target;
-  if (Array.isArray(target) || Array.isArray(source)) return source;
-
-  const out = { ...target };
-  for (const key of Object.keys(source)) {
-    if (source[key] !== undefined) {
-      if (typeof source[key] === 'object' && source[key] !== null && !Array.isArray(source[key])) {
-        out[key] = deepMerge(target[key] || {}, source[key]);
-      } else {
-        out[key] = source[key];
-      }
-    }
-  }
-  return out;
+// Foreground jobs and staff keep their short refresh interval. An idle home
+// screen only checks the revision occasionally, and never when in the background.
+function needsLiveUpdates(state) {
+  return state && (['admin','owner','tech'].includes(state.viewer.role) || state.pending.length > 0 ||
+    state.requests.some(r => !r.report && !['done','approved','cancelled'].includes(r.status)) ||
+    state.orders.some(o => o.paid && !o.deliveredAt));
 }
-
-const LEGACY_ASSET_MAP = {
-  '/assets/speed-dial-icon.webp': '/assets/images/speed-dial-icon.png',
-  '/assets/speed-dial-icon.png': '/assets/images/speed-dial-icon.png',
-  '/assets/images/speed-dial-icon.webp': '/assets/images/speed-dial-icon.png',
-  '/assets/images/banner-sale.webp': '/assets/images/slide-azar-carpile.webp',
-  '/assets/images/banner-install.webp': '/assets/images/slide-geran-nakharid.webp',
-  '/assets/images/offer-1.webp': '/assets/images/offer-free-install.webp',
-  '/assets/images/box-60.webp': '/assets/images/offer-boxes-lineup.webp',
-  '/assets/images/box-200.webp': '/assets/images/offer-heavy-rimdan.webp',
-  '/assets/images/box-100.webp': '/assets/images/gallery-heavy-boxes.webp',
-  '/assets/images/gallery-inventory.webp': '/assets/images/gallery-warehouse-stacks.webp',
-  '/assets/images/gallery-service.webp': '/assets/images/gallery-counter-shelves.webp'
-};
-
-function fixImgPath(p) {
-  if (!p || typeof p !== 'string') return p;
-  if (LEGACY_ASSET_MAP[p]) return LEGACY_ASSET_MAP[p];
-  if (p.startsWith('/assets/') && !p.startsWith('/assets/images/')) {
-    return '/assets/images/' + p.slice('/assets/'.length);
-  }
-  return p;
-}
-
-function migrate(s) {
-  const base = seed();
-  if (!s || typeof s !== 'object') return base;
-
-  const ver = Number(s.__v) || 0;
-  const state = deepMerge(base, s);
-
-  if (ver < 8) {
-    // ارتقا به نسخه ۸: یکپارچه‌سازی مسیر تصاویر در /assets/images/ با حفظ قیمت‌ها و سفارش‌های مشتریان
-    const baseMap = new Map(base.batteries.map((b) => [b.id, b]));
-    const existingMap = new Map(
-      (s.batteries || [])
-        .filter((b) => b && b.id && !LEGACY_BATTERY_IDS.has(b.id))
-        .map((b) => [b.id, b])
-    );
-
-    const mergedBase = base.batteries.map((bb) => {
-      const prev = existingMap.get(bb.id);
-      if (!prev) return bb;
-      const isCustomDataUrl = typeof prev.image === 'string' && prev.image.startsWith('data:');
-      return {
-        ...bb,
-        price: Number(prev.price) > 0 ? prev.price : bb.price,
-        oldPrice: prev.oldPrice ?? null,
-        stock: prev.stock || bb.stock,
-        active: prev.active !== false,
-        type: '',
-        model: bb.model,
-        image: isCustomDataUrl ? prev.image : bb.image
-      };
-    });
-
-    const customExtras = (s.batteries || [])
-      .filter((b) => b && b.id && !LEGACY_BATTERY_IDS.has(b.id) && !baseMap.has(b.id))
-      .map((b) => ({ ...b, image: fixImgPath(b.image) }));
-    state.batteries = [...mergedBase, ...customExtras];
-
-    state.homeContent = {
-      ...base.homeContent,
-      ...(s.homeContent || {}),
-      hero: {
-        ...base.homeContent.hero,
-        ...(s.homeContent?.hero || {}),
-        heroMode: 'image',
-        bgDesktop: base.homeContent.hero.bgDesktop,
-        bgMobile: base.homeContent.hero.bgMobile,
-        overlayColor: '#050d24',
-        overlayOpacity: 58,
-        overlayBlur: 0,
-        badge: base.homeContent.hero.badge,
-        subtitle: base.homeContent.hero.subtitle
-      }
-    };
-
-    state.settings.emergencyPhone = base.settings.emergencyPhone;
-    state.settings.whatsapp = base.settings.whatsapp;
-    state.settings.officePhone = base.settings.officePhone;
-    state.settings.instagram = base.settings.instagram;
-    state.settings.address = base.settings.address;
-    state.settings.tagline = base.settings.tagline;
-    state.settings.aboutShort = base.settings.aboutShort;
-    state.settings.speedDialIcon = (!s.settings?.speedDialIcon || !s.settings.speedDialIcon.startsWith('data:'))
-      ? base.settings.speedDialIcon
-      : s.settings.speedDialIcon;
-    state.settings.aiConfig = { ...base.settings.aiConfig, ...(s.settings?.aiConfig || {}) };
-
-    state.areas = base.areas;
-    state.banners = base.banners;
-    state.slides = base.slides;
-    state.faqs = base.faqs;
-    state.galleryCats = base.galleryCats;
-    state.galleryItems = base.galleryItems;
-    state.media = base.media;
-    state.offers = base.offers;
-  }
-
-  if (ver < 9) {
-    if (!state.homeContent) state.homeContent = base.homeContent;
-    const curBg = state.homeContent.hero?.bgDesktop;
-    if (!curBg || curBg === '/assets/images/hero-main-sign.webp' || curBg === '/assets/hero-main-sign.webp') {
-      state.homeContent.hero = {
-        ...base.homeContent.hero,
-        ...(state.homeContent.hero || {}),
-        heroMode: 'image',
-        bgDesktop: base.homeContent.hero.bgDesktop,
-        bgMobile: base.homeContent.hero.bgMobile,
-        overlayColor: '#060e24',
-        overlayOpacity: 32,
-        overlayBlur: 0,
-        cta2: base.homeContent.hero.cta2
-      };
-    }
-    state.homeContent.offers = {
-      ...base.homeContent.offers,
-      ...(state.homeContent.offers || {}),
-      enabled: true
-    };
-    state.slides = base.slides;
-    if (Array.isArray(state.banners)) {
-      state.banners = state.banners.map((b) => ({ ...b, discount: '' }));
-    }
-  }
-
-  if (ver < 10) {
-    if (!state.homeContent) state.homeContent = base.homeContent;
-    const prevDesk = state.homeContent.hero?.bgDesktop || '';
-    const prevMob = state.homeContent.hero?.bgMobile || '';
-    const isCustomDesk = prevDesk.startsWith('data:');
-    const isCustomMob = prevMob.startsWith('data:');
-
-    state.homeContent.hero = {
-      ...base.homeContent.hero,
-      ...(state.homeContent.hero || {}),
-      heroMode: 'image',
-      bgDesktop: isCustomDesk ? prevDesk : base.homeContent.hero.bgDesktop,
-      bgMobile: isCustomMob ? prevMob : base.homeContent.hero.bgMobile,
-      overlayColor: state.homeContent.hero?.overlayColor || '#040c24',
-      overlayOpacity: isCustomDesk ? (state.homeContent.hero?.overlayOpacity ?? 44) : 44,
-      overlayBlur: state.homeContent.hero?.overlayBlur ?? 0,
-      cta2: base.homeContent.hero.cta2
-    };
-    state.homeContent.offers = base.homeContent.offers;
-    state.slides = base.slides;
-    state.offers = base.offers;
-    state.media = base.media;
-    if (Array.isArray(state.banners)) {
-      state.banners = state.banners.map((b) => ({ ...b, discount: '' }));
-    }
-  }
-
-  if (ver < 16) {
-    state.homeContent = {
-      ...base.homeContent,
-      ...(state.homeContent || {}),
-      hero: {
-        ...base.homeContent.hero,
-        ...(state.homeContent?.hero || {}),
-        heroMode: 'image',
-        bgDesktop: base.homeContent.hero.bgDesktop,
-        bgMobile: base.homeContent.hero.bgMobile,
-        overlayColor: '#011542',
-        overlayOpacity: 24,
-        overlayBlur: 0,
-        cta1: base.homeContent.hero.cta1,
-        cta2: base.homeContent.hero.cta2
-      },
-      offers: base.homeContent.offers
-    };
-    state.slides = base.slides;
-    state.offers = base.offers;
-    state.media = base.media;
-    if (Array.isArray(state.banners)) {
-      state.banners = state.banners.map((b) => ({ ...b, discount: '' }));
-    }
-  }
-
-  if (ver < 18) {
-    if (!state.settings) state.settings = { ...base.settings };
-    const oldBrands = new Set([
-      '',
-      'امداد باطری شبانه‌روزی چابهار',
-      'امداد باتری شبانه‌روزی چابهار',
-      'امداد باتری چابهار',
-      'امداد باطری چابهار'
-    ]);
-    if (oldBrands.has((state.settings.brandName || '').trim())) {
-      state.settings.brandName = 'امداد باتری ایرانیان';
-    }
-    if (oldBrands.has((state.settings.brandShort || '').trim())) {
-      state.settings.brandShort = 'امداد باتری ایرانیان';
-    }
-    if (state.settings.payCard && oldBrands.has((state.settings.payCard.holder || '').trim())) {
-      state.settings.payCard = { ...state.settings.payCard, holder: 'امداد باتری ایرانیان' };
-    }
-    if (state.settings.creatorCreditEnabled === undefined) {
-      state.settings.creatorCreditEnabled = true;
-    }
-    if (!state.settings.creatorPrefix) {
-      state.settings.creatorPrefix = 'ساخته شده توسط';
-    }
-    if (state.settings.creatorName === undefined) {
-      state.settings.creatorName = 'آقای آرمین محمدی';
-    }
-  }
-
-  state.__v = 18;
-
-  if (Array.isArray(state.batteries)) {
-    state.batteries = state.batteries.map((b) => ({ ...b, image: fixImgPath(b.image) }));
-  }
-  if (Array.isArray(state.offers)) {
-    state.offers = state.offers.map((o) => ({
-      ...o,
-      image: fixImgPath(o.image),
-      ribbonEnabled: o.ribbonEnabled !== false,
-      highlight: o.highlight !== undefined ? o.highlight : (o.badge || ''),
-      code: o.code ? String(o.code).trim().toUpperCase() : '',
-      discountPercent: Number(o.discountPercent ?? 0),
-      end: o.end || Date.now() + 30 * 86400000
-    }));
-  }
-  if (Array.isArray(state.slides)) {
-    state.slides = state.slides.map((sl) => ({
-      ...sl,
-      image: fixImgPath(sl.image),
-      showText: sl.showText !== false
-    }));
-  }
-  if (Array.isArray(state.galleryItems)) {
-    state.galleryItems = state.galleryItems.map((g) => ({ ...g, image: fixImgPath(g.image) }));
-  }
-
-  return state;
-}
-
-function loadLocal() {
-  try {
-    const raw = localStorage.getItem(KEY);
-    if (raw) {
-      const s = JSON.parse(raw);
-      if (s && s.__v) return migrate(s);
-    }
-  } catch (e) { /* ignore */ }
-  return seed();
-}
-
-function loadCart() {
-  try {
-    const raw = localStorage.getItem(CART_KEY);
-    if (raw) {
-      const parsed = JSON.parse(raw);
-      if (Array.isArray(parsed)) {
-        return parsed.map((it) => ({ ...it, image: fixImgPath(it.image) }));
-      }
-    }
-  } catch (e) { /* ignore */ }
-  return [];
-}
-
-const REPORTS = [
-  { battery: 'آذر AZAR ۶۰ آمپر', oldState: 'سلول معیوب — غیرقابل شارژ', price: 6450000, note: 'باتری تعویض؛ دینام تست شد و سالم بود.' },
-  { battery: 'آذر AZAR ۵۵ آمپر', oldState: 'تخلیه کامل — نیازمند تعویض', price: 5850000, note: 'تعویض انجام شد؛ قطب‌ها سرویس شد.' },
-  { battery: '—', oldState: 'باتری سالم؛ اتصالات شل', price: 250000, note: 'سرویس اتصالات و تست شارژ؛ بدون نیاز به تعویض باتری.' },
-  { battery: 'کارپیل CARPILE ۷۴ آمپر', oldState: 'فرسودگی کامل — پایان عمر مفید', price: 8700000, note: 'نصب و تست دیجیتال انجام شد؛ گارانتی تحویل شد.' }
-];
-const pick = (a) => a[Math.floor(Math.random() * a.length)];
-
-function genReport() {
-  const r = pick(REPORTS);
-  return { ...r, at: Date.now() };
-}
-
-function simulate(s) {
-  const now = Date.now();
-  let changed = false;
-  const techs = s.technicians || [];
-  const reqs = (s.requests || []).map((r) => {
-    if (r.manualHold || RANK[r.status] >= 5) return r;
-    let r2 = { ...r };
-    const t = (now - r.createdAt) / 1000;
-    const adv = (st) => {
-      if (RANK[r2.status] < RANK[st]) {
-        r2.timeline = [...(r2.timeline || []), { status: st, at: now }];
-        r2.status = st; changed = true;
-      }
-    };
-    if (!r2.technicianId && techs.length) {
-      const online = techs.filter((x) => x.online);
-      r2.technicianId = (online[0] || techs[0]).id;
-      changed = true;
-    }
-    if (t > 30) adv('reviewing');
-    const depOk = !r2.deposit || r2.deposit.status === 'approved' || r2.deposit.status === 'waived' || r2.deposit.paid === true;
-    if (t > 80 && depOk && RANK[r2.status] < 2) {
-      const online = techs.filter((x) => x.online);
-      if (online.length) {
-        if (!r2.technicianId) r2.technicianId = pick(online).id;
-        adv('assigned');
-      }
-    }
-    if (t > 110 && RANK[r2.status] < 3) { r2.enrouteAt = now; adv('enroute'); }
-    if (r2.status === 'enroute' && r2.enrouteAt && now - r2.enrouteAt > (r2.travel || 180) * 1000) {
-      r2.arrivedAt = now; adv('arrived');
-    }
-    if (r2.status === 'arrived' && r2.arrivedAt && now - r2.arrivedAt > 60000) {
-      r2.doneAt = now;
-      if (!r2.report) r2.report = genReport();
-      adv('done');
-    }
-    return r2;
-  });
-  return changed ? { ...s, requests: reqs } : s;
-}
-
 export function StoreProvider({ children }) {
-  const [state, setState] = useState(loadLocal());
-  const [isLoaded, setIsLoaded] = useState(false);
-  const [cart, setCart] = useState(loadCart);
-  const [cartOpen, setCartOpen] = useState(false);
-
+  const state = useSyncExternalStore(subscribe, currentState);
+  const [failed, setFailed] = useState(!navigator.onLine);
+  const period = needsLiveUpdates(state) ? 5000 : 45000;
+  useLayoutEffect(() => {
+    const launch = document.getElementById('launch');
+    launch.dataset.active = 'true';
+    launch.hidden = !!state && !failed;
+    launch.classList.toggle('failed',failed);
+    document.getElementById('root').inert = failed;
+    if (state) document.getElementById('urgent').href = telHref(state.settings.emergencyPhone || '09378330096');
+  }, [state, failed]);
   useEffect(() => {
-    const handleOpenCart = () => setCartOpen(true);
-    window.addEventListener('open-cart', handleOpenCart);
-    return () => window.removeEventListener('open-cart', handleOpenCart);
-  }, []);
-
-  useEffect(() => {
-    try { localStorage.setItem(CART_KEY, JSON.stringify(cart)); } catch (e) {}
-  }, [cart]);
-
-  useEffect(() => {
-    fetch('/api/db?t=' + Date.now())
-      .then((r) => r.json())
-      .then((remoteState) => {
-        if (remoteState && remoteState.__v) {
-          setState(migrate(remoteState));
-        }
-        setIsLoaded(true);
-      })
-      .catch((e) => {
-        console.warn('Failed to fetch remote DB, falling back to local', e);
-        setIsLoaded(true);
-      });
-  }, []);
-
-  const [toasts, setToasts] = useState([]);
-
-  const toast = (msg, type = 'success') => {
-    const id = uid();
-    setToasts((t) => [...t.slice(-2), { id, msg, type }]);
-    setTimeout(() => setToasts((t) => t.filter((x) => x.id !== id)), 3800);
-  };
-
-  useEffect(() => {
-    if (!isLoaded) return;
+    let timer, disposed = false;
+    const retry = document.getElementById('try-again');
+    const offline = () => {
+      clearTimeout(timer);
+      setFailed(true);
+      if (!document.hidden && navigator.onLine) timer = setTimeout(sync,15000);
+    };
+    async function sync() {
+      clearTimeout(timer);
+      if (document.hidden) return;
+      if (!navigator.onLine) return offline();
+      try {
+        await refreshState();
+        if (disposed || !navigator.onLine) return;
+        setFailed(false);
+        clearTimeout(timer);
+        if (!document.hidden) timer = setTimeout(sync,period);
+      } catch { if (!disposed) offline(); }
+    }
+    retry.onclick = e => { e.preventDefault(); sync(); };
+    sync();
+    document.addEventListener('visibilitychange', sync);
+    window.addEventListener('pageshow', sync);
+    window.addEventListener('online', sync);
+    window.addEventListener('offline', offline);
+    window.addEventListener('emdad-disconnected', offline);
+    return () => {
+      disposed = true;
+      clearTimeout(timer);
+      document.removeEventListener('visibilitychange', sync);
+      window.removeEventListener('pageshow', sync);
+      window.removeEventListener('online', sync);
+      window.removeEventListener('offline', offline);
+      window.removeEventListener('emdad-disconnected', offline);
+    };
+  }, [period]);
+  if (!state) return null;
+  return <SessionStore key={state.viewer.role + ':' + state.viewer.id} state={state}>{children}</SessionStore>;
+}
+function SessionStore({ state, children }) {
+  const cartKey = CART_KEY + ':' + (state.viewer.id || 'guest');
+  const [cart, setCart] = useState(() => {
     try {
-      localStorage.setItem(KEY, JSON.stringify(state));
-      fetch('/api/db', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(state)
-      }).then((r) => {
-        if (!r.ok && r.status === 413) {
-          toast('خطا: حجم تصویر انتخاب‌شده بیش از حد مجاز است!', 'error');
-        }
-      }).catch(() => {});
-    } catch (e) { /* ignore */ }
-  }, [state, isLoaded]);
-
-  const update = (fn) => setState((prev) => fn(prev));
-  const upsert = (coll, item) => update((s) => {
-    const list = [...(s[coll] || [])];
-    const i = list.findIndex((x) => x.id === item.id);
-    if (i >= 0) list[i] = { ...list[i], ...item };
-    else list.push({ ...item, id: item.id || uid() });
-    return { ...s, [coll]: list };
+      const items = JSON.parse(localStorage.getItem(cartKey) || '[]');
+      return items.filter(it => state.batteries.some(b => b.id === it.id) && Number.isInteger(it.qty) && it.qty > 0 && it.qty <= 20);
+    } catch { return []; }
   });
-  const remove = (coll, id) => update((s) => ({ ...s, [coll]: (s[coll] || []).filter((x) => x.id !== id) }));
-  const patch = (coll, id, part) => update((s) => ({
-    ...s, [coll]: (s[coll] || []).map((x) => (x.id === id ? { ...x, ...part } : x))
-  }));
+  const [cartOpen, setCartOpen] = useState(false);
+  const [toasts, setToasts] = useState([]);
+  const toast = (msg, type='success') => {
+    const id = uid();
+    setToasts(t => [...t.slice(-2), { id, msg, type }]);
+    setTimeout(() => setToasts(t => t.filter(x => x.id !== id)), 4500);
+  };
+  useEffect(() => {
+    const open = () => setCartOpen(true);
+    window.addEventListener('open-cart',open);
+    return () => window.removeEventListener('open-cart',open);
+  }, []);
+  useEffect(() => {
+    try {
+      localStorage.removeItem(CART_KEY);
+      localStorage.setItem(cartKey, JSON.stringify(cart.map(({id,qty,quotedPrice}) => ({id,qty,quotedPrice}))));
+    } catch {}
+  }, [cart, cartKey]);
+  async function act(action, payload = {}, success) {
+    try {
+      await post('actions', { ...payload, action });
+      if (success) toast(success);
+      return true;
+    } catch (err) { toast(err.message,'error'); return false; }
+  }
+  const logout = async () => {
+    try { await post('auth/logout', {}); return true; }
+    catch (err) { toast('خروج از حساب تأیید نشد. '+err.message,'error'); return false; }
+  };
+  const upsert = (list,item) => act('save',{list, item, id:state[list]?.some(x => x.id === item.id) ? item.id : undefined},'ذخیره شد.');
+  const remove = (list,id) => act('remove',{list,id},'حذف شد.');
+  const patch = (list,id,part) => list === 'users'
+    ? act('customer',{id,...part},'تغییرات حساب ذخیره شد.')
+    : act('save',{list,id,item:part},'تغییر ثبت شد.');
 
   /* ---------- عملیات «صندوق باتری» (صندوق باتری چندتایی) ---------- */
   const addToCart = (battery, qty = 1) => {
-    if (!battery || !battery.id) return;
+    if (!battery || !battery.id || battery.stock === 'out' || battery.active === false) return;
     setCart((prev) => {
       const idx = prev.findIndex((it) => it.id === battery.id);
       if (idx >= 0) {
@@ -438,7 +133,10 @@ export function StoreProvider({ children }) {
           model: battery.model,
           capacity: battery.capacity,
           price: battery.price,
+          quotedPrice: battery.price,
           image: battery.image,
+          stock: battery.stock || 'in',
+          active: battery.active !== false,
           qty: Math.max(1, qty)
         }
       ];
@@ -454,6 +152,13 @@ export function StoreProvider({ children }) {
   };
 
   const removeFromCart = (id) => setCart((prev) => prev.filter((it) => it.id !== id));
+  const acknowledgeCartPriceChanges = () => {
+    const batteryMap = new Map((state.batteries || []).map((battery) => [battery.id, battery]));
+    setCart((prev) => prev.map((it) => {
+      const live = batteryMap.get(it.id);
+      return live ? { ...it, price: live.price, quotedPrice: live.price } : it;
+    }));
+  };
   const clearCart = () => setCart([]);
 
   const cartItemsResolved = useMemo(() => {
@@ -461,36 +166,33 @@ export function StoreProvider({ children }) {
     return cart.map((it) => {
       const live = batMap.get(it.id);
       return live
-        ? { ...it, brand: live.brand, model: live.model, capacity: live.capacity, price: live.price, image: live.image }
-        : it;
+        ? {
+            ...it,
+            brand: live.brand,
+            model: live.model,
+            capacity: live.capacity,
+            quotedPrice: it.quotedPrice != null ? it.quotedPrice : it.price,
+            price: live.price,
+            image: live.image,
+            stock: live.stock || 'in',
+            active: live.active !== false
+          }
+        : { ...it, stock: 'out', active: false };
     });
   }, [cart, state.batteries]);
 
   const cartCount = useMemo(() => cartItemsResolved.reduce((s, it) => s + (it.qty || 1), 0), [cartItemsResolved]);
-  const cartTotal = useMemo(() => cartItemsResolved.reduce((s, it) => s + Number(it.price || 0) * (it.qty || 1), 0), [cartItemsResolved]);
+  const cartTotal = useMemo(
+    () => cartItemsResolved.filter((it) => it.stock !== 'out' && it.active !== false).reduce((s, it) => s + Number(it.price || 0) * (it.qty || 1), 0),
+    [cartItemsResolved]
+  );
 
-  const validateDiscountCode = (rawCode, basePrice = 0) => {
-    const clean = String(rawCode || '').trim().toUpperCase();
-    if (!clean) return { valid: false, error: 'کد تخفیف را وارد کنید.' };
-    const now = Date.now();
-    const offer = (state.offers || []).find(
-      (o) => o.active && o.code && String(o.code).trim().toUpperCase() === clean && Number(o.discountPercent) > 0
-    );
-    if (!offer) return { valid: false, error: 'کد تخفیف وارد شده معتبر نیست.' };
-    if (offer.end && Number(offer.end) <= now) return { valid: false, error: 'مهلت استفاده از این کد تخفیف به پایان رسیده است.' };
-    const pct = Math.min(90, Math.max(0, Number(offer.discountPercent || 0)));
-    const discountAmount = Math.round(((Number(basePrice) || 0) * pct) / 100 / 1000) * 1000;
-    const finalPrice = Math.max(0, (Number(basePrice) || 0) - discountAmount);
-    return { valid: true, offer, percent: pct, discountAmount, finalPrice };
-  };
-
-  const calculateInvoice = (reqCodeOrObj, discountCode = '') => {
+  const calculateInvoice = (reqCodeOrObj) => {
     const req = typeof reqCodeOrObj === 'string'
       ? (state.requests || []).find((r) => r.code === reqCodeOrObj.toUpperCase())
       : reqCodeOrObj;
-    const depSetting = state.settings?.deposit || { enabled: true, amount: 80000 };
     if (!req) {
-      return { rawAmount: 0, depositPaid: false, depositAmount: 0, couponDiscount: 0, finalAmount: 0 };
+      return { rawAmount: 0, depositPaid: false, depositAmount: 0, finalAmount: 0 };
     }
     const rawAmount = Math.max(0, Number(req.report?.price ?? 0));
     const hasApprovedDepPayment = (state.payments || []).some(
@@ -498,47 +200,23 @@ export function StoreProvider({ children }) {
     );
     const depositPaid = Boolean(
       req.deposit?.paid === true ||
-      req.deposit?.status === 'approved' ||
-      hasApprovedDepPayment ||
-      (depSetting.enabled && RANK[req.status] >= 3 && req.deposit?.status !== 'waived')
+      ['approved','paid'].includes(req.deposit?.status) ||
+      hasApprovedDepPayment
     );
+    const depositAmount = depositPaid ? Math.max(0, Number(req.deposit?.amount ?? 0)) : 0;
+    const afterDeposit = Math.max(0, rawAmount - depositAmount);
 
-    let couponDiscount = 0;
-    let appliedOffer = null;
-    if (discountCode) {
-      const check = validateDiscountCode(discountCode, rawAmount);
-      if (check.valid) {
-        couponDiscount = check.discountAmount;
-        appliedOffer = check.offer;
-      }
-    }
-    const finalAmount = Math.max(0, rawAmount - couponDiscount);
     return {
       rawAmount,
       depositPaid,
-      depositAmount: 0,
-      afterDeposit: rawAmount,
-      couponDiscount,
-      appliedOffer,
-      finalAmount
+      depositAmount,
+      afterDeposit,
+      finalAmount: afterDeposit
     };
   };
 
-  useEffect(() => {
-    const iv = setInterval(() => setState((prev) => simulate(prev)), 4000);
-    return () => clearInterval(iv);
-  }, []);
-
-  const value = useMemo(
-    () => ({
-      state, update, upsert, remove, patch, toast, toasts,
-      validateDiscountCode, calculateInvoice,
-      cart: cartItemsResolved, cartOpen, setCartOpen, addToCart, setCartQty, removeFromCart, clearCart, cartCount, cartTotal
-    }),
-    [state, toasts, cartItemsResolved, cartOpen, cartCount, cartTotal]
-  );
-  return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
+  return <Ctx.Provider value={{ state, customer:customer(), isLoaded:true, act, POST:post, upsert, remove, patch, logout, toast, toasts, calculateInvoice,
+    cart:cartItemsResolved, cartOpen, setCartOpen, addToCart, setCartQty, removeFromCart, acknowledgeCartPriceChanges, clearCart, cartCount, cartTotal
+  }}>{children}</Ctx.Provider>;
 }
-
 export const useStore = () => useContext(Ctx);
-export { genReport };

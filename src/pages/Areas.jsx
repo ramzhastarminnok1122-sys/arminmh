@@ -1,9 +1,20 @@
+import { customer } from '../lib/api';
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useStore } from '../lib/store';
 import { Btn, Icon, PhotoIcon, Badge, Reveal } from '../components/ui';
-import RealChabaharMap from '../components/RealChabaharMap';
+import RealChabaharMap from '../components/MapOnDemand';
 import { toFa } from '../lib/utils';
+
+const prefillStorageKey = () => {
+  try {
+    const account = customer();
+    const identity = account && (account.id || account.phone);
+    return identity ? `chb_prefill_loc:${encodeURIComponent(String(identity))}` : 'chb_prefill_loc:guest';
+  } catch {
+    return 'chb_prefill_loc:guest';
+  }
+};
 
 const AREA_PHOTOS = [
   '/assets/images/hero-van.webp',
@@ -14,7 +25,7 @@ const AREA_PHOTOS = [
 export default function Areas() {
   const { state, toast } = useStore();
   const nav = useNavigate();
-  const [mapLoc, setMapLoc] = useState({ lat: 25.2919, lng: 60.643, desc: '' });
+  const [mapLoc, setMapLoc] = useState({ lat: null, lng: null, desc: '' });
   const areas = (state.areas || []).filter((a) => a.active);
   const s = state.settings;
 
@@ -32,12 +43,13 @@ export default function Areas() {
         <div className="bento-map-panel" style={{ marginBottom: 38 }} data-bg-zone="1">
           <RealChabaharMap
             value={mapLoc}
+            pricing shop={s.shopLocation}
             height={390}
             approveButtonLabel="تأیید همین آدرس و ثبت درخواست امداد فوری"
             onChange={(nx) => setMapLoc((p) => ({ ...p, ...nx }))}
             onAddressApproved={(approved) => {
               try {
-                sessionStorage.setItem('chb_prefill_loc', JSON.stringify({ ...approved, confirmed: true }));
+                sessionStorage.setItem(prefillStorageKey(), JSON.stringify({ ...approved, confirmed: true, at: Date.now() }));
               } catch {}
               toast('موقعیت شما ذخیره شد — خودرو و مشکل را انتخاب کنید');
               nav('/emergency');
@@ -73,7 +85,7 @@ export default function Areas() {
           <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
             <Icon name="truck" size={20} />
             <span>
-              <b>ناوگان سنگین، تریلی و جاده‌ای:</b> ارسال باتری‌های ۹۰ تا ۲۲۵ آمپر تا شعاع ۱۵۰ کیلومتری و مرز ریمدان انجام می‌شود.
+              <b>ناوگان سنگین، تریلی و جاده‌ای:</b> ارسال باتری ۲۲۵ آمپر کارپیل در محور چابهار و مرز ریمدان انجام می‌شود.
             </span>
           </div>
           <Btn href={`tel:${s.emergencyPhone.replace(/\s/g, '')}`} variant="primary" size="sm" icon="phone">

@@ -1,9 +1,11 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { MissionStatus } from '../components/MissionStatus';
 import { useParams, useNavigate } from 'react-router-dom';
 import { useStore, LABEL, ORDER, RANK } from '../lib/store';
 import { Btn, Icon, StatusBadge, Stars, Badge } from '../components/ui';
-import RealChabaharMap from '../components/RealChabaharMap';
-import { cn, clamp, toFa, toEn, dt, uid } from '../lib/utils';
+import { RouteInfo } from '../components/RescueDeposit';
+import RealChabaharMap from '../components/MapOnDemand';
+import { cn, fmtToman, toFa, toEn, dt, normPhone, telHref } from '../lib/utils';
 
 function normalizeTrackInput(raw) {
   const en = toEn(String(raw || '')).toUpperCase().replace(/\s+/g, '').trim();
@@ -13,37 +15,13 @@ function normalizeTrackInput(raw) {
   return en;
 }
 
-/* ---------- دستیار هوشمند پاسخگو ---------- */
-function botReply(req, text, techName) {
-  const t = text.toLowerCase();
-  const has = (...w) => w.some((x) => text.includes(x));
-  if (has('سلام', 'درود', 'وقت')) return 'سلام و درود! 👋 من دستیار هوشمند امداد هستم. هر سوالی درباره درخواست‌تان دارید بپرسید؛ اگر پیچیده بود، همکاران انسانی هم در چت هستند.';
-  if (has('کجا', 'کِجا', 'دیر', 'طول', 'چقدر', 'کی می', 'چه وقت', 'راه')) {
-    if (RANK[req.status] >= 4) return 'امدادگر به محل رسیده و مشغول کار است. الان کنار خودروی شماست. 🚻';
-    if (req.status === 'enroute') return `${techName || 'امدادگر ما'} الان در مسیر شماست و بر اساس ترافیک مسیر، حدود ${Math.max(1, Math.ceil(((req.travel || 180) * 1000 - (Date.now() - req.enrouteAt)) / 60000))} دقیقه دیگر می‌رسد. نقشه زنده بالای همین صفحه را ببینید. 🚗`;
-    if (req.status === 'assigned') return `${techName || 'امدادگر'} تعیین شده و دارد تجهیزات را آماده می‌کند؛ چند دقیقه دیگر حرکت می‌کند.`;
-    return 'درخواست شما در صف بررسی است و در حال هماهنگی نزدیک‌ترین امدادگر هستیم. معمولاً کل فرایند کمتر از ۳۰ دقیقه است.';
-  }
-  if (has('قیمت', 'هزینه', 'تومان', 'چند', 'پول', 'نرخ')) {
-    if (req.report && req.report.price > 0) return `صورت‌حساب نهایی شما ${toFa(req.report.price.toLocaleString('en-US'))} تومان است؛ از دکمه «پرداخت فاکتور» در همین صفحه می‌توانید رسید را آپلود کنید.`;
-    if (req.report) return 'برای شما هزینه امداد صفر ثبت شده — مشکل بدون تعویض باتری حل شد. 🙌';
-    return 'هزینه دقیق بعد از تست در محل مشخص می‌شود و قبل از شروع کار با خودتان هماهنگ می‌شود؛ هیچ هزینه پنهانی نداریم.';
-  }
-  if (has('باتری', 'شارژ', 'دینام')) return 'امدادگر دستگاه تستر همراه دارد؛ اول باتری و دینام را تست می‌کند و اگر باتری سالم باشد، صادقانه همین را می‌گوید — چیزی که لازم ندارید نمی‌فروشیم.';
-  if (has('شکایت', 'ناراضی', 'مشکل داشت', 'بد بود')) return 'متأسفیم از تجربه نامطلوب! پیام شما با اولویت به مدیر پشتیبانی ارجاع شد و حداکثر تا چند ساعت آینده برای پیگیری با شما تماس می‌گیرند. 🙏';
-  if (has('ممنون', 'مرسی', 'سپاس', 'لطف')) return 'خواهش می‌کنم! وظیفه‌است. 🌟 اگر رضایت داشتید، نظرتان در صفحه «نظرات» برای ما گران‌بهاست.';
-  return 'پیام شما ثبت شد و امدادگر در جریان است. اگر فوری است، تماس مستقیم با امدادگر یا شماره شبانه‌روزی سریع‌تر جواب می‌دهد.';
-}
-
 export default function Track() {
   const { code } = useParams();
   const nav = useNavigate();
-  const { state, update, toast } = useStore();
+  const { state, act, customer, toast, calculateInvoice } = useStore();
   const [q, setQ] = useState(() => (code ? normalizeTrackInput(code) : ''));
-  const [tick, setTick] = useState(0);
   const [chatOpen, setChatOpen] = useState(false);
   const [msg, setMsg] = useState('');
-  const [typing, setTyping] = useState(false);
   const chatEnd = useRef(null);
 
   useEffect(() => {
@@ -54,11 +32,6 @@ export default function Track() {
     document.body.classList.toggle('support-chat-open', chatOpen);
     return () => document.body.classList.remove('support-chat-open');
   }, [chatOpen]);
-
-  useEffect(() => {
-    const iv = setInterval(() => setTick((x) => x + 1), 1000);
-    return () => clearInterval(iv);
-  }, []);
 
   const normalizedUrlCode = useMemo(() => normalizeTrackInput(code), [code]);
 
@@ -71,14 +44,15 @@ export default function Track() {
     });
   }, [state.requests, normalizedUrlCode]);
 
+  const acctPhone = customer?.phone || '';
   const myRecentRequests = useMemo(() => {
-    const myPhone = state.currentUser?.phone;
-    if (!myPhone) return [];
+    const cleanMyPhone = normPhone(acctPhone);
+    if (!cleanMyPhone) return [];
     return (state.requests || [])
-      .filter((r) => r.customer?.phone === myPhone)
+      .filter((r) => normPhone(r.phone || r.customer?.phone || '') === cleanMyPhone)
       .sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0))
       .slice(0, 3);
-  }, [state.requests, state.currentUser?.phone]);
+  }, [state.requests, acctPhone]);
 
   const submitLookup = (e) => {
     if (e) e.preventDefault();
@@ -91,60 +65,28 @@ export default function Track() {
   };
   const tech = req && (state.technicians || []).find((t) => t.id === req.technicianId);
 
-  const progress = useMemo(() => {
-    if (!req || req.status === 'new' || req.status === 'reviewing') return null;
-    if (RANK[req.status] >= 4) return 1;
-    if (!req.enrouteAt) return 0;
-    return clamp((Date.now() - req.enrouteAt) / ((req.travel || 180) * 1000), 0, 1);
-  }, [req, state, tick]);
-
-  const etaMin = useMemo(() => {
-    if (!req) return null;
-    if (RANK[req.status] >= 4) return 0;
-    if (!req.enrouteAt) return null;
-    return Math.max(1, Math.ceil(((req.travel || 180) * 1000 - (Date.now() - req.enrouteAt)) / 60000));
-  }, [req, state, tick]);
-
   const payments = useMemo(() => req ? (state.payments || []).filter((p) => p.refId === req.code) : [], [state.payments, req]);
-  const dep = state.settings.deposit || { amount: 0 };
+  const dep = state.settings.deposit;
+  const requestDepositAmount = Math.max(0, Number(req?.deposit?.amount) || 0);
+  const awaitingRoute = req?.deposit?.status === 'awaiting_route';
   const depPayment = payments.find((p) => p.kind === 'deposit');
-  const depApproved = req && (req.deposit?.status === 'approved' || req.deposit?.status === 'paid' || req.deposit?.paid || req.deposit?.status === 'waived' || depPayment?.status === 'approved');
-  const depPending = req && req.deposit?.status === 'pending';
+  const { rawAmount: rawInvoice, depositPaid: depActuallyPaid, finalAmount: invoiceRemaining } = calculateInvoice(req);
+  const depApproved = Boolean(req && (depActuallyPaid || req.deposit?.status === 'waived'));
+  const depPending = Boolean(req && (req.deposit?.status === 'pending' || req.deposit?.status === 'rejected') && !depApproved);
+  const depRejected = Boolean(req && (req.deposit?.status === 'rejected' || depPayment?.status === 'rejected') && !depApproved);
   const invoicePayment = payments.find((p) => p.kind === 'service');
-  const invoicePaid = req && (req.invoicePaid || req.paid || req.status === 'approved' || invoicePayment?.status === 'approved');
-  const rawInvoice = req?.report ? (req.report.price || 0) : 0;
-  const invoiceRemaining = rawInvoice;
+  const deductedDep = rawInvoice - invoiceRemaining;
+  const invoicePaid = Boolean(req && (req.invoicePaid || req.paid || req.status === 'approved' || invoicePayment?.status === 'approved' || (req.report && rawInvoice > 0 && invoiceRemaining === 0)));
+  const invoiceRejected = Boolean(req && !invoicePaid && (req.invoiceRejected || invoicePayment?.status === 'rejected'));
 
-  const sendMsg = () => {
-    if (!navigator.onLine) {
-      toast('شما آفلاین هستید. لطفاً اینترنت خود را بررسی کنید.', 'error');
-      return;
-    }
-    if (!msg.trim() || !req) return;
-    const text = msg.trim();
-    update((s) => ({
-      ...s,
-      requests: s.requests.map((r) => r.id === req.id ? { ...r, chat: [...(r.chat || []), { id: uid(), from: 'customer', text, at: Date.now() }] } : r)
-    }));
-    setMsg('');
-    const hasAgent = (req.chat || []).some((m) => m.from === 'agent');
-    if (!hasAgent) {
-      setTyping(true);
-      const reply = botReply(req, text, tech?.name);
-      setTimeout(() => {
-        update((s) => ({
-          ...s,
-          requests: s.requests.map((r) => r.id === req.id ? { ...r, chat: [...(r.chat || []), { id: uid(), from: 'bot', text: reply, at: Date.now() }] } : r)
-        }));
-        setTyping(false);
-      }, 1500);
-    }
+  const sendMsg = async () => {
+    if (msg.trim() && req && await act('chat', { id:req.id, text:msg.trim() })) setMsg('');
   };
 
-  useEffect(() => { chatEnd.current?.scrollIntoView({ behavior: 'smooth' }); }, [req?.chat?.length, typing, chatOpen]);
+  useEffect(() => { chatEnd.current?.scrollIntoView({ behavior: 'smooth' }); }, [req?.chat?.length, chatOpen]);
 
   if (!code || !req) {
-    const emergencyTel = (state.settings?.emergencyPhone || '09378330096').replace(/\s/g, '');
+    const emergencyTelHref = telHref(state.settings?.emergencyPhone || '09378330096');
     return (
       <div className="page">
         <div className="container" style={{ maxWidth: 640 }}>
@@ -156,6 +98,10 @@ export default function Track() {
             </p>
           </div>
 
+          {!customer && <div className="note-box" style={{marginBlock:16}}>
+            برای دیدن نشانی و وضعیت پرونده، با شمارهٔ ثبت‌کننده وارد شوید.{' '}
+            <Btn to={'/auth?next='+encodeURIComponent('/track/'+(code || ''))} variant="primary" size="sm">ورود با پیامک</Btn>
+          </div>}
           <div className="wiz-card track-lookup-card">
             <form onSubmit={submitLookup} className="track-lookup-form" noValidate>
               <label htmlFor="track-code-field" className="track-lookup-label">
@@ -236,7 +182,7 @@ export default function Track() {
                   </div>
                 </div>
                 <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 12 }}>
-                  <a href={`tel:${emergencyTel}`} className="btn btn-yellow btn-sm">
+                  <a href={emergencyTelHref} className="btn btn-yellow btn-sm">
                     <Icon name="phone" size={16} /> تماس مستقیم پشتیبانی
                   </a>
                   <Btn to="/emergency" variant="red" size="sm" icon="bolt">ثبت درخواست امداد جدید</Btn>
@@ -267,15 +213,15 @@ export default function Track() {
                 </button>
               </span>
               <StatusBadge status={req.status} />
-              {(req.deposit?.status === 'approved' || req.deposit?.status === 'paid' || req.deposit?.paid) && <Badge tone="green" dot>بیعانه تایید شد</Badge>}
+              {!req.legacyCheck && (req.deposit?.status === 'approved' || req.deposit?.status === 'paid' || req.deposit?.paid) && <Badge tone="green" dot>بیعانه تایید شد</Badge>}
               {req.deposit?.status === 'waived' && <Badge tone="blue" dot>معاف از بیعانه</Badge>}
-              {invoicePaid && <Badge tone="green">فاکتور پرداخت شد</Badge>}
-              {rank === 5 && invoiceRemaining > 0 && !invoicePaid && <Badge tone="amber">فاکتور پرداخت‌نشده</Badge>}
+              {!req.legacyCheck && invoicePaid && <Badge tone="green">فاکتور پرداخت شد</Badge>}
+              {!req.legacyCheck && rank === 5 && invoiceRemaining > 0 && !invoicePaid && <Badge tone="amber">فاکتور پرداخت‌نشده</Badge>}
             </p>
           </div>
           <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
             <Btn to="/track" variant="ghost" icon="search">جستجوی کد دیگر</Btn>
-            {rank === 5 && invoiceRemaining > 0 && !invoicePaid && (
+            {!req.legacyCheck && rank === 5 && invoiceRemaining > 0 && !invoicePaid && (
               <Btn to={`/pay?req=${req.code}`} variant="yellow" icon="banknote">پرداخت فاکتور — {toFa(invoiceRemaining.toLocaleString('en-US'))} تومان</Btn>
             )}
             <Btn to="/emergency" variant="red" icon="bolt">درخواست جدید</Btn>
@@ -285,40 +231,64 @@ export default function Track() {
         <div className="track-grid">
           <div style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
             {/* بیعانه حضور */}
-            {depPending && rank < 5 && (
+            {req.legacyCheck && <div className="note-box">سوابق پرداخت قبلی باید با بانک تطبیق داده شود. دوباره پرداخت نکنید و با پشتیبانی تماس بگیرید.</div>}
+            {!req.legacyCheck && awaitingRoute && (
+              <div className="drive-estimate attention">
+                <b>در انتظار بررسی مسیر</b>
+                <p>پشتیبانی زمان رانندگی از مغازه را بررسی می‌کند. مبلغ بیعانه و دکمه پرداخت همین‌جا ظاهر می‌شوند. فعلاً پرداختی لازم نیست.</p>
+              </div>
+            )}
+            {!req.legacyCheck && depPending && rank < 5 && (
               <div className="deposit-card">
                 <span className="dc-ring"><Icon name="shield" size={26} /></span>
                 <div style={{ flex: 1 }}>
-                  <b>برای فعال‌سازی اعزام، بیعانه حضور را پرداخت کنید</b>
+                  <b>{depRejected ? 'بیعانه قبلی تایید نشد — پرداخت آنلاین بیعانه' : 'برای فعال‌سازی اعزام، بیعانه حضور را پرداخت کنید'}</b>
+                  {depRejected && depPayment?.note && (
+                    <div style={{ color: '#ffb4ad', fontSize: '.83rem', marginTop: 4 }}>علت رد: {depPayment.note}</div>
+                  )}
                   <div className="deposit-note">
-                    مبلغ بیعانه: <b>{toFa((dep.amount || 0).toLocaleString('en-US'))} تومان</b> — {dep.note || 'اگر امدادگر به محل شما برسد و کسی حضور نداشته باشد، بیعانه به‌عنوان هزینه وقت تلف‌شده امدادگر برقرار می‌ماند. در غیر این صورت، کامل بابت حق سرویس و ایاب‌وذهاب محاسبه می‌شود.'}
+                    {req.deposit?.zone && <><RouteInfo deposit={req.deposit} /><br /></>}
+                    مبلغ بیعانه: <b>{fmtToman(requestDepositAmount)}</b> — {dep.note || 'اگر امدادگر به محل شما برسد و کسی حضور نداشته باشد، بیعانه به‌عنوان هزینه وقت تلف‌شده امدادگر برقرار می‌ماند. در غیر این صورت، کامل از صورت‌حساب نهایی کسر می‌شود.'}
                   </div>
                 </div>
-                <Btn to={`/pay?req=${req.code}&kind=deposit`} variant="yellow" icon="banknote">پرداخت بیعانه</Btn>
+                <Btn to={`/pay?req=${req.code}&kind=deposit`} variant="yellow" icon="banknote">
+                  {depRejected ? 'پرداخت مجدد بیعانه' : 'پرداخت بیعانه'}
+                </Btn>
               </div>
             )}
 
             {/* ETA */}
-            {rank < 5 && (
+            {rank < 5 && req.deposit?.paid && <MissionStatus row={req} />}
+            {rank < 5 && !req.deposit?.paid && !awaitingRoute && !req.legacyCheck && (
               <div className="eta-card">
-                <span className="eta-ring"><Icon name="truck" size={30} /></span>
+                <span className="eta-ring"><Icon name={rank === 4 ? 'pin' : 'truck'} size={30} /></span>
                 <div style={{ flex: 1 }}>
-                  {rank <= 1 && <><b style={{ fontSize: '1.15rem', color: '#ffd23f' }}>{depPending ? 'در انتظار تایید بیعانه…' : 'در حال بررسی…'}</b><span>{depPending ? 'پس از پرداخت بیعانه، امدادگر بلافاصله به‌سمت شما اعزام می‌شود.' : 'چند لحظه دیگر امدادگر تعیین می‌شود و به‌سمت شما حرکت می‌کند.'}</span></>}
-                  {rank === 2 && <><b style={{ fontSize: '1.15rem', color: '#ffd23f' }}>امدادگر تعیین شد</b><span>{tech ? `${tech.name} آماده حرکت است.` : 'در حال آماده‌سازی نیرو…'}</span></>}
-                  {rank === 3 && <><b>حدود {toFa(etaMin)} دقیقه</b><span>خودروی امدادی در مسیر شماست — موقعیتش را روی نقشه ببینید.</span></>}
+                  {rank <= 1 && <><b style={{ fontSize: '1.15rem', color: '#ffd23f' }}>{depPending ? 'در انتظار تایید بیعانه…' : 'در حال بررسی…'}</b><span>{depPending ? 'پس از پرداخت، درخواست برای هماهنگی اعزام بررسی می‌شود.' : 'هنوز امدادگر مشخص نشده است.'}</span></>}
+                  {rank === 2 && <><b style={{ fontSize: '1.15rem', color: '#ffd23f' }}>{tech ? 'امدادگر تعیین شد' : 'در صف تخصیص امدادگر'}</b><span>{tech ? `${tech.name} هنوز حرکت را تأیید نکرده است.` : 'در حال هماهنگی با نزدیک‌ترین امدادگر فعال هستیم…'}</span></>}
+                  {rank === 3 && <><b>امدادگر در مسیر شماست</b><span>برای هماهنگی زمان رسیدن با امدادگر تماس بگیرید.</span></>}
+                  {rank === 4 && <><b style={{ fontSize: '1.15rem', color: '#4ae39a' }}>امدادگر در محل حاضر است ⚡</b><span>واحد امدادی کنار خودروی شماست و مشغول تست و انجام سرویس می‌باشد.</span></>}
                 </div>
               </div>
             )}
             {rank >= 5 && (
               <div className="eta-card" style={{ background: 'linear-gradient(135deg,#0c2d1e,#123c2a)' }}>
                 <span className="eta-ring" style={{ borderColor: 'rgba(23,178,106,.6)', color: '#4ae39a' }}><Icon name="check" size={30} /></span>
-                <div><b style={{ fontSize: '1.2rem', color: '#4ae39a' }}>عملیات انجام شد ✅</b><span>خودروی شما راه افتاد. از اعتمادتان سپاسگزاریم — فاکتور و گارانتی تحویل شد.</span></div>
+                <div>
+                  <b style={{ fontSize: '1.2rem', color: '#4ae39a' }}>عملیات انجام شد ✅</b>
+                  <span>
+                    {req.legacyCheck ? 'در انتظار تطبیق پرداخت قبلی با بانک' : req.report
+                      ? (invoicePaid || invoiceRemaining === 0
+                          ? 'خودروی شما راه افتاد. از اعتمادتان سپاسگزاریم — صورت‌حساب و گارانتی ثبت و تسویه شد.'
+                          : 'گزارش عملیات ثبت شد — لطفاً جهت تسویه نهایی صورت‌حساب از دکمه پرداخت فاکتور اقدام کنید.')
+                      : 'این درخواست تکمیل و مختومه ثبت شد. از همراهی شما سپاسگزاریم.'}
+                  </span>
+                </div>
               </div>
             )}
             {rank === 5 && (
               <div className="note-box" style={{ background: 'rgba(30,107,255,.07)', borderColor: 'rgba(30,107,255,.35)', color: 'var(--brand)' }}>
                 <Icon name="sparkle" size={18} />
-                <span>🎉 <b>+۱۵ امتیاز</b> باشگاه مشتریان به حساب شما اضافه شد — امتیازها در سفارش بعدی باتری، تخفیف می‌شوند.</span>
+                <span>🎉 <b>+۱۵ امتیاز</b> باشگاه مشتریان برای تکمیل این سرویس در حساب شما ثبت شد.</span>
               </div>
             )}
 
@@ -330,14 +300,14 @@ export default function Track() {
             {/* Technician */}
             {tech && (
               <div className="card" style={{ display: 'flex', gap: 15, alignItems: 'center', flexWrap: 'wrap' }}>
-                <span className="avatar" style={{ width: 54, height: 54, background: tech.color, fontSize: '1.3rem' }}>{tech.name[0]}</span>
+                <span className="avatar" style={{ width: 54, height: 54, background: tech.color, fontSize: '1.3rem' }}>{tech.name?.[0]}</span>
                 <div style={{ flex: 1 }}>
                   <b>{tech.name}</b>
                   <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
                     <Stars n={tech.rating} /> <small style={{ color: 'var(--muted)' }}>{toFa(tech.rating)} — {tech.zone}</small>
                   </div>
                 </div>
-                <Btn href={`tel:${tech.phone.replace(/\s/g, '')}`} variant="green" icon="phone" size="sm">تماس با امدادگر</Btn>
+                <Btn href={`tel:${String(tech.phone || '').replace(/\s/g, '')}`} variant="green" icon="phone" size="sm">تماس با امدادگر</Btn>
               </div>
             )}
 
@@ -348,6 +318,9 @@ export default function Track() {
                 <div className="sum-row"><span>نوع مشکل</span><b>{req.problem}</b></div>
                 <div className="sum-row"><span>خودرو</span><b>{req.vehicle.brand} {req.vehicle.model} {req.vehicle.year && `— ${toFa(req.vehicle.year)}`}</b></div>
                 <div className="sum-row"><span>موقعیت</span><b style={{ textAlign: 'left' }}>{req.location.desc}</b></div>
+                {req.location?.note && <div className="sum-row"><span>نشانه محل توقف</span><b style={{ textAlign: 'left' }}>{req.location.note}</b></div>}
+                {req.deposit?.zone && <div className="sum-row"><span>مسیر اعزام</span><RouteInfo deposit={req.deposit} /></div>}
+                {depActuallyPaid && !req.legacyCheck && <div className="sum-row"><span>بیعانه پرداخت‌شده</span><b>{fmtToman(requestDepositAmount)}</b></div>}
                 <div className="sum-row"><span>زمان ثبت</span><b>{dt(req.createdAt)}</b></div>
                 {req.declaration && <div className="sum-row"><span>بیانیه شما</span><b style={{ textAlign: 'left' }}>{req.declaration}</b></div>}
                 {req.aiCheck && (
@@ -385,9 +358,20 @@ export default function Track() {
                 <div className="summary-box">
                   <div className="sum-row"><span>باتری تعویضی</span><b>{req.report.battery}</b></div>
                   <div className="sum-row"><span>وضعیت باتری قبلی</span><b>{req.report.oldState}</b></div>
-                  {rawInvoice > 0 && <div className="sum-row"><span>مبلغ صورت‌حساب</span><b>{toFa(rawInvoice.toLocaleString('en-US'))} تومان</b></div>}
-                  <div className="sum-row"><span>وضعیت پرداخت</span><b style={{ color: invoicePaid ? 'var(--green)' : (invoiceRemaining > 0 ? 'var(--brand)' : 'var(--green)') }}>{invoicePaid ? 'تسویه شد ✔' : (invoiceRemaining > 0 ? `${toFa(invoiceRemaining.toLocaleString('en-US'))} تومان` : 'تسویه شد ✔')}</b></div>
-                  {invoicePayment && <div className="sum-row"><span>وضعیت فیش فاکتور</span><b>{invoicePayment.status === 'approved' ? 'تایید شد ✔' : invoicePayment.status === 'rejected' ? 'رد شد' : 'در انتظار تایید حسابداری'}</b></div>}
+                  {rawInvoice > 0 && <div className="sum-row"><span>مبلغ ناخالص صورت‌حساب</span><b>{toFa(rawInvoice.toLocaleString('en-US'))} تومان</b></div>}
+                  {rawInvoice > 0 && deductedDep > 0 && <div className="sum-row"><span style={{ color: 'var(--green)' }}>کسر بیعانه پرداخت‌شده</span><b style={{ color: 'var(--green)', direction: 'ltr' }}>- {toFa(deductedDep.toLocaleString('en-US'))} تومان</b></div>}
+                  {req.surplus?.amount > 0 && <div className="sum-row"><span>مازاد بیعانه در انتظار رسیدگی</span><b>{fmtToman(req.surplus.amount)}</b></div>}
+                  <div className="sum-row"><span>وضعیت پرداخت</span><b style={{ color: invoicePaid ? 'var(--green)' : (invoiceRemaining > 0 ? 'var(--brand)' : 'var(--green)') }}>{req.legacyCheck ? 'در انتظار تطبیق با بانک' : invoicePaid ? 'تسویه شد ✔' : (invoiceRemaining > 0 ? `مانده: ${toFa(invoiceRemaining.toLocaleString('en-US'))} تومان` : 'تسویه شد ✔')}</b></div>
+                  {invoiceRejected && invoicePayment?.note && (
+                    <div className="sum-row"><span style={{ color: 'var(--red)' }}>علت رد فیش قبلی</span><b style={{ color: 'var(--red)' }}>{invoicePayment.note}</b></div>
+                  )}
+                  {!req.legacyCheck && !invoicePaid && invoiceRemaining > 0 && (
+                    <div style={{ marginTop: 8 }}>
+                      <Btn to={`/pay?req=${req.code}`} variant="yellow" size="sm" icon="banknote" style={{ width: '100%', justifyContent: 'center' }}>
+                        {invoiceRejected ? 'پرداخت آنلاین مجدد صورت‌حساب' : 'پرداخت آنلاین صورت‌حساب'}
+                      </Btn>
+                    </div>
+                  )}
                 </div>
               </div>
             )}
@@ -395,21 +379,21 @@ export default function Track() {
         </div>
       </div>
 
-      {/* ---------- چت زنده با پشتیبانی و دستیار هوشمند ---------- */}
+      {/* ---------- گفتگو با پشتیبانی ---------- */}
       {chatOpen && (
         <div className="chat-panel" role="dialog" aria-label="گفتگوی پشتیبانی">
           <div className="chat-head">
             <span className="chat-ava"><Icon name="headset" size={18} /></span>
             <div style={{ flex: 1 }}>
               <b>پشتیبانی امداد</b>
-              <small>{typing ? 'دستیار هوشمند در حال نوشتن…' : 'آنلاین — معمولاً چند ثانیه‌ای جواب می‌دهد'}</small>
+              <small>پیام‌های همین پرونده برای پشتیبانی و امدادگر مسئول قابل مشاهده است.</small>
             </div>
             <button className="icon-btn" style={{ color: '#fff' }} onClick={() => setChatOpen(false)} aria-label="بستن گفتگو"><Icon name="x" size={18} /></button>
           </div>
           <div className="chat-body">
             {chat.length === 0 && (
               <div className="chat-msg bot">
-                سلام 👋 من دستیار هوشمند امدادم. درباره <b>زمان رسیدن</b>، <b>هزینه‌ها</b> یا هر ابهام دیگری در درخواست‌تان بپرسید؛ همکاران انسانی هم اینجا هستند.
+                پیام خود را بنویسید. برای کمک فوری، لطفاً تماس بگیرید.
               </div>
             )}
             {chat.map((m) => (
@@ -418,9 +402,6 @@ export default function Track() {
                 <small>{dt(m.at)}</small>
               </div>
             ))}
-            {typing && (
-              <div className="chat-msg bot typing"><i /><i /><i /></div>
-            )}
             <div ref={chatEnd} />
           </div>
           <div className="chat-input">

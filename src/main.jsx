@@ -1,8 +1,9 @@
 import React from 'react';
 import ReactDOM from 'react-dom/client';
 import { HashRouter } from 'react-router-dom';
-import 'vazirmatn/Vazirmatn-font-face.css';
+import 'vazirmatn/Vazirmatn-Variable-font-face.css';
 import './styles.css';
+import './lib/removeLegacyPwa';
 import App from './App';
 import { StoreProvider } from './lib/store';
 import { ToastHost } from './components/ui';

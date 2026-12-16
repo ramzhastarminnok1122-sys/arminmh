@@ -4,7 +4,7 @@ import { Icon, Badge, Empty, Confirm, Modal, Btn, Field } from '../../components
 import { toFa, dt, dOnly, loyaltyOf } from '../../lib/utils';
 
 export default function Customers() {
-  const { state, patch, remove, toast } = useStore();
+  const { state, patch, toast } = useStore();
   const users = state.users || [];
   const [deleting, setDeleting] = useState(null);
   const [viewing, setViewing] = useState(null);
@@ -16,9 +16,9 @@ export default function Customers() {
     pays: (state.payments || []).filter((p) => p.phone === u.phone).length
   });
 
-  const saveBonus = () => {
+  const saveBonus = async () => {
     const v = Number(bonusFor.val) || 0;
-    patch('users', bonusFor.user.id, { bonusPoints: (bonusFor.user.bonusPoints || 0) + v });
+    if (!await patch('users', bonusFor.user.id, { bonusPoints: (bonusFor.user.bonusPoints || 0) + v })) return;
     toast(`${v > 0 ? '+' : ''}${toFa(v)} امتیاز دستی ثبت شد.`);
     setBonusFor(null);
   };
@@ -52,10 +52,10 @@ export default function Customers() {
                       <div className="actions">
                         <button className="icon-btn" onClick={() => setViewing(u)} aria-label="مشاهده"><Icon name="eye" size={16} /></button>
                         <button className="icon-btn" onClick={() => setBonusFor({ user: u, val: 10 })} aria-label="امتیاز دستی" title="ثبت امتیاز دستی"><Icon name="sparkle" size={16} /></button>
-                        <button className="icon-btn" onClick={() => { patch('users', u.id, { blocked: !u.blocked }); toast(u.blocked ? 'حساب آزاد شد.' : 'حساب مسدود شد.'); }} aria-label="مسدود/آزاد">
+                        <button className="icon-btn" onClick={() => { patch('users', u.id, { blocked: !u.blocked }); }} aria-label="مسدود/آزاد">
                           <Icon name={u.blocked ? 'check' : 'alert'} size={16} />
                         </button>
-                        <button className="icon-btn danger" onClick={() => setDeleting(u)} aria-label="حذف"><Icon name="trash" size={16} /></button>
+                        <button className="icon-btn danger" onClick={() => setDeleting(u)} aria-label="مسدودسازی با تأیید"><Icon name="trash" size={16} /></button>
                       </div>
                     </td>
                   </tr>
@@ -97,8 +97,8 @@ export default function Customers() {
         )}
       </Modal>
 
-      <Confirm open={!!deleting} onClose={() => setDeleting(null)} onConfirm={() => { remove('users', deleting.id); toast('حساب حذف شد.'); }}
-        text={`حساب «${deleting?.name}» حذف شود؟ درخواست‌های قبلی او باقی می‌ماند.`} />
+      <Confirm open={!!deleting} onClose={() => setDeleting(null)} onConfirm={() => { patch('users', deleting.id, { blocked:true }); }}
+        text={`حساب «${deleting?.name}» مسدود شود؟ درخواست‌های قبلی او باقی می‌ماند.`} />
     </div>
   );
 }

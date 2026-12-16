@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { NavLink, Link, Outlet, useNavigate, useLocation } from 'react-router-dom';
+import { Navigate, NavLink, Link, Outlet, useNavigate, useLocation } from 'react-router-dom';
 import { useStore } from '../../lib/store';
 import { Icon, Logo, Btn } from '../../components/ui';
 import { cn } from '../../lib/utils';
@@ -14,8 +14,8 @@ const MENU = [
   { label: 'محتوای سامانه', items: [
     { to: '/admin/home-content', label: 'محتوای صفحه اصلی', icon: 'edit' },
     { to: '/admin/services', label: 'خدمات', icon: 'wrench' },
-    { to: '/admin/offers', label: 'آفرها و تایمرها', icon: 'tag' },
-    { to: '/admin/banners', label: 'بنرهای تبلیغاتی', icon: 'image' },
+    { to: '/admin/offers', label: 'مزایای خرید', icon: 'shield' },
+    { to: '/admin/banners', label: 'بنرهای اطلاع‌رسانی', icon: 'image' },
     { to: '/admin/slides', label: 'اسلایدشو صفحه اصلی', icon: 'sparkle' },
     { to: '/admin/pricing', label: 'فروشگاه و قیمت‌ها', icon: 'battery' },
     { to: '/admin/gallery', label: 'گالری', icon: 'grid' },
@@ -31,23 +31,19 @@ const MENU = [
 ];
 
 export default function AdminLayout() {
-  const { state, toast } = useStore();
+  const { state, logout } = useStore();
   const nav = useNavigate();
   const loc = useLocation();
   const [open, setOpen] = useState(false);
   useEffect(() => { setOpen(false); }, [loc.pathname]);
-
   useEffect(() => {
-    if (localStorage.getItem('chb_admin') !== '1') nav('/admin/login', { replace: true });
-  }, [nav, loc.pathname]);
+    if (!open) return;
+    const onKey = (e) => { if (e.key === 'Escape') setOpen(false); };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [open]);
 
-  const logout = () => {
-    localStorage.removeItem('chb_admin');
-    toast('از حساب خارج شدید.');
-    nav('/admin/login', { replace: true });
-  };
-
-  if (localStorage.getItem('chb_admin') !== '1') return null;
+  if (state.viewer.role !== 'admin') return <Navigate to="/admin/login" replace />;
 
   const current = MENU.flatMap((m) => m.items).find((i) => i.to === loc.pathname);
 
@@ -66,7 +62,7 @@ export default function AdminLayout() {
             <Icon name="x" size={19} />
           </button>
         </div>
-        <small style={{ color: 'rgba(255,255,255,.55)', padding: '0 12px 14px', fontSize: '.75rem' }}>پنل مدیریت عملیات</small>
+        <small style={{ color: 'rgba(255,255,255,.55)', padding: '0 12px 14px', fontSize: '.75rem' }}>پنل ادمین</small>
         {MENU.map((g) => (
           <div key={g.label}>
             <div className="side-label">{g.label}</div>
@@ -93,7 +89,7 @@ export default function AdminLayout() {
           <div style={{ display: 'flex', gap: 12, alignItems: 'center' }}>
             <button className="icon-btn admin-menu-btn" onClick={() => setOpen(true)} aria-label="منوی مدیریت"><Icon name="menu" size={22} /></button>
             <div>
-              <h1>{current?.label || 'پنل مدیریت'}</h1>
+              <h1>{current?.label || 'پنل ادمین'}</h1>
               <p>{state.settings.brandName}</p>
             </div>
           </div>
