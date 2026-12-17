@@ -3,7 +3,7 @@ const assert = require('node:assert/strict');
 const path = require('node:path');
 const fs = require('node:fs');
 const { harness, phones, rescue, secret, root } = require('./harness.cjs');
-const { cityAmount, zoneAt, cityOutline } = require(path.join(root, 'shared/dispatch.mjs'));
+const { cityAmount, calibratedRouteMinutes, zoneAt, cityOutline } = require(path.join(root, 'shared/dispatch.mjs'));
 const shop = {lat:25.2978,lng:60.66217};
 const city = {lat:25.2919,lng:60.643,desc:'مرکز شهر چابهار، بلوار امام'};
 const zone = {lat:25.3235,lng:60.6215,desc:'چابهار، کمربندی منطقه آزاد'};
@@ -13,18 +13,23 @@ function signed(q,location=city) {
   return {...rescue(),location,quoteId:q.quoteId,zone:q.zone,quotedAmount:q.amount};
 }
 
-test('city tariff follows completed driving minutes, not a straight line; service outline and quick pins',()=>{
+test('city tariff preserves agreed anchors and interpolates smoothly between calibrated route times',()=>{
   for(const [time,value] of [[0,500000],[5,500000],[6,530000],[10,650000],[11,690000],[15,850000],[19,970000],[20,1000000],[90,1000000]]) {
     assert.equal(cityAmount(time),value);
   }
+  assert.equal(cityAmount(7.99),590000);
+  assert.ok(Math.abs(cityAmount(8.01)-cityAmount(7.99))<=10000);
+  assert.equal(calibratedRouteMinutes(240,3800),8);
+  assert.equal(calibratedRouteMinutes(0,0),0);
+  assert.ok(Math.abs(calibratedRouteMinutes(240,2990)-calibratedRouteMinutes(240,3010))<0.2);
   for(let n=6;n<=20;n++) assert.ok(cityAmount(n)>cityAmount(n-1));
-  for(const bad of [-1,1.5,null,Infinity,NaN,'4']) assert.throws(()=>cityAmount(bad));
+  for(const bad of [-1,null,Infinity,NaN,'4']) assert.throws(()=>cityAmount(bad));
   for (const p of [shop,city,zone,{lat:25.308,lng:60.604},{lat:25.3282,lng:60.6214},...cityOutline.map(([lat,lng])=>({lat,lng}))]) assert.equal(zoneAt(p),'city');
   for (const p of [road,{lat:25.3585,lng:60.6231},{lat:25.468,lng:61.125}]) assert.equal(zoneAt(p),'outside');
   for (const p of [border,{lat:25.3986,lng:61.5392}]) assert.equal(zoneAt(p),'rimdan');
 });
 
-test('authenticated routing sends only the two pins, rounds down, locks the confirmed amount and refuses tampering', async t=>{
+test('authenticated routing sends only two pins, calibrates ETA and distance, locks the quote and refuses tampering', async t=>{
   const h=harness(t),u=await h.client(),other=await h.client(),m=await h.client();
   await u.quote({location:city},403);
   await u.login();await other.login('customer','second');await m.login('admin');
@@ -34,9 +39,9 @@ test('authenticated routing sends only the two pins, rounds down, locks the conf
   await u.quote({location:{desc:'چابهار، بلوار آزمون'}},400);
   const near=await u.quote({location:shop});
   assert.equal(near.amount,500000);assert.equal(near.minutes,0);assert.equal(h.drives.length,0);
-  h.options.driveSeconds=659.99;
+  h.options.driveSeconds=240;h.options.driveDistance=3800;
   const {quote:q}=await u.call('rescue-quote',{location:city,zone:'outside',duration:20,amount:1,origin:border});
-  assert.equal(q.amount,650000);assert.equal(q.zone,'city');assert.equal(q.minutes,10);
+  assert.equal(q.amount,590000);assert.equal(q.zone,'city');assert.equal(q.minutes,8);assert.equal(q.distanceKm,3.8);
   assert.equal(q.status,'pending');assert.equal(q.source,'route');assert.equal(h.drives.length,1);
   assert.equal(h.drives[0].origin,'https://routing.example.test');
   assert.equal(h.drives[0].pathname,'/route/v1/driving/60.66217,25.29780;60.64300,25.29190');
@@ -51,7 +56,7 @@ test('authenticated routing sends only the two pins, rounds down, locks the conf
   assert.equal(h.db().requests.length,0);assert.equal(h.db().garage.length,0);
   const data={...ok,id:secret(),minutes:2,deposit:{amount:10,status:'waived'}};
   const r=await u.record('request',data);
-  assert.deepEqual(r.deposit,{zone:'city',amount:650000,minutes:10,source:'route',status:'pending'});
+  assert.deepEqual(r.deposit,{zone:'city',amount:590000,minutes:8,distanceKm:3.8,source:'route',status:'pending'});
   assert.equal(r.technicianId,null);assert.equal(r.quoteId,undefined);
   h.advance(11*60000);
   await u.record('request',ok,409);
@@ -61,10 +66,10 @@ test('authenticated routing sends only the two pins, rounds down, locks the conf
   await m.act('settings',{patch:{deposit:{enabled:false}}});
   await u.record('request',signed(later),409);
   await u.pay('deposit',r.code,1000000,409);
-  const {trackId}=await u.pay('deposit',r.code,650000);
-  assert.equal(h.transactions.get(trackId).amount,6500000);
+  const {trackId}=await u.pay('deposit',r.code,590000);
+  assert.equal(h.transactions.get(trackId).amount,5900000);
   await h.callback(trackId);await h.callback(trackId);
-  assert.equal(h.db().payments.length,1);assert.equal(h.db().requests[0].deposit.minutes,10);
+  assert.equal(h.db().payments.length,1);assert.equal(h.db().requests[0].deposit.minutes,8);
   assert.equal((await u.request()).deposit.status,'waived');
 });
 
@@ -122,7 +127,7 @@ test('written city address, missing provider, invalid time or remote snap: no ch
   await m.act('routeTime',{id:r.id,minutes:15,amount:1});
   await m.act('routeTime',{id:r.id,minutes:20},409);
   await u.refresh();const approved=u.state.requests.find(x=>x.id===r.id);
-  assert.deepEqual(approved.deposit,{status:'pending',minutes:15,amount:850000,source:'operator',zone:'city'});
+  assert.deepEqual(approved.deposit,{status:'pending',minutes:15,amount:850000,distanceKm:null,source:'operator',zone:'city'});
   const {trackId}=await u.pay('deposit',r.code,850000);await h.callback(trackId);
   assert.equal(h.db().requests.find(x=>x.id===r.id).technicianId,tech.state.viewer.id);
   await m.act('routeTime',{id:r.id,minutes:1},409);
@@ -142,7 +147,7 @@ test('only the administrator can change the shop pin; old quotes go stale, no fa
   await u.record('request',signed(q),409);
   h.options.driveSeconds=900;
   const r=await u.request({...rescue(),location:city});
-  assert.equal(r.deposit.amount,850000);
+  assert.equal(r.deposit.amount,1000000);
   assert.match(h.drives.at(-1).pathname,/60\.62150,25\.32350;/);
   h.restart();assert.deepEqual(h.db().settings.shopLocation,{lat:zone.lat,lng:zone.lng});
 });

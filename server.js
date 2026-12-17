@@ -67,10 +67,17 @@ function createApp({ dir = path.join(__dirname,'data'), env = process.env, trans
     const lat = Number(req.query.lat), lng = Number(req.query.lng);
     check(Math.abs(lat) <= 90 && Math.abs(lng) <= 180);
     const up = await fetch('https://nominatim.openstreetmap.org/reverse?' + new URLSearchParams({
-      lat: lat.toFixed(5), lon: lng.toFixed(5), format:'json', zoom:18, 'accept-language':'fa'
+      lat: lat.toFixed(5), lon: lng.toFixed(5), format:'jsonv2', addressdetails:'1', zoom:18, 'accept-language':'fa'
     }), { signal:AbortSignal.timeout(5000), headers:{ 'User-Agent': 'Emdad-Battery/'+version }});
     check(up.ok,502,'نشانی در دسترس نیست.');
-    res.json({ ok:true, display_name:(await up.json()).display_name || '' });
+    const result=await up.json(), a=result.address||{};
+    const street=a.road||a.pedestrian||a.residential||a.path||a.footway||'';
+    const area=a.neighbourhood||a.quarter||a.suburb||a.city_district||'';
+    const poi=result.name||result.namedetails?.name||'';
+    const local=[street,area,poi].filter((v,i,x)=>v&&x.indexOf(v)===i).join('، ');
+    // Never invent a cross street or landmark. If the geocoder lacks local
+    // features, return its name for the user to supplement manually.
+    res.json({ ok:true, display_name:local||result.display_name||'' });
   }));
   app.get('/api/zibal/return/:nonce', wrap(async (req,res) => {
     limit('callback:'+req.ip, 60, 60000);
@@ -152,6 +159,9 @@ function createApp({ dir = path.join(__dirname,'data'), env = process.env, trans
     res.status(bad ? err.status : 500).json({ ok:false, error:bad ? 'حجم یا ساختار دادهٔ ارسال‌شده معتبر نیست.' : 'پاسخ قطعی دریافت نشد. دوباره بررسی کنید.' });
   });
   const dist = path.join(__dirname,'dist');
+  app.get('/staff/manifest.webmanifest',(req,res)=>res.set('Cache-Control','no-cache').sendFile(path.join(__dirname,'scripts/staff.webmanifest')));
+  app.get('/staff/sw.js',(req,res)=>res.set({'Cache-Control':'no-cache','Service-Worker-Allowed':'/staff/'}).type('application/javascript').sendFile(path.join(__dirname,'scripts/staff-sw.js')));
+  app.get('/staff/',(req,res)=>res.set('Cache-Control','no-store').sendFile(path.join(dist,'index.html')));
   app.use(express.static(dist, { dotfiles:'deny', setHeaders(res,file) {
     res.set('Cache-Control', /-[\w-]{8,}\.(js|css|woff2)$/.test(file) ? 'public, max-age=31536000, immutable' : 'no-cache');
   }}));

@@ -69,7 +69,7 @@ def inputs():
     require(not any(b.get('oldPrice') or b.get('discount') for b in seed['batteries']), 'Discount present')
     require(seed['settings'].get('missionSms') is False, 'Mission templates must be approved before opt-in')
     names = ['server.js', 'liara.json', 'liara_nginx.conf', 'backend/defaults.json', 'backend/quick.html',
-             'shared/dispatch.mjs', 'shared/mission.mjs']
+             'scripts/staff.webmanifest', 'scripts/staff-sw.js', 'shared/dispatch.mjs', 'shared/mission.mjs']
     names.extend('backend/' + name + '.js' for name in [
         'actions', 'alerts', 'common', 'deposits', 'gateway', 'hash-password', 'legacy', 'offline-credit',
         'missions', 'providers', 'quick', 'records', 'reviews', 'sessions', 'setup', 'storage', 'visibility'

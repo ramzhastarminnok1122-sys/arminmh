@@ -1,6 +1,6 @@
 'use strict';
 const { check, permit, token } = require('./common');
-const { zones, zoneAt, zoneConflict, outsideAmount, cityAmount } = require('../shared/dispatch.mjs');
+const { zones, zoneAt, zoneConflict, outsideAmount, cityAmount, calibratedRouteMinutes } = require('../shared/dispatch.mjs');
 
 function coordinates(loc) {
   if (loc?.lat == null && loc?.lng == null) return null;
@@ -36,7 +36,7 @@ async function quoteRescue({ db, services, auth, now }, req) {
   if (recent) return recent.offer;
 
   const origin = settings.shopLocation;
-  let amount = null, minutes = null, source;
+  let amount = null, minutes = null, source, routeDistanceKm = null;
   if (!settings.deposit.enabled) {
     amount = 0;
     source = 'disabled';
@@ -46,18 +46,23 @@ async function quoteRescue({ db, services, auth, now }, req) {
   } else if (!point || !origin) {
     source = !point ? 'no_pin' : 'no_origin';
   } else {
-    const seconds = origin.lat === point.lat && origin.lng === point.lng ? 0 : await services.drive(origin, point);
-    if (seconds === null) {
+    const route = origin.lat === point.lat && origin.lng === point.lng
+      ? {duration:0,distance:0} : await services.drive(origin, point);
+    if (!route || !Number.isFinite(route.duration) || !Number.isFinite(route.distance)) {
       source = 'unavailable'; // No guessed fare, waiver or automatic dispatch on routing failure.
     } else {
       source = 'route';
-      minutes = Math.floor(seconds / 60);
-      amount = cityAmount(minutes);
+      const distanceKm = route.distance / 1000;
+      // Apply the approved urban 1.5 factor and continuous 7–8 minute floor.
+      const calibratedMinutes = calibratedRouteMinutes(route.duration,route.distance);
+      minutes = Math.ceil(calibratedMinutes);
+      amount = cityAmount(calibratedMinutes);
+      routeDistanceKm = Math.round(distanceKm * 100) / 100;
     }
   }
   permit(auth.current(req) === session);
   const status = amount === null ? 'awaiting_route' : amount === 0 ? 'waived' : 'pending';
-  const offer = { quoteId: token(), zone, amount, minutes, source, status };
+  const offer = { quoteId: token(), zone, amount, minutes, distanceKm:routeDistanceKm, source, status };
   quotes.unshift({ offer, until: now() + 10 * 60000, key });
   if (quotes.length > 8) quotes.pop();
   return offer;
@@ -70,9 +75,9 @@ function confirmedDeposit(settings, session, input, now) {
     409, 'موقعیت یا مبلغ نیاز به بررسی دوباره دارد. بیعانه را دوباره ببینید و تأیید کنید.', 'QUOTE_CHANGED');
   const conflict = zoneConflict(zone, input.location?.desc);
   check(!conflict, 400, conflict);
-  const { amount, status, minutes, source } = quote.offer;
+  const { amount, status, minutes, distanceKm, source } = quote.offer;
   const origin = zone === 'city' && settings.shopLocation ? { ...settings.shopLocation, address: settings.address } : null;
-  return { point, deposit: { zone, amount, status, minutes, source, origin } };
+  return { point, deposit: { zone, amount, status, minutes, distanceKm, source, origin } };
 }
 
 // If there is only a written address or the router failed, an administrator

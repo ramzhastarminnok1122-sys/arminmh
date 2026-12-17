@@ -32,14 +32,14 @@ function harness(t, { legacy, emptyConfig = false, alerts = false } = {}) {
   let time = Date.now(), app;
   const notices = [], drives = [];
   const sms = new Map(), transactions = new Map();
-  const options = { driveSeconds:240, smsFail:false, verifyFail:false, expectedServices:env };
+  const options = { driveSeconds:180, driveDistance:1650, smsFail:false, verifyFail:false, expectedServices:env };
   async function transport(url, request) {
     const expected = options.expectedServices;
     if (request.method === 'GET') {
       const route = new URL(url);
       drives.push(route);
       if (options.drive) return options.drive(route,request);
-      return Response.json({ code:'Ok', routes:[{ duration:options.driveSeconds, distance:1650 }], waypoints:[{distance:8},{distance:12}] });
+      return Response.json({ code:'Ok', routes:[{ duration:options.driveSeconds, distance:options.driveDistance }], waypoints:[{distance:8},{distance:12}] });
     }
     assert.equal(request.method,'POST');
     if (url.startsWith('https://api.kavenegar.com/')) {

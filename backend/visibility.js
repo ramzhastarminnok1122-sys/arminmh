@@ -42,7 +42,7 @@ function publicRecord(kind, record, manager = false) {
     const r = pick(record, requestFields);
     r.location = pick(r.location, fields('desc lat lng x y approximate note'));
     r.vehicle = pick(r.vehicle, fields('brand model year'));
-    r.deposit = pick(r.deposit, fields('amount status paid ref zone minutes source'));
+    r.deposit = pick(r.deposit, fields('amount status paid ref zone minutes distanceKm source'));
     if (r.report) r.report = pick(r.report, fields('batteryId battery oldState price note at'));
     r.timeline = (r.timeline || []).map(x => pick(x, ['status','at']));
     r.chat = (r.chat || []).map(x => pick(x, fields('id from text by at')));

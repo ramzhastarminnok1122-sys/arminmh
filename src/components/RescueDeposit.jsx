@@ -52,7 +52,8 @@ export function RouteInfo({ deposit }) {
   return (
     <span className="route-info">
       <b>{zones[zone]}</b>
-      {Number.isInteger(minutes) && <> · رانندگی از مغازه: {minutes ? `حدود ${toFa(minutes)} دقیقه` : 'کمتر از یک دقیقه'}{source === 'operator' && ' (بررسی پشتیبانی)'}</>}
+      {Number.isInteger(minutes) && <> · زمان برآوردی مسیر: {minutes ? `حدود ${toFa(minutes)} دقیقه` : 'کمتر از یک دقیقه'}{source === 'operator' && ' (بررسی پشتیبانی)'}</>}
+      {Number.isFinite(deposit.distanceKm) && <> · مسافت جاده‌ای: {toFa(deposit.distanceKm)} کیلومتر</>}
     </span>
   );
 }

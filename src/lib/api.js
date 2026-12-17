@@ -25,6 +25,12 @@ function cleanStorage(includeDrafts) {
   } catch { /* storage may be disabled */ }
 }
 cleanStorage(false);
+const TECH_SNAPSHOT='emdad_tech_snapshot_v1';
+try {
+  const cached=JSON.parse(localStorage.getItem(TECH_SNAPSHOT)||'null');
+  if(cached?.state?.viewer?.role==='tech'&&Date.now()-cached.at<4*60*60*1000) snapshot=cached.state;
+  else localStorage.removeItem(TECH_SNAPSHOT);
+} catch { try { localStorage.removeItem(TECH_SNAPSHOT); } catch {} }
 function apply(response) {
   if (!response.state || !response.csrf) return;
   if (response.csrf !== csrf) {
@@ -44,6 +50,10 @@ function apply(response) {
     csrf = response.csrf;
   } else if (snapshot && response.state.__rev <= snapshot.__rev) return;
   snapshot = response.state;
+  try {
+    if(response.state.viewer.role==='tech') localStorage.setItem(TECH_SNAPSHOT,JSON.stringify({state:response.state,at:Date.now()}));
+    else localStorage.removeItem(TECH_SNAPSHOT);
+  } catch {}
   for (const fn of observers) fn();
 }
 async function request(path, body) {
@@ -78,6 +88,7 @@ export function refreshState() {
 }
 function invalidate() {
   cleanStorage(true);
+  try { localStorage.removeItem(TECH_SNAPSHOT); } catch {}
   generation++;
   reading = null;
   snapshot = null;

@@ -722,8 +722,8 @@ test('SMS mobile: admin activation, weak-network offer, rejection, reassignment,
   await patterns.locator('summary').click();
   assert.equal(await patterns.locator('pre').count(),4);
   const offerPattern=await patterns.locator('pre').first().textContent();
-  assert.ok(offerPattern.includes(origin+'/t/#%token'));
-  assert.ok(offerPattern.includes(origin+'/q/#%token'));
+  assert.match(offerPattern,/پنل امدادگر/);
+  assert.doesNotMatch(offerPattern,/https?:|\/t\/|\/q\//);
   await patterns.getByRole('checkbox').check();
   await m.button('ذخیره تنظیمات').click();
   await m.page.getByText(/تنظیمات روی سرور ذخیره شد/).waitFor();

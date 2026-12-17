@@ -1,0 +1,12 @@
+{
+  "name": "پنل امدادگر | امداد باتری ایرانیان",
+  "short_name": "پنل امدادگر",
+  "start_url": "/staff/#/tech/login",
+  "scope": "/staff/",
+  "display": "standalone",
+  "background_color": "#091a35",
+  "theme_color": "#091a35",
+  "lang": "fa",
+  "dir": "rtl",
+  "icons": [{"src":"/assets/images/speed-dial-icon.png","sizes":"any","type":"image/png","purpose":"any"}]
+}

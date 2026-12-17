@@ -1,6 +1,6 @@
 {
   "name": "chabahar-battery-production",
-  "version": "18.8.1",
+  "version": "18.8.2",
   "scripts": {
     "start": "node server.js"
   },

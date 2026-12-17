@@ -24,7 +24,7 @@ function Decline({ row }) {
 }
 
 export default function TechDashboard() {
-  const { state, act, toast, logout } = useStore();
+  const { state, act, toast, logout, offlineQueue } = useStore();
   const nav = useNavigate();
   const [tab, setTab] = useState('tasks');
   const [reportFor, setReportFor] = useState(null);
@@ -156,10 +156,12 @@ export default function TechDashboard() {
             <i style={{ width: 9, height: 9, borderRadius: 99, background: me.online ? '#4ae39a' : '#aab', display: 'inline-block' }} />
             {me.online ? 'آنلاینم' : 'آفلاینم'}
           </button>
+          <a href="/staff/#/tech/login" className="btn btn-outline-light btn-sm">میانبر نصب‌شدنی امدادگر</a>
           <Link to="/" className="btn btn-outline-light btn-sm">سامانه</Link>
           <Btn variant="outline-light" size="sm" icon="logout" onClick={logout}>خروج</Btn>
         </div>
       </header>
+      {offlineQueue?.length > 0 && <div role="status" style={{margin:'12px 0',padding:'12px',borderRadius:12,background:'#fff4d6',color:'#744b00',border:'1px solid #f0cf72'}}>‏{toFa(offlineQueue.length)} اقدام روی گوشی صف شده و هنوز روی سرور ثبت نشده؛ با اتصال اینترنت خودکار ارسال می‌شود.</div>}
 
       <div className="tech-tabs">
         {[['tasks', `ماموریت‌های فعال (${toFa(tasks.length)})`], ['orders', `سفارش‌های باتری (${toFa(orderTasks.length)})`], ['today', `انجام‌شده امروز (${toFa(todayDone.length)})`], ['all', `همه درخواست‌ها (${toFa(myReqs.length)})`]].map(([k, l]) => (
@@ -254,6 +256,7 @@ export default function TechDashboard() {
             <div className="sum-row"><span>مشکل اعلامی</span><b>{r.problem}</b></div>
             <div className="sum-row"><span>خودرو</span><b>{r.vehicle?.brand} {r.vehicle?.model} {r.vehicle?.year && `— ${toFa(r.vehicle.year)}`}</b></div>
             <div className="sum-row"><span>موقعیت مشتری</span><b style={{ textAlign: 'left' }}>{r.location?.desc}</b></div>
+            {Number.isFinite(r.location?.lat) && Number.isFinite(r.location?.lng) && <a className="btn-link" target="_blank" rel="noopener noreferrer" href={`https://www.google.com/maps?q=${r.location.lat},${r.location.lng}`}>باز کردن مستقیم موقعیت در نقشه</a>}
             {r.location?.note && <div className="sum-row"><span>نشانه محل / توضیحات مکان</span><b style={{ textAlign: 'left', color: 'var(--brand)' }}>{r.location.note}</b></div>}
             {r.declaration && <div className="sum-row"><span>شرح مشتری</span><b style={{ textAlign: 'left' }}>{r.declaration}</b></div>}
             {r.report && (

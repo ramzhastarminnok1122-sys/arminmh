@@ -20,14 +20,14 @@ function providers(env, transport = globalThis.fetch) {
   // The HTTPS address is fixed in each approved template. Only the fragment
   // is substituted. Keep the server-side names distinct from the OTP template.
   const patterns = {
-    offer: { name: 'emdad-job', text: `امداد %token2\nنت خوب: ${origin || ''}/t/#%token\nنت ضعیف: ${origin || ''}/q/#%token` },
-    finish: { name: 'emdad-finish', text: `فاکتور %token2\nنت خوب: ${origin || ''}/t/#%token\nنت ضعیف: ${origin || ''}/q/#%token` },
+    offer: { name: 'emdad-job', text: 'ماموریت امداد %token2 برای شما ثبت شد. برای پاسخ، میانبر پنل امدادگر را باز کنید.' },
+    finish: { name: 'emdad-finish', text: 'زمان ثبت نتیجهٔ مأموریت %token2 است. برای پایان کار، میانبر پنل امدادگر را باز کنید.' },
     accept: { name: 'emdad-moving', text: 'امداد باتری ایرانیان\n%token پذیرفته شد. امدادگر در راه است.' },
     decline: { name: 'emdad-reassign', text: 'امداد باتری ایرانیان\n%token پذیرفته نشد؛ %token2\nدر پیگیری' },
     balance: { name: 'emdad-balance', text: 'مانده %token2\n%token3\n%token' }
   };
-  const missionReady = !!origin && smsReady && !['offer','finish','accept','decline'].some(k => [template,alertTemplate].includes(patterns[k].name));
-  const balanceReady = !!origin && smsReady && patterns.balance.name !== template && patterns.balance.name !== alertTemplate;
+  const missionReady = smsReady && !['offer','finish','accept','decline'].some(k => [template,alertTemplate].includes(patterns[k].name));
+  const balanceReady = smsReady && patterns.balance.name !== template && patterns.balance.name !== alertTemplate;
   const paymentReady = !!origin && !!merchant && merchant !== 'zibal';
   async function post(url, body, form = false) {
     try {
@@ -84,7 +84,7 @@ function providers(env, transport = globalThis.fetch) {
       if (data?.code !== 'Ok' || !Number.isFinite(route?.duration) || route.duration < 0 || route.duration > 86400 ||
         !Number.isFinite(route.distance) || route.distance < 0 || (!route.duration && route.distance > 0) ||
         data.waypoints?.length !== 2 || !data.waypoints.every(p => Number.isFinite(p.distance) && p.distance >= 0 && p.distance <= 250)) return null;
-      return route.duration;
+      return { duration:route.duration, distance:route.distance };
     } catch { return null; }
   }
   const sendCode = (phone,code) => lookup(phone,code,template);

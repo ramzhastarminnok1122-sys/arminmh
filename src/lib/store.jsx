@@ -1,9 +1,12 @@
-import React, { createContext, useContext, useEffect, useLayoutEffect, useMemo, useState, useSyncExternalStore } from 'react';
+import React, { createContext, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { uid, telHref } from './utils';
 import { currentState, subscribe, refreshState, customer, post } from './api';
 
 const CART_KEY = 'chb_battery_box_v1';
+const MISSION_QUEUE = 'emdad_tech_mission_queue_v1:';
 const Ctx = createContext(null);
+const readQueue = key => { try { const value=JSON.parse(localStorage.getItem(key)||'[]'); return Array.isArray(value)?value:[]; } catch { return []; } };
+const queueable = body => body?.action==='advance' || body?.action==='report' || body?.action==='decline' || body?.action==='declineOrder' || body?.action==='deliver';
 
 export const RANK = { new: 0, reviewing: 1, assigned: 2, enroute: 3, arrived: 4, done: 5, approved: 5 };
 export const ORDER = ['new', 'reviewing', 'assigned', 'enroute', 'arrived', 'done'];
@@ -26,10 +29,11 @@ export function StoreProvider({ children }) {
   const period = needsLiveUpdates(state) ? 5000 : 45000;
   useLayoutEffect(() => {
     const launch = document.getElementById('launch');
+    const techOffline = failed && state?.viewer.role === 'tech';
     launch.dataset.active = 'true';
-    launch.hidden = !!state && !failed;
-    launch.classList.toggle('failed',failed);
-    document.getElementById('root').inert = failed;
+    launch.hidden = !!state && (!failed || techOffline);
+    launch.classList.toggle('failed',failed && !techOffline);
+    document.getElementById('root').inert = failed && !techOffline;
     if (state) document.getElementById('urgent').href = telHref(state.settings.emergencyPhone || '09378330096');
   }, [state, failed]);
   useEffect(() => {
@@ -74,6 +78,9 @@ export function StoreProvider({ children }) {
 }
 function SessionStore({ state, children }) {
   const cartKey = CART_KEY + ':' + (state.viewer.id || 'guest');
+  const queueKey = MISSION_QUEUE + (state.viewer.id || 'anonymous');
+  const [offlineQueue,setOfflineQueue] = useState(()=>readQueue(queueKey));
+  const flushing = useRef(false);
   const [cart, setCart] = useState(() => {
     try {
       const items = JSON.parse(localStorage.getItem(cartKey) || '[]');
@@ -87,6 +94,33 @@ function SessionStore({ state, children }) {
     setToasts(t => [...t.slice(-2), { id, msg, type }]);
     setTimeout(() => setToasts(t => t.filter(x => x.id !== id)), 4500);
   };
+  useEffect(()=>{ setOfflineQueue(readQueue(queueKey)); },[queueKey]);
+  useEffect(()=>{
+    if(state.viewer.role!=='tech') return;
+    let stopped=false;
+    const flush=async()=>{
+      if(stopped||flushing.current||!navigator.onLine) return;
+      flushing.current=true;
+      try {
+        try { await refreshState(); } catch { return; }
+        if(stopped||currentState()?.viewer.role!=='tech'||currentState()?.viewer.id!==state.viewer.id) return;
+        while(!stopped&&navigator.onLine) {
+          const items=readQueue(queueKey), item=items[0];
+          if(!item) break;
+          try { await post('actions',item.body); }
+          catch(err) {
+            if(!err.status) break;
+            toast('یک اقدام آفلاین دیگر به‌دلیل تغییر وضعیت مأموریت ثبت نشد؛ لطفاً آن را بررسی کنید.','error');
+          }
+          const next=readQueue(queueKey).filter(x=>x.id!==item.id);
+          try { localStorage.setItem(queueKey,JSON.stringify(next)); } catch {}
+          setOfflineQueue(next);
+        }
+      } finally { flushing.current=false; }
+    };
+    window.addEventListener('online',flush);flush();
+    return()=>{stopped=true;window.removeEventListener('online',flush);};
+  },[queueKey,state.viewer.role]);
   useEffect(() => {
     const open = () => setCartOpen(true);
     window.addEventListener('open-cart',open);
@@ -99,11 +133,22 @@ function SessionStore({ state, children }) {
     } catch {}
   }, [cart, cartKey]);
   async function act(action, payload = {}, success) {
+    const body={...payload,action};
     try {
-      await post('actions', { ...payload, action });
+      await post('actions',body);
       if (success) toast(success);
       return true;
-    } catch (err) { toast(err.message,'error'); return false; }
+    } catch (err) {
+      if(state.viewer.role==='tech'&&!err.status&&queueable(body)) {
+        const items=readQueue(queueKey);
+        const duplicate=items.some(x=>x.body.action===body.action&&x.body.id===body.id&&JSON.stringify(x.body)===JSON.stringify(body));
+        if(!duplicate&&items.length<20) {
+          const next=[...items,{id:uid(),body,queuedAt:Date.now()}];
+          try { localStorage.setItem(queueKey,JSON.stringify(next));setOfflineQueue(next);toast('روی گوشی صف شد؛ هنوز به سرور نرسیده. با برگشت اینترنت خودکار ارسال می‌شود.','warning');return true; } catch {}
+        }
+      }
+      toast(err.message,'error');return false;
+    }
   }
   const logout = async () => {
     try { await post('auth/logout', {}); return true; }
@@ -215,7 +260,7 @@ function SessionStore({ state, children }) {
     };
   };
 
-  return <Ctx.Provider value={{ state, customer:customer(), isLoaded:true, act, POST:post, upsert, remove, patch, logout, toast, toasts, calculateInvoice,
+  return <Ctx.Provider value={{ state, customer:customer(), isLoaded:true, act, POST:post, upsert, remove, patch, logout, toast, toasts, offlineQueue, calculateInvoice,
     cart:cartItemsResolved, cartOpen, setCartOpen, addToCart, setCartQty, removeFromCart, acknowledgeCartPriceChanges, clearCart, cartCount, cartTotal
   }}>{children}</Ctx.Provider>;
 }

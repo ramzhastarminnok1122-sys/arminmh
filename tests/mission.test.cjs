@@ -41,8 +41,10 @@ async function finishSms(h) { h.advance(5*minute); await h.runScheduled(); await
 test('only matching paid receipts notify; SMS previews, waived, unpaid, cancelled and browser-supplied flags have no effect', async t=>{
   const {h,a,tech,c} = await setup(t,1,{alerts:true});
   assert.deepEqual(a.state.configured.patterns.map(p=>p.name),['emdad-job','emdad-finish','emdad-moving','emdad-reassign','emdad-balance']);
-  assert.ok(a.state.configured.patterns[0].text.includes('نت خوب: '+origin+'/t/#%token'));
-  assert.ok(a.state.configured.patterns[0].text.includes('نت ضعیف: '+origin+'/q/#%token'));
+  for (const pattern of a.state.configured.patterns.filter(p=>['emdad-job','emdad-finish'].includes(p.name))) {
+    assert.match(pattern.text,/پنل امدادگر/);
+    assert.doesNotMatch(pattern.text,/https?:|\/t\/|\/q\//);
+  }
   const weak = await h.raw('/q/');
   assert.equal(weak.headers['x-emdad-page'],'weak-network');
   assert.equal(weak.statusCode,200);
@@ -338,6 +340,16 @@ test('SMS rejection cannot undo payment or reply; staff see status and can repla
   assert.equal(a.state.requests[0].status,'enroute');
   assert.equal(a.state.requests[0].linkInfo.sms,'unknown');
   assert.equal(posted(h).length,1);
+});
+
+test('the lightweight technician shortcut is scoped to staff and does not restore a public customer PWA',async t=>{
+  const h=harness(t);
+  assert.equal((await h.raw('/staff/')).statusCode,200);
+  const manifest=await h.raw('/staff/manifest.webmanifest');assert.equal(manifest.statusCode,200);
+  assert.equal(manifest.json().scope,'/staff/');assert.equal(manifest.json().start_url,'/staff/#/tech/login');
+  assert.equal((await h.raw('/staff/sw.js')).statusCode,200);
+  assert.equal((await h.raw('/app/')).statusCode,404);
+  assert.equal((await h.raw('/')).statusCode,200);
 });
 
 test('website uses one authenticated session and checkout always returns to the normal site',async t=>{
