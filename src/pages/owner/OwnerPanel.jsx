@@ -1,21 +1,19 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { MissionStatus } from '../../components/MissionStatus';
 import { Link, useNavigate } from 'react-router-dom';
 import { useStore, RANK, LABEL, ORDER } from '../../lib/store';
 import { Icon, StatusBadge, Badge, Modal, Btn } from '../../components/ui';
-import { cn, toFa, dt, dOnly, isToday, uid, telHref } from '../../lib/utils';
+import { RouteInfo } from '../../components/RescueDeposit';
+import { fmtToman, cn, toFa, dt, dOnly, isToday, uid, telHref } from '../../lib/utils';
 import { beep, askNotifyPermission, browserNotify, speak } from '../../lib/notify';
 
-const KEY_O = 'chb_owner';
+import Auth from '../Auth';
 const KEY_VOICE = 'chb_owner_voice';
 const QUICK_REPLIES = ['الان اعزام شد؛ حدود ۱۵ دقیقه دیگر هستم. 🚚', 'سلام، برای هماهنگی لطفاً جواب بدهید.', 'امدادگر در مسیر شماست؛ سر جواب باشید لطفاً.', 'بیعانه شما تایید شد؛ امدادگر به‌سمت شما حرکت کرد. ✅'];
 
 export default function OwnerPanel() {
-  const { state, update, toast } = useStore();
-  const nav = useNavigate();
-  const [authed, setAuthed] = useState(() => localStorage.getItem(KEY_O) === '1');
-  const [pw, setPw] = useState('');
-  const [show, setShow] = useState(false);
-  const [pwErr, setPwErr] = useState(false);
+  const { state, act, toast, logout } = useStore();
+  const authed = ['owner','admin'].includes(state.viewer.role);
   const [tab, setTab] = useState('live');
   const [alerts, setAlerts] = useState([]);
   const [fishView, setFishView] = useState(null);
@@ -30,17 +28,11 @@ export default function OwnerPanel() {
   const pays = state.payments || [];
   const techs = state.technicians || [];
 
-  const login = () => {
-    if (pw === (s.ownerPw || '123654')) { localStorage.setItem(KEY_O, '1'); setAuthed(true); setPw(''); }
-    else { setPwErr(true); setTimeout(() => setPwErr(false), 700); }
-  };
-  const logout = () => { localStorage.removeItem(KEY_O); setAuthed(false); };
-
   const toggleVoice = () => {
     const v = !voice;
     setVoice(v);
     localStorage.setItem(KEY_VOICE, v ? '1' : '0');
-    if (v) { speak('اعلان صوتی پنل مدیر فعال شد'); toast('از این به بعد هر خبر جدید، با صدای بلند گفته می‌شود 🔊'); }
+    if (v) { speak('اعلان صوتی پنل مالک فعال شد'); toast('از این به بعد هر خبر جدید، با صدای بلند گفته می‌شود 🔊'); }
   };
 
   /* ---- زنگ + اعلان + اعلام صوتی هر درخواست/سفارش/فیش جدید ---- */
@@ -74,95 +66,22 @@ export default function OwnerPanel() {
     if (!fresh.length) return;
     setAlerts((a) => [...fresh, ...a].slice(0, 30));
     beep();
-    if (voice) speak(fresh.map((f) => f.speak).join('. '));
-    fresh.forEach((f) => browserNotify(f.title, f.body));
+    if (voice) speak('یک رویداد جدید ثبت شد. پنل را بررسی کنید.');
+    browserNotify('امداد باتری ایرانیان', 'برای مشاهدهٔ رویداد جدید، وارد پنل شوید.');
     if ('Notification' in window) setPerm(Notification.permission);
   }, [state, authed, voice]);
 
   useEffect(() => {
-    document.title = alerts.length ? `(${toFa(alerts.length)}) 🔔 پنل مدیر` : 'پنل مدیر';
+    document.title = alerts.length ? `(${toFa(alerts.length)}) 🔔 پنل مالک` : 'پنل مالک';
     return () => { document.title = 'امداد باتری ایرانیان'; };
   }, [alerts.length]);
 
-  /* ---- عملیات واقعی: تایید/رد فیش ---- */
-  const approvePay = (p) => {
-    if (p.status === 'approved') {
-      toast('این پرداخت قبلاً تایید شده است.');
-      return;
-    }
-    update((st) => {
-      let next = { ...st, payments: st.payments.map((x) => x.id === p.id ? { ...x, status: 'approved' } : x) };
-      if (p.kind === 'order') next.orders = st.orders.map((o) => {
-        if (o.id !== p.refId) return o;
-        const delivered = o.status === 'تحویل و نصب شد' || Boolean(o.deliveredAt);
-        return { ...o, paid: true, paidAt: o.paidAt || Date.now(), paymentRef: p.refCode || o.paymentRef,
-          status: delivered ? o.status : 'پرداخت شد — در حال آماده‌سازی' };
-      });
-      else if (p.kind === 'deposit') next.requests = st.requests.map((r) => r.code === p.refId ? { ...r, deposit: { ...(r.deposit || {}), status: 'approved', paid: true } } : r);
-      else next.requests = st.requests.map((r) => r.code === p.refId ? { ...r, invoicePaid: true, invoiceRejected: false, invoiceOverrideAt: Date.now() } : r);
-      return next;
-    });
-    toast(p.kind === 'deposit' ? 'بیعانه تایید شد؛ اعزام فعال شد.' : 'پرداخت تایید شد.');
-  };
-  const rejectPay = (p) => {
-    if (p.status === 'approved') {
-      toast('پرداخت تاییدشده را نمی‌توان رد کرد.');
-      return;
-    }
-    update((st) => {
-      let next = { ...st, payments: st.payments.map((x) => x.id === p.id ? { ...x, status: 'rejected' } : x) };
-      if (p.kind === 'order') next.orders = st.orders.map((o) => {
-        if (o.id !== p.refId) return o;
-        const delivered = o.status === 'تحویل و نصب شد' || Boolean(o.deliveredAt);
-        return { ...o, status: delivered ? o.status : 'رد شد — بازآپلود رسید' };
-      });
-      else if (p.kind === 'deposit') next.requests = st.requests.map((r) => r.code === p.refId ? { ...r, deposit: { ...(r.deposit || {}), status: 'rejected' } } : r);
-      else next.requests = st.requests.map((r) => r.code === p.refId ? { ...r, invoicePaid: false, invoiceRejected: true, invoiceOverrideAt: Date.now() } : r);
-      return next;
-    });
-    toast('فیش رد شد؛ مشتری می‌تواند مجدد آپلود کند.');
-  };
-
-  /* ---- تخصیص امدادگر ---- */
-  const assign = (r, techId) => {
-    const nowTs = Date.now();
-    const depSetting = s.deposit || { enabled: true, amount: 80000 };
-    const depCleared = !depSetting.enabled || Number(depSetting.amount || 0) <= 0 || r.deposit?.status === 'approved' || r.deposit?.status === 'paid' || r.deposit?.status === 'waived' || r.deposit?.paid === true;
-    if (techId && !depCleared) { toast('ابتدا بیعانه را تایید یا مشتری را از پرداخت معاف کنید.', 'error'); return; }
-    if (!techId) {
-      update((st) => ({
-        ...st,
-        requests: st.requests.map((x) =>
-          x.id === r.id
-            ? {
-                ...x,
-                technicianId: null,
-                manualHold: true,
-                status: x.status === 'assigned' ? 'reviewing' : x.status,
-                adminStatusOverride: x.status === 'assigned' ? 'reviewing' : x.status,
-                adminStatusOverrideAt: nowTs,
-                timeline: x.status === 'assigned' ? (x.timeline || []).filter((tl) => tl.status !== 'assigned') : x.timeline
-              }
-            : x
-        )
-      }));
-      toast('تخصیص برداشته شد.');
-      return;
-    }
-    update((st) => ({ ...st, requests: st.requests.map((x) => x.id === r.id ? {
-      ...x, technicianId: techId, manualHold: true,
-      status: RANK[x.status] < 2 ? 'assigned' : x.status,
-      timeline: RANK[x.status] < 2 ? [...(x.timeline || []).filter((tl) => tl.status !== 'assigned'), { status: 'assigned', at: nowTs }] : x.timeline
-    } : x) }));
-    const t = techs.find((x) => x.id === techId);
-    toast(t ? `${t.name} برای ${r.code} تخصیص یافت.` : 'تخصیص انجام شد.');
-  };
-
+  const assign = (r, techId) => act('assign', { id:r.id, techId }, 'تخصیص ثبت شد.');
   /* ---- گفتگو با مشتری (پاسخ یا شروع) ---- */
-  const sendChat = (r, text) => {
+  const sendChat = async (r,text) => {
     const t = (text || drafts[r.id] || '').trim();
     if (!t) return;
-    update((st) => ({ ...st, requests: st.requests.map((x) => x.id === r.id ? { ...x, chat: [...(x.chat || []), { id: uid(), from: 'agent', text: t, at: Date.now(), by: 'مدیر' }] } : x) }));
+    if (!await act('chat', { id:r.id, text:t })) return;
     setDrafts((d) => ({ ...d, [r.id]: '' }));
     toast('پیام شما برای مشتری ارسال شد.');
   };
@@ -180,16 +99,16 @@ export default function OwnerPanel() {
     inv: pays.find((p) => p.kind === 'service' && p.refId === r.code)
   });
   const payChip = (p, label) => !p ? null : (
-    <span className={cn('own-pay', p.status)}>{label}: {p.status === 'approved' ? '✔ پرداخت شد' : p.status === 'rejected' ? '✖ رد شد' : '… منتظر تایید شما'}</span>
+    <span className={cn('own-pay', p.status)}>{label}: {p.status === 'approved' ? '✔ پرداخت شد' : p.status === 'rejected' ? '✖ رد شد' : '… در انتظار بررسی'}</span>
   );
 
   /* ---- کارت درخواست با چت و تخصیص ---- */
-  const ReqCard = ({ r }) => {
+  const requestCard = r => {
     const { dep, inv } = payOfReq(r);
     const tech = techs.find((t) => t.id === r.technicianId);
     const chat = r.chat || [];
     return (
-      <div className="own-item">
+      <div className="own-item" key={r.id}>
         <div className="own-item-head">
           <b>{r.code}</b> <StatusBadge status={r.status} />
           {(dep?.status === 'pending' || (!dep && r.deposit?.status === 'pending')) && <Badge tone="amber" dot>بیعانه منتظر</Badge>}
@@ -199,33 +118,25 @@ export default function OwnerPanel() {
         <p><Icon name="car" size={14} /> {r.problem} — {r.vehicle?.brand} {r.vehicle?.model}</p>
         <p><Icon name="pin" size={14} /> {r.location?.desc}{r.location?.note ? ` — (${r.location.note})` : ''}</p>
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 6, alignItems: 'center' }}>
+          <RouteInfo deposit={r.deposit} />
+          {r.deposit?.status === 'awaiting_route' && <Badge tone="amber">نیاز به بررسی مسیر در پنل مدیریت</Badge>}
+          {r.deposit?.amount > 0 && r.deposit.status !== 'waived' && <b>بیعانه: {fmtToman(r.deposit.amount)}</b>}
+          {r.surplus?.amount > 0 && <Badge tone="amber">مازاد در انتظار رسیدگی: {fmtToman(r.surplus.amount)}</Badge>}
+          {r.legacyCheck && <Badge tone="amber">در انتظار تطبیق بانکی</Badge>}
           {dep && payChip(dep, 'بیعانه')}
           {inv && payChip(inv, 'فاکتور')}
-          {r.report?.price > 0 && !inv && <span className="own-pay none">فاکتور {toFa(r.report.price.toLocaleString('en-US'))} تومان — فیش نیامده</span>}
+          {r.report?.price > 0 && !inv && <span className="own-pay none">فاکتور {toFa(r.report.price.toLocaleString('en-US'))} تومان</span>}
           {r.status === 'done' && r.report && <span className="own-pay approved">کار شد — {r.report.battery}</span>}
         </div>
 
-        {/* اکشن‌های فیش‌ها */}
-        {(dep?.status === 'pending' || inv?.status === 'pending') && (
-          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 10 }}>
-            {dep?.status === 'pending' && <>
-              <Btn variant="green" size="sm" icon="check" onClick={() => approvePay(dep)}>تایید بیعانه</Btn>
-              <Btn variant="ghost" size="sm" icon="x" onClick={() => rejectPay(dep)}>رد فیش بیعانه</Btn>
-            </>}
-            {inv?.status === 'pending' && <>
-              <Btn variant="green" size="sm" icon="check" onClick={() => approvePay(inv)}>تایید فاکتور</Btn>
-              <Btn variant="ghost" size="sm" icon="x" onClick={() => rejectPay(inv)}>رد فاکتور</Btn>
-            </>}
-          </div>
-        )}
-
+        <MissionStatus row={r} />
         {/* تخصیص امدادگر */}
-        {RANK[r.status] < 5 && (
+        {!r.legacyCheck && r.deposit?.status !== 'awaiting_route' && RANK[r.status] < 3 && (
           <div style={{ marginTop: 10, display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
             <span style={{ fontSize: '.82rem', color: 'var(--muted)' }}><Icon name="truck" size={14} /> امدادگر:</span>
             <select className="input" style={{ width: 'auto', padding: '7px 12px' }} value={r.technicianId || ''} onChange={(e) => assign(r, e.target.value)}>
               <option value="">— تعیین کنید —</option>
-              {techs.map((t) => <option key={t.id} value={t.id}>{t.name} {t.online ? '🟢' : '⚪'}</option>)}
+              {techs.map((t) => <option disabled={!t.online || !t.configured} key={t.id} value={t.id}>{t.name} {t.online ? '🟢' : '⚪'}</option>)}
             </select>
             {tech && <span className="own-pay approved">{tech.name} — {LABEL[r.status]}</span>}
           </div>
@@ -252,13 +163,14 @@ export default function OwnerPanel() {
     );
   };
 
-  const OrderCard = ({ o }) => {
+  const orderCard = o => {
     const pay = pays.find((p) => p.kind === 'order' && p.refId === o.id);
     return (
-      <div className="own-item">
+      <div className="own-item" key={o.id}>
         <div className="own-item-head"><b>🛒 {o.batteryLabel}</b><small>{dt(o.createdAt)}</small></div>
         <p><Icon name="user" size={14} /> {o.name} — <a href={telHref(o.phone)} style={{ direction: 'ltr', color: 'var(--brand)', fontWeight: 700 }}>{toFa(o.phone)}</a></p>
         <p><Icon name="pin" size={14} /> {o.address} — {o.vehicle}</p>
+        <MissionStatus row={o} />
         {o.note && <p><Icon name="info" size={14} /> یادداشت سفارش: {o.note}</p>}
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 6 }}>
           <span className="own-pay amount">{toFa((o.price || 0).toLocaleString('en-US'))} تومان</span>
@@ -273,30 +185,13 @@ export default function OwnerPanel() {
   const sortedOrders = [...orders].sort((a, b) => b.createdAt - a.createdAt);
   const sortedPays = [...pays].sort((a, b) => b.at - a.at);
 
-  if (!authed) {
-    return (
-      <div className="owner-gate">
-        <div className={cn('owner-gate-card', pwErr && 'shake')}>
-          <span className="owner-gate-ic"><Icon name="briefcase" size={30} /></span>
-          <h1>پنل مدیر</h1>
-          <p>امدادها، سفارش‌ها، فیش‌ها و گفتگو با مشتری‌ها — همه در یک جا</p>
-          <div className={cn('pw-box', pwErr && 'shake')} style={{ maxWidth: 280, margin: '18px auto 6px' }}>
-            <input className={cn('input', pwErr && 'err')} type={show ? 'text' : 'password'} value={pw} autoFocus
-              onChange={(e) => setPw(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && login()} placeholder="رمز پنل مدیر" />
-            <button type="button" className="icon-btn" onClick={() => setShow(!show)} aria-label="نمایش رمز"><Icon name="eye" size={17} /></button>
-          </div>
-          {pwErr && <p className="field-error"><Icon name="alert" size={14} /> رمز درست نیست</p>}
-          <button className="btn btn-primary" style={{ width: 'min(280px, 100%)', justifyContent: 'center', marginTop: 14 }} onClick={login}>ورود</button>
-        </div>
-      </div>
-    );
-  }
+  if (!authed) return <Auth role="owner" />;
 
   return (
     <div className="owner-shell">
       <header className="owner-top">
         <div>
-          <b>پنل مدیر</b>
+          <b>پنل مالک</b>
           <small>{state.settings?.brandShort || 'امداد باتری ایرانیان'} — {dOnly(Date.now())}</small>
         </div>
         <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
@@ -315,7 +210,7 @@ export default function OwnerPanel() {
 
       <div className="own-hint">
         <Icon name="bell" size={17} />
-        <span>تا این صفحه باز باشد، با هر سفارش جدید <b>زنگ و اعلام صوتی</b> دارید. با نرم‌افزار رایگان <b>ntfy</b> حتی وقتی سامانه باز نیست هم روی گوشی‌تان نوتیف می‌آید (آموزش در راهنمای اعلان). پیامک هم بعد از اتصال کاوه‌نگار، بدون باز بودن سامانه می‌آید.</span>
+        <span>اعلان مرورگر و صدا در زمان باز بودن پنل فعال‌اند. برای پیامک مأموریت، الگوی جداگانه باید روی سرور تنظیم شود.</span>
       </div>
 
       {alerts.length > 0 && (
@@ -334,7 +229,7 @@ export default function OwnerPanel() {
       <div className="own-tiles">
         <button className="own-tile red" onClick={() => setTab('reqs')} style={{ cursor: 'pointer' }}><b>{toFa(activeReqs.length)}</b><span>امداد فعال در خیابان</span></button>
         <button className="own-tile blue" onClick={() => setTab('orders')} style={{ cursor: 'pointer' }}><b>{toFa(todayOrders.length)}</b><span>سفارش باتری امروز</span></button>
-        <button className="own-tile amber" onClick={() => setTab('pays')} style={{ cursor: 'pointer' }}><b>{toFa(pendingPays.length)}</b><span>فیش منتظر تایید شما</span></button>
+        <button className="own-tile amber" onClick={() => setTab('pays')} style={{ cursor: 'pointer' }}><b>{toFa(pendingPays.length)}</b><span>پرداخت در انتظار بررسی</span></button>
         <button className="own-tile green" onClick={() => setTab('pays')} style={{ cursor: 'pointer' }}><b>{toFa(approvedSum.toLocaleString('en-US'))}</b><span>تومان تاییدشده امروز</span></button>
       </div>
 
@@ -343,7 +238,7 @@ export default function OwnerPanel() {
           ['live', unreadChats.length ? `💬 گفتگو (${toFa(unreadChats.length)})` : '💬 گفتگو'],
           ['reqs', `امدادها (${toFa(reqs.length)})`],
           ['orders', `سفارش‌ها (${toFa(orders.length)})`],
-          ['pays', `فیش‌ها (${toFa(pays.length)})`]
+          ['pays', `پرداخت‌ها (${toFa(pays.length)})`]
         ].map(([k, l]) => (
           <button key={k} className={cn('tab', tab === k && 'active')} onClick={() => setTab(k)}>{l}</button>
         ))}
@@ -355,21 +250,21 @@ export default function OwnerPanel() {
             <b style={{ color: 'var(--ink)' }}>💬 اتاق گفتگو</b>
             <p style={{ marginTop: 6, fontSize: '.88rem' }}>مشتری‌هایی که در صفحه پیگیری پیام داده‌اند اینجاست — جوابشان را بدهید یا اول شما حرف بزنید. پیام‌های آماده هم پایین هر کارت هست.</p>
           </div>
-          {activeReqs.sort((a, b) => (b.chat?.length || 0) - (a.chat?.length || 0)).map((r) => <ReqCard key={r.id} r={r} />)}
+          {activeReqs.sort((a, b) => (b.chat?.length || 0) - (a.chat?.length || 0)).map(requestCard)}
           {!activeReqs.length && <div className="own-empty">فعلاً درخواست بازی نداریم.</div>}
         </div>
       )}
 
       {tab === 'reqs' && (
         <div className="own-list">
-          {sortedReqs.map((r) => <ReqCard key={r.id} r={r} />)}
+          {sortedReqs.map(requestCard)}
           {!sortedReqs.length && <div className="own-empty">هنوز هیچ درخواست امدادی ثبت نشده.</div>}
         </div>
       )}
 
       {tab === 'orders' && (
         <div className="own-list">
-          {sortedOrders.map((o) => <OrderCard key={o.id} o={o} />)}
+          {sortedOrders.map(orderCard)}
           {!sortedOrders.length && <div className="own-empty">هنوز هیچ سفارشی ثبت نشده.</div>}
         </div>
       )}
@@ -380,21 +275,18 @@ export default function OwnerPanel() {
             <div key={p.id} className="own-item">
               <div className="own-item-head">
                 <b>🧾 {p.kind === 'deposit' ? 'بیعانه' : p.kind === 'service' ? 'فاکتور امداد' : 'سفارش باتری'}</b>
-                <Badge tone={p.status === 'approved' ? 'green' : p.status === 'rejected' ? 'red' : 'amber'} dot>{p.status === 'approved' ? 'تایید شد' : p.status === 'rejected' ? 'رد شد' : 'منتظر تایید شما'}</Badge>
+                <Badge tone={p.status === 'approved' ? 'green' : p.status === 'rejected' ? 'red' : 'amber'} dot>{p.status === 'approved' ? 'تایید شد' : p.status === 'rejected' ? 'رد شد' : 'در انتظار بررسی'}</Badge>
                 <small>{dt(p.at)}</small>
               </div>
               <p><Icon name="user" size={14} /> {p.name} — <a href={telHref(p.phone)} style={{ direction: 'ltr', color: 'var(--brand)', fontWeight: 700 }}>{toFa(p.phone)}</a></p>
               <p><Icon name="banknote" size={14} /> <b>{toFa((p.amount || 0).toLocaleString('en-US'))} تومان</b> — {p.label}</p>
               <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 8 }}>
                 {p.receipt && <button className="chip" onClick={() => setFishView(p)}><Icon name="eye" size={14} /> عکس فیش</button>}
-                {p.status === 'pending' && <>
-                  <Btn variant="green" size="sm" icon="check" onClick={() => approvePay(p)}>تایید — پول آمد</Btn>
-                  <Btn variant="ghost" size="sm" icon="x" onClick={() => rejectPay(p)}>رد</Btn>
-                </>}
+                {p.refCode && <span>مرجع: {p.refCode}</span>}
               </div>
             </div>
           ))}
-          {!sortedPays.length && <div className="own-empty">هنوز فیشی آپلود نشده.</div>}
+          {!sortedPays.length && <div className="own-empty">هنوز پرداختی ثبت نشده.</div>}
         </div>
       )}
 

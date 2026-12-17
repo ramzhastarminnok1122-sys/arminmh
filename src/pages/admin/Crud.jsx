@@ -3,7 +3,7 @@ import { useSearchParams } from 'react-router-dom';
 import { useStore } from '../../lib/store';
 import { Btn, Icon, Modal, Confirm, Field, Switch, Badge, Stars, Empty, LiveCountdown } from '../../components/ui';
 import { ICON_CHOICES } from '../../lib/seed';
-import { cn, toFa, dt, uid, fmtToman } from '../../lib/utils';
+import { cn, toFa, dt, uid, fmtToman, normPhone } from '../../lib/utils';
 
 const imgBatteryDefault = '/assets/images/battery-product.webp';
 
@@ -38,11 +38,7 @@ const MODULES = {
       desc: '',
       ribbonEnabled: true,
       highlight: 'ارسال رایگان',
-      code: '',
-      discountPercent: 0,
       image: '',
-      oldPrice: null,
-      newPrice: null,
       start: Date.now(),
       end: Date.now() + 365 * 86400000,
       active: true
@@ -50,7 +46,7 @@ const MODULES = {
     schema: [
       { key: 'title', label: 'عنوان تعهد / مزیت خرید', type: 'text', required: true },
       { key: 'ribbonEnabled', label: 'نمایش لیبل گوشه بالا سمت راست عکس', type: 'switch' },
-      { key: 'highlight', label: 'متن لیبل گوشه بالا سمت راست عکس', type: 'text', hint: 'مثلاً: ارسال رایگان یا پوشش ۱۵۰ کیلومتری (کادر دقیقاً هم‌اندازه متنی که بنویسید تنظیم می‌شود؛ اگر خالی باشد یا کلید بالا خاموش شود، نمایش داده نمی‌شود)' },
+      { key: 'highlight', label: 'متن لیبل گوشه بالا سمت راست عکس', type: 'text', hint: 'مثلاً: ارسال رایگان یا ویژه ناوگان سنگین (کادر دقیقاً هم‌اندازه متنی که بنویسید تنظیم می‌شود؛ اگر خالی باشد یا کلید بالا خاموش شود، نمایش داده نمی‌شود)' },
       { key: 'desc', label: 'توضیح', type: 'textarea', full: true },
       { key: 'image', label: 'تصویر', type: 'image', full: true, hint: 'پیشنهاد: 800x600 پیکسل' },
       { key: 'active', label: 'فعال', type: 'switch' }
@@ -64,7 +60,7 @@ const MODULES = {
   },
   banners: {
     coll: 'banners', title: 'بنرهای اطلاع‌رسانی', desc: 'بنرهای صفحه مزایای خرید و صفحه اصلی — نسخه موبایل و دسکتاپ جداگانه',
-    defaults: { title: '', subtitle: '', discount: '', imageDesktop: '', imageMobile: '', link: '/batteries', ctaText: '', order: 99, active: true },
+    defaults: { title: '', subtitle: '', imageDesktop: '', imageMobile: '', link: '/batteries', ctaText: '', order: 99, active: true },
     schema: [
       { key: 'title', label: 'عنوان', type: 'text', required: true },
       { key: 'subtitle', label: 'زیرتیتر توضیحی', type: 'text', hint: 'مثلاً: پوشش کامل چابهار، کنارک و مرز ریمدان' },
@@ -84,7 +80,7 @@ const MODULES = {
   },
   batteries: {
     coll: 'batteries', title: 'فروشگاه و قیمت‌گذاری', desc: 'مدیریت باتری‌ها و قیمت مصوب فروش — تغییر قیمت در «تاریخچه» ثبت می‌شود',
-    defaults: { brand: '', model: '', capacity: 60, cca: 500, type: '', warranty: 12, price: 0, oldPrice: null, stock: 'in', suitable: '', image: imgBatteryDefault, active: true },
+    defaults: { brand: '', model: '', capacity: 60, cca: 500, type: '', warranty: 12, price: 0, stock: 'in', suitable: '', image: imgBatteryDefault, active: true },
     schema: [
       { key: 'brand', label: 'برند', type: 'text', required: true },
       { key: 'model', label: 'مدل', type: 'text', required: true },
@@ -110,14 +106,14 @@ const MODULES = {
   },
   technicians: {
     coll: 'technicians', title: 'امدادگران فعال', desc: 'تیم اعزام — وضعیت آنلاین بودن، منطقه سرویس، عملکرد و رمز ورود به پنل امدادگر',
-    defaults: { name: '', phone: '', zone: '', rating: 5, completed: 0, online: true, color: '#1e6bff', password: '123' },
+    defaults: { name: '', phone: '', zone: '', rating: 5, completed: 0, online: true, color: '#1e6bff', password: '', disabled: false },
     schema: [
       { key: 'name', label: 'نام امدادگر', type: 'text', required: true },
       { key: 'phone', label: 'شماره تماس', type: 'text', required: true },
       { key: 'zone', label: 'منطقه سرویس‌دهی', type: 'text', full: true },
-      { key: 'password', label: 'رمز ورود به پنل امدادگر', type: 'text', hint: 'با همین رمز، امدادگر وارد /tech/login می‌شود (مثلاً: 123)' },
+      { key:'password', label:'رمز تازهٔ ورود امدادگر', type:'password', hint:'حداقل ۱۲ نویسه. برای حفظ رمز قبلی هنگام ویرایش خالی بگذارید.' },
       { key: 'rating', label: 'امتیاز (از ۵)', type: 'number' },
-      { key: 'completed', label: 'سرویس‌های تکمیل‌شده', type: 'number' },
+      { key: 'disabled', label: 'مسدود کردن ورود این امدادگر', type: 'switch' },
       { key: 'color', label: 'رنگ نشان', type: 'select', options: [['#1e6bff', 'آبی'], ['#17b26a', 'سبز'], ['#ffb800', 'زرد'], ['#ee3a2c', 'قرمز'], ['#8b5cf6', 'بنفش']] },
       { key: 'online', label: 'آنلاین', type: 'switch' }
     ],
@@ -190,68 +186,46 @@ const MODULES = {
 export default function Crud({ moduleKey }) {
   const mod = MODULES[moduleKey];
   const { state, upsert, remove, toast } = useStore();
+  const directTech = mod.coll === 'technicians' && state.availability.directStaff;
   const [sp, setSp] = useSearchParams();
   const [editing, setEditing] = useState(null);
   const [deleting, setDeleting] = useState(null);
   const [historyOf, setHistoryOf] = useState(null);
   const [touched, setTouched] = useState(false);
-  const [priceEdit, setPriceEdit] = useState(null); // {id, val}
 
   const items = useMemo(() => [...(state[mod.coll] || [])].sort((a, b) => (a.order ?? 99) - (b.order ?? 99)), [state, mod]);
 
-  const savePriceInline = (it) => {
-    const val = Number(priceEdit.val);
-    if (!Number.isFinite(val) || val <= 0) { toast('قیمت باتری باید عددی بزرگ‌تر از صفر باشد.', 'error'); return; }
-    if (val === Number(it.price)) { setPriceEdit(null); return; }
-    upsert('batteries', { ...it, oldPrice: null, price: val });
-    upsert('priceHistory', { id: uid(), batteryId: it.id, label: `${it.brand} ${it.model}`, at: Date.now(), old: it.price, price: val });
-    setPriceEdit(null);
-    toast('قیمت تغییر کرد و در تاریخچه ثبت شد.');
-  };
+  const schema = !directTech || !editing ? mod.schema : mod.schema.map(field => {
+    if (field.key !== 'password') return field;
+    const current = items.find(t => t.id === editing.id);
+    const needsPassword = !current || normPhone(current.phone) !== normPhone(editing.phone) || (!current.configured && !editing.disabled);
+    return { ...field, required: needsPassword, hint: needsPassword
+      ? 'حداقل ۱۲ نویسه، متفاوت از رمز دیگران. همین رمز برای ورود کافی است.'
+      : 'برای حفظ رمز قبلی خالی بگذارید. با تغییر شماره، رمز تازه بگذارید.' };
+  });
 
   useEffect(() => {
     if (sp.get('new') === '1') { setEditing({ ...mod.defaults }); sp.delete('new'); setSp(sp, { replace: true }); }
   }, [sp]);
 
-  const save = () => {
+  const save = async () => {
     const e = { ...editing };
-    for (const f of mod.schema) {
+    for (const f of schema) {
       if (f.required && (e[f.key] === '' || e[f.key] == null)) { setTouched(true); return; }
     }
     if (mod.coll === 'offers') {
-      e.code = '';
-      e.discountPercent = 0;
-      e.oldPrice = null;
-      e.newPrice = null;
       e.expiresAt = new Date(Number(e.end || (Date.now() + 365 * 86400000))).toISOString();
     }
-    if (mod.coll === 'banners') {
-      e.discount = '';
-    }
-    if (mod.coll === 'batteries') {
-      const positivePrice = Number(e.price);
-      if (!Number.isFinite(positivePrice) || positivePrice <= 0) { setTouched(true); toast('قیمت باتری باید عددی بزرگ‌تر از صفر باشد.', 'error'); return; }
-      e.price = positivePrice;
-      e.oldPrice = null;
-      const old = (state.batteries || []).find((b) => b.id === e.id);
-      if (old && old.price !== e.price) {
-        upsert('batteries', e);
-        upsert('priceHistory', { id: uid(), batteryId: e.id, label: `${e.brand} ${e.model}`, at: Date.now(), old: old.price, price: e.price });
-        toast('ذخیره شد — تغییر قیمت در تاریخچه ثبت شد.');
-        setEditing(null); setTouched(false);
-        return;
-      }
-    }
-    upsert(mod.coll, e);
-    toast('با موفقیت ذخیره شد.');
-    setEditing(null); setTouched(false);
+    if (await upsert(mod.coll, e)) { setEditing(null); setTouched(false); }
   };
 
   return (
     <>
       <div className="admin-panel">
         <div className="panel-head">
-          <div><h2>{mod.title}</h2><p>{mod.desc}</p></div>
+          <div><h2>{mod.title}</h2><p>{directTech
+            ? 'برای هر امدادگر یک رمز جدا بگذارید. شماره برای هماهنگی است، نه ورود. اگر «رمز تنظیم نشده» می‌بینید، ویرایش را بزنید و رمز تازه بگذارید. برای دریافت کار، «آنلاین» را روشن کنید.'
+            : mod.desc}</p></div>
           <Btn variant="primary" icon="plus" onClick={() => { setTouched(false); setEditing({ ...mod.defaults }); }}>افزودن مورد جدید</Btn>
         </div>
 
@@ -270,33 +244,6 @@ export default function Crud({ moduleKey }) {
                 {items.map((it) => (
                   <tr key={it.id}>
                     {mod.columns.map((c, i) => {
-                      if (mod.history && c.type === 'price') {
-                        return (
-                          <td key={i}>
-                            {priceEdit?.id === it.id ? (
-                              <span style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
-                                <input
-                                  className="input"
-                                  style={{ width: 130, padding: '5px 10px' }}
-                                  type="number"
-                                  autoFocus
-                                  value={priceEdit.val}
-                                  onChange={(e) => setPriceEdit({ id: it.id, val: e.target.value })}
-                                  onKeyDown={(e) => e.key === 'Enter' && savePriceInline(it)}
-                                />
-                                <button className="icon-btn" onClick={() => savePriceInline(it)} aria-label="ذخیره"><Icon name="check" size={15} /></button>
-                              </span>
-                            ) : (
-                              <div>
-                                <button className="price-quick" onClick={() => setPriceEdit({ id: it.id, val: it.price })} title="کلیک: ویرایش سریع قیمت">
-                                  <b style={{ color: 'var(--brand)' }}>{fmtToman(it.price)}</b>
-                                  <Icon name="edit" size={13} />
-                                </button>
-                              </div>
-                            )}
-                          </td>
-                        );
-                      }
                       return <Cell key={i} c={c} it={it} />;
                     })}
                     <td>
@@ -324,7 +271,7 @@ export default function Crud({ moduleKey }) {
       >
         {editing && (
           <div className="form-grid">
-            {mod.schema.map((f) => (
+            {schema.map((f) => (
               <FieldWrapper
                 key={f.key}
                 f={f}
@@ -360,7 +307,7 @@ export default function Crud({ moduleKey }) {
       <Confirm
         open={!!deleting}
         onClose={() => setDeleting(null)}
-        onConfirm={() => { remove(mod.coll, deleting.id); toast('حذف شد.'); }}
+        onConfirm={() => { remove(mod.coll,deleting.id); }}
         text={`«${deleting?.title || deleting?.name || deleting?.q || deleting?.brand || 'این مورد'}» حذف شود؟`}
       />
     </>
@@ -374,7 +321,6 @@ function Cell({ c, it }) {
     case 'icon': return <td><span className="svc-ic" style={{ width: 38, height: 38, borderRadius: 11, margin: 0 }}><Icon name={v} size={18} /></span></td>;
     case 'thumb': return <td className="tbl-thumb-cell">{v ? <img src={v} alt="" style={{ width: 60, height: 48, objectFit: 'cover', borderRadius: 8, display: 'block' }} /> : '—'}</td>;
     case 'date': return <td style={{ fontSize: '.83rem', color: 'var(--muted)' }}>{dt(v)}</td>;
-    case 'code': return <td><Badge tone="brand">{v || '—'} {it.discountPercent ? `(${toFa(it.discountPercent)}٪)` : ''}</Badge></td>;
     case 'countdown': return <td><LiveCountdown end={v} compact /></td>;
     case 'expiring': return <td>{v > Date.now() ? <Badge tone="green">در جریان</Badge> : <Badge tone="red">منقضی</Badge>}</td>;
     case 'active': return <td>{v ? <Badge tone="green">فعال</Badge> : <Badge tone="gray">غیرفعال</Badge>}</td>;
@@ -382,7 +328,7 @@ function Cell({ c, it }) {
     case 'amp': return <td>{toFa(v)} آمپر</td>;
     case 'stock': return <td>{v === 'in' ? <Badge tone="green">موجود</Badge> : v === 'low' ? <Badge tone="amber">کم</Badge> : <Badge tone="red">ناموجود</Badge>}</td>;
     case 'stars': return <td><Stars n={v} /></td>;
-    case 'online': return <td>{v ? <Badge tone="green" dot>آنلاین</Badge> : <Badge tone="gray">آفلاین</Badge>}</td>;
+    case 'online': return <td>{it.disabled ? <Badge tone="red">مسدود</Badge> : !it.configured ? <Badge tone="amber">رمز تنظیم نشده</Badge> : v ? <Badge tone="green" dot>آنلاین</Badge> : <Badge tone="gray">آفلاین</Badge>}</td>;
     case 'badge': return <td><Badge tone="blue">{v}</Badge></td>;
     case 'fa': return <td>{toFa(v)}</td>;
     default: return <td className={cn(c.bold && 'bold-cell')} style={c.bold ? { fontWeight: 700 } : null}>{v == null || v === '' ? '—' : String(v).length > 60 ? v.slice(0, 60) + '…' : v}</td>;
@@ -396,6 +342,7 @@ function FieldWrapper({ f, value, onChange, touched }) {
   return (
     <Field label={f.label} hint={f.hint} error={invalid && 'این فیلد الزامی است'} className={f.full || f.type === 'switch' ? 'span2' : ''}>
       {f.type === 'textarea' && <textarea {...common} rows={3} />}
+      {f.type === 'password' && <input {...common} type="password" autoComplete="new-password" minLength={12} maxLength={128} />}
       {f.type === 'text' && <input {...common} />}
       {f.type === 'number' && <input {...common} type="number" value={value ?? ''} onChange={(e) => onChange(e.target.value === '' ? null : Number(e.target.value))} />}
       {f.type === 'datetime' && <input {...common} type="datetime-local" value={toLocal(value)} onChange={(e) => onChange(new Date(e.target.value).getTime() || Date.now())} />}

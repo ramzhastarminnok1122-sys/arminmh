@@ -5,7 +5,7 @@ import { Icon, StatusBadge, Modal, Btn, Badge, Empty } from '../../components/ui
 import { toFa, dt, dOnly, isToday, dayLabel, telHref } from '../../lib/utils';
 
 export default function Dashboard() {
-  const { state, update, toast } = useStore();
+  const { state, act } = useStore();
   const nav = useNavigate();
   const [msgsModal, setMsgsModal] = useState(false);
   const reqs = state.requests || [];
@@ -13,25 +13,16 @@ export default function Dashboard() {
   const msgs = state.messages || [];
   const unreadMsgs = msgs.filter((m) => !m.read);
 
-  const markMsgRead = (id) => {
-    update((s) => ({
-      ...s,
-      messages: (s.messages || []).map((m) => (m.id === id ? { ...m, read: true, updatedAt: Date.now() } : m))
-    }));
-  };
-
-  const markAllMsgsRead = () => {
-    const nowTs = Date.now();
-    update((s) => ({
-      ...s,
-      messages: (s.messages || []).map((m) => ({ ...m, read: true, updatedAt: nowTs }))
-    }));
-    toast('تمام پیام‌ها خوانده‌شده علامت خوردند.');
-  };
+  const markMsgRead = id => act('markRead', { id });
+  const markAllMsgsRead = () => act('markRead', {}, 'پیام‌ها خوانده شدند.');
 
   const today = reqs.filter((r) => isToday(r.createdAt)).length;
   const active = reqs.filter((r) => RANK[r.status] < 5).length;
-  const pendingPays = (state.payments || []).filter((p) => p.status === 'pending').length;
+  const pendingPays = state.pending.length;
+  const followUp = r => !r.legacyCheck && !r.report && !r.deliveredAt && (r.code ? r.deposit?.paid : r.paid) &&
+    (!r.technicianId || r.linkInfo?.sms === 'unknown' || r.reply?.sms === 'unknown' || r.linkInfo?.expiresAt <= Date.now());
+  const attention = reqs.filter(followUp);
+  const waitingOrders = state.orders.filter(followUp);
   const online = techs.filter((t) => t.online).length;
   const customersCount = (state.users || []).length;
 
@@ -52,12 +43,17 @@ export default function Dashboard() {
   const quick = [
     { to: '/admin/offers?new=1', label: 'مزیت خرید جدید', icon: 'shield', bg: 'var(--brand-soft)', c: 'var(--brand)' },
     { to: '/admin/banners?new=1', label: 'بنر جدید', icon: 'image', bg: 'var(--yellow-soft)', c: '#9a6b00' },
-    { to: '/admin/pricing?new=1', label: 'افزودن باتری', icon: 'battery', bg: 'rgba(23,178,106,.12)', c: 'var(--green)' },
+    { to: '/admin/pricing', label: 'موجودی باتری', icon: 'battery', bg: 'rgba(23,178,106,.12)', c: 'var(--green)' },
     { to: '/admin/technicians?new=1', label: 'افزودن امدادگر', icon: 'users', bg: 'rgba(139,92,246,.12)', c: 'var(--violet)' }
   ];
 
   return (
     <>
+      {(attention.length > 0 || waitingOrders.length > 0) && <div className="note-box" style={{flexWrap:'wrap', marginBottom:16}}>
+        <b>پیگیری فوری: کار پرداخت‌شده بدون مسئول یا مشکل پیامک</b>
+        {attention.length > 0 && <Btn to={`/admin/dispatch?open=${attention[0].id}`} variant="yellow" size="sm">{toFa(attention.length)} درخواست امداد</Btn>}
+        {waitingOrders.length > 0 && <Btn to="/admin/payments" variant="yellow" size="sm">{toFa(waitingOrders.length)} سفارش باتری</Btn>}
+      </div>}
       <div className="stat-cards">
         <div className="stat-card"><span className="stat-ic" style={{ background: 'var(--brand-soft)', color: 'var(--brand)' }}><Icon name="bolt" size={24} /></span><div><b>{toFa(today)}</b><span>درخواست امروز</span></div></div>
         <div className="stat-card"><span className="stat-ic" style={{ background: 'var(--yellow-soft)', color: '#9a6b00' }}><Icon name="truck" size={24} /></span><div><b>{toFa(active)}</b><span>درخواست فعال</span></div></div>

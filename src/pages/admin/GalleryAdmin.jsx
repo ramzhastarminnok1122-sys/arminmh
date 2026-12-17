@@ -13,11 +13,10 @@ export default function GalleryAdmin() {
   const [catDeleting, setCatDeleting] = useState(null);
   const [newCat, setNewCat] = useState('');
 
-  const addCat = () => {
+  const addCat = async () => {
     if (!newCat.trim()) return;
-    upsert('galleryCats', { id: uid(), name: newCat.trim(), order: cats.length + 1 });
+    if (!await upsert('galleryCats', { name: newCat.trim(), order: cats.length + 1 })) return;
     setNewCat('');
-    toast('دسته جدید ساخته شد.');
   };
 
   return (
@@ -70,7 +69,7 @@ export default function GalleryAdmin() {
       {/* مودال عکس */}
       <Modal open={!!itemEditing} onClose={() => setItemEditing(null)} title={itemEditing?.id ? 'ویرایش عکس' : 'افزودن عکس به گالری'}
         footer={<><Btn variant="ghost" onClick={() => setItemEditing(null)}>انصراف</Btn>
-          <Btn variant="primary" icon="check" onClick={() => { if (itemEditing.image && itemEditing.title.trim()) { upsert('galleryItems', itemEditing); setItemEditing(null); toast('ذخیره شد.'); } else toast('عکس و عنوان الزامی است', 'error'); }}>ذخیره</Btn></>}>
+          <Btn variant="primary" icon="check" onClick={async () => { if (itemEditing.image && itemEditing.title.trim()) { if (await upsert('galleryItems', itemEditing)) setItemEditing(null); } else toast('عکس و عنوان الزامی است', 'error'); }}>ذخیره</Btn></>}>
         {itemEditing && (
           <div className="form-grid">
             <Field label="عنوان عکس" className="span2">
@@ -102,12 +101,12 @@ export default function GalleryAdmin() {
       {/* مودال دسته */}
       <Modal open={!!catEditing} onClose={() => setCatEditing(null)} title="ویرایش دسته" width={380}
         footer={<><Btn variant="ghost" onClick={() => setCatEditing(null)}>انصراف</Btn>
-          <Btn variant="primary" icon="check" onClick={() => { patch('galleryCats', catEditing.id, { name: catEditing.name }); setCatEditing(null); toast('ذخیره شد.'); }}>ذخیره</Btn></>}>
+          <Btn variant="primary" icon="check" onClick={async () => { if (await patch('galleryCats', catEditing.id, { name: catEditing.name })) setCatEditing(null); }}>ذخیره</Btn></>}>
         {catEditing && <Field label="نام دسته"><input className="input" value={catEditing.name} onChange={(e) => setCatEditing({ ...catEditing, name: e.target.value })} /></Field>}
       </Modal>
 
-      <Confirm open={!!itemDeleting} onClose={() => setItemDeleting(null)} onConfirm={() => { remove('galleryItems', itemDeleting.id); toast('عکس حذف شد.'); }} text="این عکس از گالری حذف شود؟" />
-      <Confirm open={!!catDeleting} onClose={() => setCatDeleting(null)} onConfirm={() => { remove('galleryCats', catDeleting.id); toast('دسته حذف شد.'); }} text={`دسته «${catDeleting?.name}» حذف شود؟ عکس‌های آن حذف نمی‌شوند.`} />
+      <Confirm open={!!itemDeleting} onClose={() => setItemDeleting(null)} onConfirm={() => { remove('galleryItems', itemDeleting.id); }} text="این عکس از گالری حذف شود؟" />
+      <Confirm open={!!catDeleting} onClose={() => setCatDeleting(null)} onConfirm={() => { remove('galleryCats', catDeleting.id); }} text={`دسته «${catDeleting?.name}» حذف شود؟ عکس‌های آن حذف نمی‌شوند.`} />
     </>
   );
 }

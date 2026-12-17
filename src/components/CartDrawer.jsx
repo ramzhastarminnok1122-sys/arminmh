@@ -3,22 +3,18 @@ import { useLocation, useNavigate } from 'react-router-dom';
 import { useStore } from '../lib/store';
 import { Btn, Icon, Field, Badge } from './ui';
 import { cn, toFa, fmtToman, isMobile, normPhone, uid } from '../lib/utils';
-import { notifyOwner, fmMoney } from '../lib/notify';
 import { persistCustomerRecord } from '../lib/customerRecords';
 
-const CUST_KEY = 'chb_customer';
 
 export default function CartDrawer() {
   const {
-    state, update, toast,
+    state, toast,
     cart, cartOpen, setCartOpen, setCartQty, removeFromCart, acknowledgeCartPriceChanges, clearCart, cartCount, cartTotal
   } = useStore();
   const nav = useNavigate();
   const location = useLocation();
 
-  const acct = (() => {
-    try { return JSON.parse(localStorage.getItem(CUST_KEY)) || null; } catch { return null; }
-  })();
+  const { customer:acct } = useStore();
 
   const [stepCheckout, setStepCheckout] = useState(false);
   const [touched, setTouched] = useState(false);
@@ -29,18 +25,6 @@ export default function CartDrawer() {
     address: '',
     note: ''
   });
-
-  React.useEffect(() => {
-    const syncCustomer = () => {
-      try {
-        const curAcct = JSON.parse(localStorage.getItem(CUST_KEY)) || null;
-        setForm(curAcct ? { name: curAcct.name || '', phone: curAcct.phone || '', address: '', note: '' } : { name: '', phone: '', address: '', note: '' });
-      } catch { setForm({ name: '', phone: '', address: '', note: '' }); }
-    };
-    window.addEventListener('customer_changed', syncCustomer);
-    window.addEventListener('storage', syncCustomer);
-    return () => { window.removeEventListener('customer_changed', syncCustomer); window.removeEventListener('storage', syncCustomer); };
-  }, []);
 
   const routeKey = `${location.pathname}${location.search}${location.hash}`;
   const previousRoute = React.useRef(routeKey);
@@ -60,7 +44,7 @@ export default function CartDrawer() {
   const validCount = validCart.reduce((s, it) => s + (it.qty || 1), 0);
   const totalAmps = validCart.reduce((s, it) => s + Number(it.capacity || 0) * (it.qty || 1), 0);
 
-  const formOk = form.name.trim().length >= 3 && isMobile(form.phone) && form.address.trim().length >= 5;
+  const formOk = form.name.trim().length >= 3 && (!!acct || isMobile(form.phone)) && form.address.trim().length >= 5;
 
   const submitCartOrder = async () => {
     if (!navigator.onLine || submittingOrder) {
@@ -126,22 +110,11 @@ export default function CartDrawer() {
       note: form.note.trim(),
       address: form.address.trim(),
       price: finalPayable,
-      listPrice: cartTotal,
-      discount: 0,
-      discountCode: null,
-      paid: false,
-      status: 'در انتظار پرداخت',
-      createdAt: Date.now()
     };
 
     setSubmittingOrder(true);
     try {
       const savedOrder = await persistCustomerRecord('order', order);
-      update((s) => ({ ...s, orders: [savedOrder, ...(s.orders || []).filter((x) => x.id !== savedOrder.id)] }));
-      notifyOwner(state, {
-        title: `🧰 سفارش صندوق باتری (${toFa(cartCount)} عدد)`,
-        body: `${savedOrder.name} — ${savedOrder.phone}\n${itemsSummary}\nمبلغ کل: ${fmMoney(savedOrder.price)} تومان\nآدرس: ${savedOrder.address}`
-      });
       clearCart();
       setStepCheckout(false);
       setCartOpen(false);
@@ -262,15 +235,15 @@ export default function CartDrawer() {
                 <Field label="نام و نام خانوادگی تحویل‌گیرنده" error={touched && form.name.trim().length < 3 && 'نام را کامل بنویسید'}>
                   <input
                     className={cn('input', touched && form.name.trim().length < 3 && 'err')}
-                    value={form.name}
+                    readOnly={!!acct} value={form.name}
                     onChange={(e) => setForm({ ...form, name: e.target.value })}
                     placeholder="مثلاً: محمد آرمین محمدی"
                   />
                 </Field>
-                <Field label="شماره موبایل معتبر" error={touched && !isMobile(form.phone) && 'شماره موبایل معتبر وارد کنید'}>
+                <Field label="شماره موبایل معتبر" error={touched && !(!!acct || isMobile(form.phone)) && 'شماره موبایل معتبر وارد کنید'}>
                   <input
-                    className={cn('input', touched && !isMobile(form.phone) && 'err')}
-                    value={form.phone}
+                    className={cn('input', touched && !(!!acct || isMobile(form.phone)) && 'err')}
+                    readOnly={!!acct} value={form.phone}
                     onChange={(e) => setForm({ ...form, phone: e.target.value })}
                     placeholder="0915 123 4567"
                     dir="ltr"

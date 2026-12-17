@@ -1,354 +1,102 @@
-import React, { useEffect, useMemo, useState } from 'react';
-import { useNavigate, useSearchParams, Link } from 'react-router-dom';
+import React, { useEffect, useState } from 'react';
+import { Link, Navigate, useSearchParams } from 'react-router-dom';
 import { useStore } from '../lib/store';
-import { Btn, Icon, Field, PhoneInput } from '../components/ui';
-import { cn, isMobile, normPhone, phoneError, nameError, toEn, toFa, uid } from '../lib/utils';
+import { Icon } from '../components/ui';
+import { normPhone, toEn, toFa, telHref } from '../lib/utils';
 
-const CUST_KEY = 'chb_customer';
-const SMS_COOLDOWN_KEY = 'chb_sms_cooldown_until';
-
-function makeChallenge() {
-  const a = 2 + Math.floor(Math.random() * 5);
-  const b = 1 + Math.floor(Math.random() * 4);
-  const ans = a + b;
-  const opts = [...new Set([ans, ans + 2, Math.max(1, ans - 1)])].sort(() => Math.random() - 0.5);
-  return { a, b, ans, opts };
-}
-
-export default function Auth() {
-  const { state, update, toast } = useStore();
-  const nav = useNavigate();
+const titles = { customer:'ورود و عضویت', admin:'ورود مدیر', owner:'ورود مالک', tech:'ورود امدادگر' };
+export default function Auth({ role = 'customer' }) {
   const [sp] = useSearchParams();
-  const next = sp.get('next') || '/account';
-
-  const [step, setStep] = useState(1);
-  const [f, setF] = useState({ phone: '', otp: '', name: '', hp: '' });
-  const [challenge, setChallenge] = useState(makeChallenge);
-  const [pickedAns, setPickedAns] = useState(null);
-  const [err, setErr] = useState('');
-  const [sentOtp, setSentOtp] = useState('');
-  const [sending, setSending] = useState(false);
-  const [cooldownLeft, setCooldownLeft] = useState(() => {
-    try {
-      const until = Number(sessionStorage.getItem(SMS_COOLDOWN_KEY) || 0);
-      return Math.max(0, Math.ceil((until - Date.now()) / 1000));
-    } catch {
-      return 0;
-    }
-  });
-
+  const { state, POST, logout } = useStore();
+  const [phone, setPhone] = useState('');
+  const [password, setPassword] = useState('');
+  const [code, setCode] = useState('');
+  const [name, setName] = useState('');
+  const [ticket, setTicket] = useState('');
+  const [wait, setWait] = useState(0);
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+  const isCustomer = role === 'customer';
+  const isManager = role === 'admin' || role === 'owner';
+  const direct = !isCustomer && state.availability.directStaff;
+  const loginLabel = isManager && !direct ? 'رمز یا پین مدیریت' : 'رمز ورود';
+  const instructions = isCustomer ? 'برای ثبت امداد و دیدن سفارش‌های خود، با شماره موبایلتان وارد شوید.'
+    : !direct ? 'شمارهٔ ثبت‌شده و رمز خود را وارد کنید. در مرحله بعد، پیامک ورود را تأیید کنید.'
+    : isManager ? 'رمز مخصوص این پنل را وارد کنید. نیازی به پیامک نیست.'
+    : 'رمز اختصاصی خود را از مدیر بگیرید. برای ورود نیازی به شماره یا پیامک نیست.';
+  const next = sp.get('next');
+  const destination = isCustomer ? (/^\/(account|emergency|track|pay|batteries|reviews)(?:[/?]|$)/.test(next || '') ? next : '/account') : '/' + role;
   useEffect(() => {
-    if (cooldownLeft <= 0) return;
-    const t = setInterval(() => {
-      setCooldownLeft((c) => Math.max(0, c - 1));
-    }, 1000);
-    return () => clearInterval(t);
-  }, [cooldownLeft]);
-
-  const set = (p) => setF((prev) => ({ ...prev, ...p }));
-
-  const existingUser = useMemo(() => {
-    const p = normPhone(f.phone);
-    if (!isMobile(p)) return null;
-    return (state.users || []).find((x) => x.phone === p) || null;
-  }, [f.phone, state.users]);
-
-  const sendOtp = async () => {
-    if (!navigator.onLine) {
-      const offlineMsg = 'شما آفلاین هستید. لطفاً اینترنت خود را بررسی کنید.';
-      toast(offlineMsg, 'error');
-      setErr(offlineMsg);
-      return;
-    }
-    if (f.hp) {
-      setErr('درخواست نامعتبر تشخیص داده شد.');
-      return;
-    }
-    const pErr = phoneError(f.phone);
-    if (pErr) {
-      setErr(pErr);
-      return;
-    }
-    if (pickedAns !== challenge.ans) {
-      setErr('لطفاً ابتدا گزینه درست تایید امنیتی (ضد ربات) را انتخاب کنید.');
-      return;
-    }
-    if (cooldownLeft > 0) {
-      setErr(`لطفاً ${toFa(cooldownLeft)} ثانیه دیگر برای ارسال مجدد صبر کنید.`);
-      return;
-    }
-
-    const p = normPhone(f.phone);
-    const u = (state.users || []).find((x) => x.phone === p);
-    if (u && u.blocked) {
-      setErr('دسترسی این شماره مسدود شده است. لطفاً با پشتیبانی تماس بگیرید.');
-      return;
-    }
-
-    setErr('');
-    setSending(true);
-
-    const generatedCode = Math.floor(10000 + Math.random() * 90000).toString();
-    setSentOtp(generatedCode);
-
+    if (wait < 1) return;
+    const timer = setTimeout(() => setWait(n => Math.max(0,n-1)), 1000);
+    return () => clearTimeout(timer);
+  }, [wait]);
+  if (state.viewer.role === role) return <Navigate to={destination} replace />;
+  const start = async () => {
+    if (busy || wait) return;
+    setError('');
+    const normalized = normPhone(phone);
+    if (!direct && !/^09\d{9}$/.test(normalized)) return setError('شماره همراه ۱۱ رقمی را با ۰۹ وارد کنید.');
+    setBusy(true);
     try {
-      const res = await fetch('/api/sms', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          to: p,
-          hp: f.hp,
-          message: `کد تایید ورود به امداد باتری ایرانیان:\n${generatedCode}`,
-          template: 'chabahar-auth',
-          token: generatedCode
-        })
-      });
-
-      if (!res.ok) {
-        const errorData = await res.json().catch(() => ({}));
-        const status = errorData?.data?.return?.status;
-        let errStr = errorData?.error || errorData?.data?.return?.message || errorData?.data?.entries?.[0]?.statustext || 'ارتباط با سرور پیامک برقرار نشد';
-
-        if (status === 412) {
-          errStr = 'خطای خط فرستنده کاوه‌نگار (۴۱۲): مقدار KAVENEGAR_SENDER را در تنظیمات سرور بررسی کنید.';
-        } else if (status === 411) {
-          errStr = 'دریافت پیامک خدماتی/تبلیغاتی روی خط شما بسته است.';
-        } else if (status === 401 || status === 403) {
-          errStr = 'کلید API پیامک در سرور تنظیم نشده یا منقضی است.';
-        }
-
-        setErr(errStr);
-        toast(errStr, 'error');
-        setSending(false);
+      if (direct) {
+        await POST('auth/password',{ role, password });
         return;
       }
+      const data = await POST('auth/start', { role, phone:normalized, ...(isCustomer ? {} : { password }) });
+      setPassword('');
+      setTicket(data.ticket);
+      setWait(data.retryAfter);
+      setCode('');
     } catch (e) {
-      setErr('خطا در ارتباط با سرور پیامک.');
-      setSending(false);
-      return;
-    }
-
-    const until = Date.now() + 90 * 1000;
-    try { sessionStorage.setItem(SMS_COOLDOWN_KEY, String(until)); } catch {}
-    setCooldownLeft(90);
-    setSending(false);
-
-    if (u && u.name && !f.name) {
-      set({ name: u.name });
-    }
-    toast('کد تایید ۵ رقمی به موبایل شما پیامک شد.', 'success');
-    setStep(2);
+      setError(e.message);
+      if (direct) setPassword('');
+      if (e.retryAfter) setWait(e.retryAfter);
+    } finally { setBusy(false); }
   };
-
-  const verifyOtp = () => {
-    if (!navigator.onLine) {
-      const offlineMsg = 'شما آفلاین هستید. لطفاً اینترنت خود را بررسی کنید.';
-      toast(offlineMsg, 'error');
-      setErr(offlineMsg);
-      return;
-    }
-
-    const enteredOtp = toEn(f.otp).trim();
-    if (enteredOtp !== sentOtp) {
-      setErr('کد وارد شده اشتباه است. لطفاً مجدداً بررسی کنید.');
-      return;
-    }
-
-    const p = normPhone(f.phone);
-    const existing = (state.users || []).find((x) => x.phone === p);
-    const cleanName = (f.name || '').trim().replace(/\s+/g, ' ');
-
-    if (!existing && cleanName && nameError(cleanName)) {
-      setErr(nameError(cleanName));
-      return;
-    }
-
-    setErr('');
-    const finalName = existing?.name || cleanName || 'مشتری امداد چابهار';
-    const userObj = existing
-      ? { ...existing, name: cleanName || existing.name, verified: true, lastLoginAt: Date.now() }
-      : {
-          id: uid(),
-          name: finalName,
-          phone: p,
-          verified: true,
-          createdAt: Date.now(),
-          blocked: false,
-          bonusPoints: 15
-        };
-
-    update((s) => {
-      const list = [...(s.users || [])];
-      const idx = list.findIndex((x) => x.phone === p);
-      if (idx >= 0) list[idx] = userObj;
-      else list.unshift(userObj);
-      return { ...s, users: list };
-    });
-
-    localStorage.setItem(
-      CUST_KEY,
-      JSON.stringify({ id: userObj.id, name: userObj.name, phone: userObj.phone })
-    );
-    window.dispatchEvent(new Event('customer_changed'));
-
-    toast(`خوش آمدید ${userObj.name} عزیز 🎉`, 'success');
-    nav(next, { replace: true });
+  const confirm = async () => {
+    if (busy) return;
+    if (!/^\d{6}$/.test(code)) return setError('هر شش رقم پیامک را وارد کنید.');
+    if (name && name.trim().length < 3) return setError('نام را کامل بنویسید.');
+    setBusy(true);
+    setError('');
+    try { await POST('auth/confirm',{ticket,code,name:name.trim()}); }
+    catch (e) { setError(e.message); setCode(''); }
+    finally { setBusy(false); }
   };
-
-  return (
-    <div className="page auth-page">
-      <div className="container" style={{ maxWidth: 520 }}>
-        <div className="page-head" style={{ textAlign: 'center' }}>
-          <span className="kicker">احراز هویت امن پیامکی • محافظت‌شده در برابر شماره‌های فیک</span>
-          <h1 className="page-title text-brand">ورود و عضویت سریع</h1>
-          <p className="page-desc">
-            با ورود به حساب خود، درخواست امداد فوری ثبت می‌کنید، خودروهایتان را در «گاراژ من» ذخیره می‌کنید و سوابق سفارش‌ها و امدادهای خود را یکجا دنبال می‌کنید.
-          </p>
-        </div>
-
-        <div className="auth-box auth-card">
-          {step === 1 && (
-            <>
-              {/* فیلد مخفی ضد ربات (Honeypot) */}
-              <input
-                type="text"
-                name="website_url"
-                value={f.hp}
-                onChange={(e) => set({ hp: e.target.value })}
-                tabIndex={-1}
-                autoComplete="off"
-                aria-hidden="true"
-                style={{ position: 'absolute', opacity: 0, pointerEvents: 'none', height: 0, width: 0 }}
-              />
-
-              <div className="form-grid" style={{ gridTemplateColumns: '1fr', gap: 16 }}>
-                <Field label="شماره موبایل واقعی (همراه‌اول، ایرانسل، رایتل یا شاتل)" required>
-                  <PhoneInput
-                    value={f.phone}
-                    onChange={(v) => set({ phone: v })}
-                    placeholder="0915 123 4567"
-                    autoFocus
-                  />
-                </Field>
-
-                {!existingUser && isMobile(f.phone) && (
-                  <Field label="نام و نام خانوادگی" hint="جهت صدور برگ گارانتی و فاکتور رسمی">
-                    <input
-                      type="text"
-                      className="input"
-                      placeholder="مثلاً: محمد آرمین محمدی"
-                      value={f.name}
-                      onChange={(e) => set({ name: e.target.value })}
-                    />
-                  </Field>
-                )}
-
-                {existingUser && (
-                  <div className="note-box" style={{ background: 'rgba(23, 178, 106, 0.09)', borderColor: 'rgba(23, 178, 106, 0.32)', color: '#0e7a48' }}>
-                    <Icon name="check" size={16} />
-                    <span>حساب <b>{existingUser.name}</b> شناسایی شد. تایید امنیتی زیر را بزنید تا کد ارسال شود.</span>
-                  </div>
-                )}
-
-                {/* تایید یک‌لمسی انسان‌بودن برای جلوگیری از سوختن شارژ پیامک توسط ربات */}
-                <div className="human-check-box">
-                  <span>
-                    <Icon name="shield" size={15} /> تایید کاربر واقعی: حاصل <b>{toFa(challenge.a)} + {toFa(challenge.b)}</b> چند می‌شود؟
-                  </span>
-                  <div className="human-check-opts">
-                    {challenge.opts.map((num) => (
-                      <button
-                        key={num}
-                        type="button"
-                        className={cn('chip', pickedAns === num && 'on')}
-                        onClick={() => { setPickedAns(num); setErr(''); }}
-                      >
-                        {toFa(num)}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              </div>
-
-              {err && (
-                <p className="field-error" style={{ marginTop: 12 }}>
-                  <Icon name="alert" size={14} /> {err}
-                </p>
-              )}
-
-              <Btn
-                variant="primary"
-                icon={sending ? 'clock' : 'send'}
-                disabled={sending || cooldownLeft > 0}
-                onClick={sendOtp}
-                style={{ width: '100%', justifyContent: 'center', marginTop: 18, minHeight: 52 }}
-              >
-                {sending
-                  ? 'در حال ارسال پیامک تایید...'
-                  : cooldownLeft > 0
-                    ? `ارسال مجدد تا ${toFa(cooldownLeft)} ثانیه دیگر`
-                    : 'دریافت کد تایید پیامکی'}
-              </Btn>
-
-              <p style={{ fontSize: '0.77rem', color: 'var(--muted)', marginTop: 12, textAlign: 'center' }}>
-                ورود شما به منزله پذیرش <Link to="/terms" style={{ color: 'var(--brand)', fontWeight: 700 }}>قوانین و مقررات امنیتی سامانه</Link> است.
-              </p>
-            </>
-          )}
-
-          {step === 2 && (
-            <>
-              <div className="form-grid" style={{ gridTemplateColumns: '1fr', gap: 16 }}>
-                <Field label={`کد ۵ رقمی ارسال‌شده به ${toFa(f.phone)}`} required style={{ textAlign: 'center' }}>
-                  <input
-                    type="tel"
-                    className="input otp-input"
-                    maxLength={5}
-                    value={f.otp}
-                    onChange={(e) => set({ otp: e.target.value })}
-                    style={{ fontSize: '1.5rem', letterSpacing: 8, textAlign: 'center', direction: 'ltr' }}
-                    autoFocus
-                    placeholder="_ _ _ _ _"
-                    onKeyDown={(e) => e.key === 'Enter' && toEn(f.otp).trim().length === 5 && verifyOtp()}
-                  />
-                </Field>
-              </div>
-
-              {err && (
-                <p className="field-error" style={{ marginTop: 12, textAlign: 'center' }}>
-                  <Icon name="alert" size={14} /> {err}
-                </p>
-              )}
-
-              <Btn
-                variant="primary"
-                onClick={verifyOtp}
-                disabled={toEn(f.otp).trim().length !== 5}
-                style={{ width: '100%', justifyContent: 'center', marginTop: 18, minHeight: 52 }}
-              >
-                تایید کد و ورود
-              </Btn>
-
-              <div style={{ textAlign: 'center', marginTop: 16 }}>
-                <button
-                  type="button"
-                  className="btn-link"
-                  onClick={() => {
-                    setStep(1);
-                    set({ otp: '' });
-                    setChallenge(makeChallenge());
-                    setPickedAns(null);
-                    setErr('');
-                  }}
-                  style={{ fontSize: '0.9rem', color: 'var(--muted)' }}
-                >
-                  اصلاح شماره موبایل
-                </button>
-              </div>
-            </>
-          )}
-        </div>
-      </div>
-    </div>
-  );
+  const change = () => { setError(''); setTicket(''); setCode(''); };
+  return <main className="secure-entry" dir="rtl">
+    <section className="secure-card">
+      <div className="secure-title"><span><Icon name="bolt" size={23}/></span> {state.settings.brandShort}</div>
+      <h1>{ticket ? 'تأیید شماره همراه' : titles[role]}</h1>
+      {state.viewer.role !== 'guest' ? <>
+        <p>اکنون با حساب دیگری وارد شده‌اید. برای تغییر حساب ابتدا از آن خارج شوید.</p>
+        <button className="btn btn-primary" onClick={logout}>خروج و تغییر حساب</button>
+      </> : <form onSubmit={e => { e.preventDefault(); ticket ? confirm() : start(); }}>
+        {!ticket ? <>
+          <p>{instructions}</p>
+          {!direct && <label>شماره همراه<input className="input" value={phone} onChange={e=>setPhone(toEn(e.target.value))} required dir="ltr" placeholder="09xxxxxxxxx" type="tel" autoComplete="tel" inputMode="tel" /></label>}
+          {!isCustomer && <label>{loginLabel}<input className="input" type="password" required value={password} onChange={e=>setPassword(e.target.value)} dir="ltr" autoComplete="current-password" maxLength={128} /></label>}
+        </> : <>
+          <p>کد ۶ رقمی به <b dir="ltr">{toFa(phone)}</b> ارسال شد. تا ۲ دقیقه معتبر است.</p>
+          <label>کد پیامکی<input autoFocus dir="ltr" className="input otp-field" autoComplete="one-time-code" inputMode="numeric" maxLength={6} value={code} onChange={e=>setCode(toEn(e.target.value).replace(/\D/g,''))} required /></label>
+          {isCustomer && <label>نام و نام خانوادگی <small> (برای عضویت جدید)</small><input className="input" autoComplete="name" value={name} maxLength={80} onChange={e=>setName(e.target.value)} /></label>}
+        </>}
+        {error && <div className="secure-error" role="alert">{error}</div>}
+        <button type="submit" className="btn btn-primary" disabled={busy || (!ticket && wait > 0)}>
+          {busy ? 'لطفاً صبر کنید…' : ticket ? 'تأیید و ورود' : wait ? `تلاش دوباره تا ${toFa(wait)} ثانیه دیگر` : direct ? 'ورود با رمز' : 'دریافت کد پیامکی'}
+        </button>
+        {ticket && <div className="secure-actions">
+          <button type="button" onClick={change} disabled={busy}>ویرایش شماره</button>
+          <button type="button" disabled={wait>0 || busy} onClick={isCustomer ? start : change}>{wait ? `ارسال مجدد (${toFa(wait)})` : 'ارسال مجدد'}</button>
+        </div>}
+      </form>}
+      {isManager && !ticket && <aside className="login-services" aria-label="وضعیت پیامک و پرداخت">
+        <div>{direct ? 'پیامک مشتری' : 'پیامک کاوه‌نگار'} <strong>{state.availability.smsConfigured ? 'کلید وارد شده' : 'تنظیم نشده'}</strong></div>
+        <div>درگاه زیبال <strong>{state.availability.paymentConfigured ? 'اطلاعات وارد شده' : 'تنظیم نشده'}</strong></div>
+        <small>این وضعیت فقط نشان می‌دهد اطلاعات وارد شده یا نه. برای اطمینان، پیامک و پرداخت را امتحان کنید.</small>
+      </aside>}
+      <footer><Link to="/">بازگشت به خانه</Link><a href={telHref(state.settings.emergencyPhone)}>تماس فوری با امداد</a></footer>
+    </section>
+  </main>;
 }

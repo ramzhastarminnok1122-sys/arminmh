@@ -256,13 +256,10 @@ export function Stars({ n = 5, size = 14 }) {
   );
 }
 
-/* ---------------- Dual-state Price (قیمت خط‌خورده + قیمت نهایی رنگ برند) ---------------- */
-export function Price({ value, old, size = '' }) {
+/* ---------------- قیمت نهایی ---------------- */
+export function Price({ value, size = '' }) {
   return (
     <span className={cn('price', size && `price-${size}`)}>
-      {old && Number(old) > Number(value || 0) ? (
-        <s className="price-old" style={{ textDecoration: 'line-through', color: 'var(--muted-2)' }}>{fmtToman(old)}</s>
-      ) : null}
       {value != null ? (
         <b className="price-new" style={{ color: 'var(--brand)' }}>{fmtToman(value)}</b>
       ) : (
@@ -359,8 +356,8 @@ export function Reveal({ children, className, style, as: Tag = 'div' }) {
 }
 
 /* ---------------- فیلد شماره موبایل با بررسی زنده ---------------- */
-export function PhoneInput({ value, onChange, placeholder = '0912 345 6789', autoFocus }) {
-  const err = value ? phoneError(value) : null;
+export function PhoneInput({ value, onChange, placeholder = '0912 345 6789', autoFocus, readOnly = false }) {
+  const err = value && !readOnly ? phoneError(value) : null;
   const good = value && !err;
   return (
     <div className="phone-wrap">
@@ -368,7 +365,7 @@ export function PhoneInput({ value, onChange, placeholder = '0912 345 6789', aut
         <input
           className={cn('input', err && 'err', good && 'ok')}
           value={value} onChange={(e) => onChange(e.target.value)}
-          placeholder={placeholder} inputMode="tel" dir="ltr" autoFocus={autoFocus}
+          placeholder={placeholder} inputMode="tel" dir="ltr" autoFocus={autoFocus} readOnly={readOnly}
           autoComplete="tel"
         />
         {value && (

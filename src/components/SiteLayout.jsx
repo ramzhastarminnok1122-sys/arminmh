@@ -4,7 +4,6 @@ import { useStore } from '../lib/store';
 import { Icon, Logo, Btn } from './ui';
 import { toFa, cn, telHref, waHref } from '../lib/utils';
 import Chatbot from './Chatbot';
-import Preloader from './Preloader';
 import VpnBanner from './VpnBanner';
 import CartDrawer from './CartDrawer';
 import ScrollToTopBtn from './ScrollToTopBtn';
@@ -116,7 +115,6 @@ export default function SiteLayout() {
 
   return (
     <div className="site-root">
-      <Preloader />
       <VpnBanner />
 
       {s.status !== 'active' && (
@@ -152,7 +150,7 @@ export default function SiteLayout() {
 
             <AccountBtn />
             
-            <Link to="/tech" className="tech-entry-link" title="ورود تکنسین / همکاران" aria-label="ورود تکنسین / همکاران">
+            <Link to="/tech" className="tech-entry-link" title="ورود امدادگر" aria-label="ورود امدادگر">
               <Icon name="wrench" size={17} />
             </Link>
             <Btn to="/emergency" variant="red" icon="bolt" size="sm" className="header-em-btn">درخواست امداد</Btn>
@@ -266,37 +264,21 @@ export default function SiteLayout() {
   );
 }
 
-export const CUST_KEY = 'chb_customer';
-
 export function useCustomer() {
-  const [cust, setCust] = useState(() => {
-    try { return JSON.parse(localStorage.getItem(CUST_KEY)) || null; } catch { return null; }
-  });
-  useEffect(() => {
-    const handle = () => {
-      try { setCust(JSON.parse(localStorage.getItem(CUST_KEY)) || null); } catch { setCust(null); }
-    };
-    window.addEventListener('storage', handle);
-    window.addEventListener('customer_changed', handle);
-    return () => {
-      window.removeEventListener('storage', handle);
-      window.removeEventListener('customer_changed', handle);
-    };
-  }, []);
-  return [cust, setCust];
+  return [useStore().customer];
 }
 
 function AccountBtn() {
   const [cust] = useCustomer();
   if (cust) {
     return (
-      <Link to="/account" className="acct-btn on" title="حساب کاربری من">
+      <Link to="/account" className="acct-btn on" aria-label="حساب کاربری من" title="حساب کاربری من">
         <Icon name="user" size={17} /><span className="acct-name">{cust.name.split(' ')[0]}</span>
       </Link>
     );
   }
   return (
-    <Link to="/auth" className="acct-btn">
+    <Link to="/auth" className="acct-btn" aria-label="ورود یا عضویت">
       <Icon name="user" size={17} /><span className="acct-name">ورود | عضویت</span>
     </Link>
   );
@@ -389,7 +371,7 @@ function Footer() {
 
         <div className="footer-bottom">
           <span>© تمامی حقوق مادی و معنوی متعلق به «{s.brandName || 'امداد باتری ایرانیان'}» بوده و تحت حفاظت قوانین جرایم رایانه‌ای است.</span>
-          <span>ارسال، نصب و تست دینام رایگان در چابهار و مرز ریمدان • امداد سنگین تا ۱۵۰ کیلومتر</span>
+          <span>ارسال، نصب و تست دینام رایگان در چابهار و مرز ریمدان</span>
         </div>
       </div>
     </footer>

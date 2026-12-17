@@ -3,12 +3,10 @@ import { Link } from 'react-router-dom';
 import { useStore } from '../lib/store';
 import { Btn, Icon, Stars, Badge, Reveal, Empty, Field, PhoneInput } from '../components/ui';
 import { dOnly, toFa, cn, nameError, phoneError, normPhone, checkReviewProfanity, uid } from '../lib/utils';
-import { notifyOwner } from '../lib/notify';
 import { persistCustomerRecord } from '../lib/customerRecords';
 
 const AV = ['#1e6bff', '#17b26a', '#ffb800', '#8b5cf6', '#ee3a2c', '#0a94c8'];
 const MY_REVIEWS_KEY = 'chb_my_review_ids';
-const CUST_KEY = 'chb_customer';
 const REVIEW_DRAFT_KEY = 'chb_review_draft_v1';
 const scopedReviewKey = (key, account) => {
   const identity = account && (account.id || account.phone);
@@ -18,17 +16,15 @@ const reviewDraftKey = (account) => scopedReviewKey(REVIEW_DRAFT_KEY, account);
 const reviewIdsKey = (account) => scopedReviewKey(MY_REVIEWS_KEY, account);
 
 export default function ReviewsPage() {
-  const { state, update, toast } = useStore();
-  const acct = (() => {
-    try { return JSON.parse(localStorage.getItem(CUST_KEY)) || null; } catch { return null; }
-  })();
+  const { state, toast } = useStore();
+  const { customer:acct } = useStore();
   const draftKey = reviewDraftKey(acct);
   const myIdsStorageKey = reviewIdsKey(acct);
   const activeDraftKeyRef = useRef(draftKey);
   const skipDraftWriteRef = useRef(false);
 
   const [myIds, setMyIds] = useState(() => {
-    try { return JSON.parse(localStorage.getItem(myIdsStorageKey)) || []; } catch { return []; }
+    try { return JSON.parse(sessionStorage.getItem(myIdsStorageKey)) || []; } catch { return []; }
   });
 
   const [form, setForm] = useState(() => {
@@ -45,7 +41,7 @@ export default function ReviewsPage() {
       let draft = null;
       try { draft = JSON.parse(sessionStorage.getItem(draftKey) || 'null'); } catch {}
       let ids = [];
-      try { ids = JSON.parse(localStorage.getItem(myIdsStorageKey) || '[]') || []; } catch {}
+      try { ids = JSON.parse(sessionStorage.getItem(myIdsStorageKey) || '[]') || []; } catch {}
       setMyIds(ids);
       setForm({
         name: draft?.name || acct?.name || '',
@@ -71,14 +67,14 @@ export default function ReviewsPage() {
 
   const allReviews = state.reviews || [];
   const approved = allReviews.filter((r) => r.approved);
-  const myPending = allReviews.filter((r) => !r.approved && myIds.includes(r.id));
+  const myPending = allReviews.filter((r) => !r.approved && (acct || myIds.includes(r.id)));
   const media = state.media || [];
   const avg = approved.length
     ? (approved.reduce((a, r) => a + r.rating, 0) / approved.length).toFixed(1)
-    : '۵.۰';
+    : '—';
 
   const nErr = nameError(form.name);
-  const pErr = phoneError(form.phone);
+  const pErr = acct ? null : phoneError(form.phone);
   const tClean = form.text.trim();
   const profanityCheck = tClean.length >= 6 ? checkReviewProfanity(`${form.name} ${tClean}`) : { clean: true };
   const tErr = tClean.length < 10
@@ -102,40 +98,10 @@ export default function ReviewsPage() {
     }
 
     setSubmitting(true);
-    let ipMasked = 'ثبت‌شده';
-
-    try {
-      const res = await fetch('/api/reviews/moderate', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          name: form.name.trim(),
-          phone: normPhone(form.phone),
-          text: tClean
-        })
-      });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok || data.ok === false) {
-        const msg = data.error || 'امکان ثبت این متن وجود ندارد.';
-        setServerErr(msg);
-        toast(msg, 'error');
-        setSubmitting(false);
-        return;
-      }
-      if (data.ipMasked) ipMasked = data.ipMasked;
-    } catch {
-      const msg = 'ارتباط با سرور برقرار نشد؛ دیدگاه شما ثبت نشده است. پس از اتصال دوباره تلاش کنید.';
-      setServerErr(msg);
-      toast(msg, 'error');
-      setSubmitting(false);
-      return;
-    }
-
     const newRev = {
       id: uid(),
       name: form.name.trim().replace(/\s+/g, ' '),
-      phone: normPhone(form.phone), // محرمانه — فقط قابل رویت در پنل مدیریت
-      ipMasked,
+      phone: normPhone(acct?.phone || form.phone), // محرمانه — فقط قابل رویت در پنل مدیریت
       rating: Number(form.rating || 5),
       text: tClean,
       approved: false, // در انتظار تایید مدیریت
@@ -154,19 +120,9 @@ export default function ReviewsPage() {
       return;
     }
 
-    update((s) => ({
-      ...s,
-      reviews: [savedReview, ...(s.reviews || []).filter((x) => x.id !== savedReview.id)]
-    }));
-
     const nextIds = [savedReview.id, ...myIds].slice(0, 20);
     setMyIds(nextIds);
-    try { localStorage.setItem(myIdsStorageKey, JSON.stringify(nextIds)); } catch {}
-
-    notifyOwner(state, {
-      title: '⭐ نظر جدید در انتظار تایید',
-      body: `${newRev.name} (${newRev.phone}) — امتیاز ${toFa(newRev.rating)}/۵:\n${newRev.text}`
-    });
+    try { sessionStorage.setItem(myIdsStorageKey, JSON.stringify(nextIds)); } catch {}
 
     setSubmitting(false);
     setSubmittedSuccess(true);
@@ -235,7 +191,8 @@ export default function ReviewsPage() {
 
             <Field label="شماره موبایل معتبر (محرمانه — نمایش داده نمی‌شود)">
               <PhoneInput
-                value={form.phone}
+                readOnly={!!acct}
+                value={acct?.phone || form.phone}
                 onChange={(v) => setForm({ ...form, phone: v })}
                 placeholder="0915 123 4567"
               />

@@ -3,10 +3,8 @@ import { useNavigate } from 'react-router-dom';
 import { useStore } from '../lib/store';
 import { Btn, Icon, Modal, Field, Badge, Empty } from '../components/ui';
 import { cn, isMobile, normPhone, toFa, toEn, fmtToman, uid } from '../lib/utils';
-import { notifyOwner, fmMoney } from '../lib/notify';
 import { persistCustomerRecord } from '../lib/customerRecords';
 
-const CUST_KEY = 'chb_customer';
 const normalizeSearchText = (value) => toEn(String(value || ''))
   .toLowerCase()
   .replace(/[أإآٱ]/g, 'ا')
@@ -18,15 +16,13 @@ const normalizeSearchText = (value) => toEn(String(value || ''))
 
 export default function Batteries() {
   const {
-    state, update, toast,
+    state, toast,
     cart, addToCart, setCartQty, cartCount, setCartOpen
   } = useStore();
   const nav = useNavigate();
-  const [acct] = useState(() => {
-    try { return JSON.parse(localStorage.getItem(CUST_KEY)) || null; } catch { return null; }
-  });
+  const { customer:acct } = useStore();
 
-  const [category, setCategory] = useState('all'); // all | light | semi | heavy
+  const [category, setCategory] = useState('all'); // all | light | heavy
   const [brand, setBrand] = useState('');
   const [cap, setCap] = useState('');
   const [q, setQ] = useState('');
@@ -42,7 +38,7 @@ export default function Batteries() {
   const [touched, setTouched] = useState(false);
   const [submittingOrder, setSubmittingOrder] = useState(false);
 
-  const all = (state.batteries || []).filter((b) => b.active !== false);
+  const all = useMemo(() => state.batteries.map(b => b.active ? b : { ...b, stock:'out' }), [state.batteries]);
   const brands = [...new Set(all.map((b) => b.brand))];
   const caps = [...new Set(all.map((b) => b.capacity))].sort((a, b) => a - b);
 
@@ -56,8 +52,7 @@ export default function Batteries() {
     const qClean = normalizeSearchText(q);
     let l = all.filter((b) => {
       if (category === 'light' && b.capacity > 74) return false;
-      if (category === 'semi' && (b.capacity <= 74 || b.capacity > 100)) return false;
-      if (category === 'heavy' && b.capacity < 150) return false;
+      if (category === 'heavy' && b.capacity !== 225) return false;
       if (brand && b.brand !== brand) return false;
       if (cap && String(b.capacity) !== cap) return false;
       if (qClean) {
@@ -75,7 +70,7 @@ export default function Batteries() {
 
   const liveOrderFor = orderFor ? (state.batteries || []).find((b) => b.id === orderFor.id) || orderFor : null;
   const orderPriceChanged = Boolean(orderFor && liveOrderFor && Number(liveOrderFor.price) !== Number(orderFor.price));
-  const orderValid = form.name.trim().length >= 3 && isMobile(form.phone) && form.address.trim().length >= 5;
+  const orderValid = form.name.trim().length >= 3 && (!!acct || isMobile(form.phone)) && form.address.trim().length >= 5;
 
   const submitOrder = async () => {
     if (!navigator.onLine || submittingOrder) {
@@ -121,21 +116,10 @@ export default function Batteries() {
       note: form.note.trim(),
       address: form.address.trim(),
       price: finalPrice,
-      listPrice: finalPrice,
-      discount: 0,
-      discountCode: null,
-      paid: false,
-      status: 'در انتظار پرداخت',
-      createdAt: Date.now()
     };
     setSubmittingOrder(true);
     try {
       const savedOrder = await persistCustomerRecord('order', order);
-      update((s) => ({ ...s, orders: [savedOrder, ...(s.orders || []).filter((x) => x.id !== savedOrder.id)] }));
-      notifyOwner(state, {
-        title: '🛒 سفارش باتری جدید',
-        body: `${savedOrder.name} — ${savedOrder.phone}\n${savedOrder.batteryLabel} — ${fmMoney(savedOrder.price)} تومان\n${savedOrder.address}`
-      });
       setOrderFor(null);
       setPriceNeedsConfirm(false);
       setTouched(false);
@@ -156,10 +140,10 @@ export default function Batteries() {
     <div className="page">
       <div className="container">
         <div className="page-head" style={{ textAlign: 'center' }}>
-          <span className="kicker">ارسال، نصب و تست دینام رایگان در چابهار و مرز ریمدان • امداد سنگین تا ۱۵۰ کیلومتر</span>
+          <span className="kicker">ارسال، نصب و تست دینام رایگان در چابهار و مرز ریمدان</span>
           <h1>فروشگاه و لیست قیمت روز باتری</h1>
           <p style={{ marginInline: 'auto' }}>
-            عرضه مستقیم باتری‌های آکبند <b>آذر (AZAR)</b>، <b>کارپیل (اشجع)</b>، <b>کومهو (وایا باتری)</b> و <b>ای‌پلاس (دورنا باتری)</b> از ۵۰ تا ۲۲۵ آمپر با گارانتی معتبر شرکتی.
+            عرضه مستقیم باتری‌های آکبند <b>آذر (AZAR)</b> و <b>کارپیل (اشجع)</b> در آمپرهای ۵۰، ۵۵، ۶۰، ۶۶، ۷۰، ۷۴ و ۲۲۵ با گارانتی معتبر شرکتی.
           </p>
         </div>
 
@@ -182,8 +166,7 @@ export default function Batteries() {
           {[
             ['all', `همه باتری‌ها (${toFa(all.length)})`],
             ['light', '🚗 سواری و سبک (۵۰ تا ۷۴ آمپر)'],
-            ['semi', '🚙 شاسی و نیمه‌سنگین (۹۰ و ۱۰۰ آمپر)'],
-            ['heavy', '🚚 سنگین، تریلی و لنج (۱۵۰ تا ۲۲۵ آمپر)']
+            ['heavy', '🚚 سنگین، تریلی و لنج (۲۲۵ آمپر)']
           ].map(([id, lbl]) => (
             <button
               key={id}
@@ -344,15 +327,15 @@ export default function Batteries() {
               <Field label="نام و نام خانوادگی" error={touched && form.name.trim().length < 3 && 'نام را کامل بنویسید'}>
                 <input
                   className={cn('input', touched && form.name.trim().length < 3 && 'err')}
-                  value={form.name}
+                  readOnly={!!acct} value={form.name}
                   onChange={(e) => setForm({ ...form, name: e.target.value })}
                   placeholder="مثلاً: محمد آرمین محمدی"
                 />
               </Field>
-              <Field label="شماره موبایل" error={touched && !isMobile(form.phone) && 'شماره موبایل معتبر وارد کنید'}>
+              <Field label="شماره موبایل" error={touched && !(!!acct || isMobile(form.phone)) && 'شماره موبایل معتبر وارد کنید'}>
                 <input
-                  className={cn('input', touched && !isMobile(form.phone) && 'err')}
-                  value={form.phone}
+                  className={cn('input', touched && !(!!acct || isMobile(form.phone)) && 'err')}
+                  readOnly={!!acct} value={form.phone}
                   onChange={(e) => setForm({ ...form, phone: e.target.value })}
                   placeholder="0915 123 4567"
                   dir="ltr"

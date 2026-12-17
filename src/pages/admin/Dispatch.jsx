@@ -1,11 +1,44 @@
 import React, { useMemo, useState } from 'react';
+import { MissionLink } from './MissionLink';
 import { useSearchParams } from 'react-router-dom';
 import { useStore, ORDER, LABEL, RANK } from '../../lib/store';
 import { Btn, Icon, Modal, StatusBadge, Field, Empty, Badge } from '../../components/ui';
-import { cn, toFa, toEn, dt, ago, uid, normPhone, isToday } from '../../lib/utils';
+import { RouteInfo } from '../../components/RescueDeposit';
+import { cityAmount } from '../../../shared/dispatch.mjs';
+import { fmtToman, cn, toFa, toEn, dt, ago, uid, normPhone, isToday } from '../../lib/utils';
+
+function ReviewDrive({ job }) {
+  const { act, state } = useStore();
+  const [input, setInput] = useState('');
+  const [saving, setSaving] = useState(false);
+  const minutes = /^\d{1,4}$/.test(input) && Number(input) <= 1440 ? Number(input) : null;
+  const save = async () => {
+    setSaving(true);
+    await act('routeTime', { id: job.id, minutes }, 'بیعانه برای پرداخت مشتری ثبت شد.');
+    setSaving(false);
+  };
+  const { lat, lng, desc } = job.location;
+  const shop = job.deposit.origin || state.settings.shopLocation;
+  return (
+    <div className="drive-estimate attention">
+      <b>بررسی مسیر داخل چابهار</b>
+      <p>{shop?.address || state.settings.address} ← {desc}</p>
+      {shop && lat != null && lng != null && (
+        <a className="btn-link" target="_blank" rel="noopener noreferrer"
+          href={`https://www.google.com/maps/dir/?api=1&origin=${shop.lat},${shop.lng}&destination=${lat},${lng}&travelmode=driving`}>دیدن مسیر رانندگی</a>
+      )}
+      <Field label="زمان رانندگی از مغازه (دقیقه)" hint="مسیر را بررسی کنید. این مبلغ بعد از ثبت قابل تغییر نیست.">
+        <input className="input" inputMode="numeric" value={input} placeholder="زمان مسیر به دقیقه" onChange={e => setInput(toEn(e.target.value).trim())} />
+      </Field>
+      <Btn icon="check" disabled={minutes === null || saving} onClick={save}>
+        ثبت بیعانه{minutes !== null && `: ${fmtToman(cityAmount(minutes))}`}
+      </Btn>
+    </div>
+  );
+}
 
 export default function Dispatch() {
-  const { state, update, patch, toast } = useStore();
+  const { state, act, toast } = useStore();
   const [sp, setSp] = useSearchParams();
   const [statusF, setStatusF] = useState('all');
   const [q, setQ] = useState('');
@@ -34,88 +67,21 @@ export default function Dispatch() {
   const close = () => { sp.delete('open'); setSp(sp, { replace: true }); setNote(''); setChatMsg(''); };
 
   const [chatMsg, setChatMsg] = useState('');
-  const sendChat = () => {
-    if (!chatMsg.trim() || !req) return;
-    patch('requests', req.id, { chat: [...(req.chat || []), { id: uid(), from: 'agent', text: chatMsg.trim(), at: Date.now(), by: 'پشتیبانی' }] });
-    setChatMsg('');
-    toast('پیام شما برای مشتری ارسال شد.');
+  const sendChat = async () => {
+    if (chatMsg.trim() && await act('chat',{ id:req.id, text:chatMsg })) setChatMsg('');
   };
-
   const waiveDeposit = () => {
-    patch('requests', req.id, { deposit: { ...(req.deposit || {}), status: 'waived' } });
-    toast('مشتری از بیعانه معاف شد؛ اعزام آزاد است.');
-  };
-  const approveDeposit = () => {
-    const pay = (state.payments || []).find((p) => p.kind === 'deposit' && p.refId === req.code);
-    if (pay) patch('payments', pay.id, { status: 'approved' });
-    patch('requests', req.id, { deposit: { ...(req.deposit || {}), status: 'approved', paid: true } });
-    toast('بیعانه تایید شد؛ اعزام فعال شد.');
+    const reason = window.prompt('علت معافیت از بیعانه چیست؟ این تصمیم در پرونده ثبت می‌شود.');
+    if (reason?.trim()) act('waive', { id:req.id, reason }, 'معافیت ثبت شد.');
   };
   const depStatus = req?.deposit?.status;
-  const depPay = req ? (state.payments || []).find((p) => p.kind === 'deposit' && p.refId === req.code) : null;
-
-  const setStatus = (st) => {
-    const nowTs = Date.now();
-    const depositSetting = state.settings?.deposit || { enabled: true, amount: 80000 };
-    const depositCleared = !depositSetting.enabled || Number(depositSetting.amount || 0) <= 0 ||
-      req.deposit?.status === 'approved' || req.deposit?.status === 'paid' || req.deposit?.status === 'waived' || req.deposit?.paid === true;
-    if (RANK[st] >= 3 && !depositCleared) {
-      toast('برای اعزام، ابتدا بیعانه را تایید یا مشتری را از پرداخت معاف کنید.', 'error');
-      return;
-    }
-    if (st === 'done' && !req.report) {
-      toast('برای بستن پرونده، ابتدا امدادگر باید گزارش و مبلغ نهایی را ثبت کند.', 'error');
-      return;
-    }
-    const autoPaidByDeposit = st === 'done' && req.report && (Number(req.report.price || 0) <= 0 || (depositCleared &&
-      (req.deposit?.status === 'approved' || req.deposit?.status === 'paid' || req.deposit?.paid === true) &&
-      Number(req.report.price || 0) <= Number(req.deposit.amount || depositSetting.amount || 0)));
-    patch('requests', req.id, {
-      status: st,
-      adminStatusOverride: st,
-      adminStatusOverrideAt: nowTs,
-      invoicePaid: req.invoicePaid || autoPaidByDeposit,
-      manualHold: true,
-      enrouteAt: st === 'enroute' ? (req.enrouteAt || nowTs) : req.enrouteAt,
-      arrivedAt: st === 'arrived' ? (req.arrivedAt || nowTs) : req.arrivedAt,
-      doneAt: st === 'done' ? (req.doneAt || nowTs) : req.doneAt,
-      timeline: [...(req.timeline || []).filter((t) => t.status !== st), { status: st, at: nowTs }]
-    });
-    toast(`وضعیت به «${LABEL[st]}» تغییر کرد.`);
+  const depPay = req && state.payments.find(p => p.kind === 'deposit' && p.refId === req.code);
+  const setStatus = status => {
+    if (status === 'enroute' && !window.confirm('آیا حرکت را با امدادگر هماهنگ کرده‌اید؟ این کار به معنی پذیرش است و به مشتری اعلام می‌شود.')) return;
+    act('advance',{ id:req.id,status },'وضعیت جدید ثبت شد.');
   };
+  const assign = techId => act('assign',{ id:req.id,techId },'مسئول درخواست به‌روز شد.');
 
-  const assign = (techId) => {
-    const nowTs = Date.now();
-    const depSetting = state.settings?.deposit || { enabled: true, amount: 80000 };
-    const depCleared = !depSetting.enabled || Number(depSetting.amount || 0) <= 0 || req.deposit?.status === 'approved' || req.deposit?.status === 'paid' || req.deposit?.status === 'waived' || req.deposit?.paid === true;
-    if (techId && !depCleared) {
-      toast('پیش از تخصیص و اعزام، بیعانه را تایید کنید یا پرونده را از پرداخت معاف کنید.', 'error');
-      return;
-    }
-    if (!techId) {
-      const revertStatus = req.status === 'assigned' ? 'reviewing' : req.status;
-      patch('requests', req.id, {
-        technicianId: null,
-        manualHold: true,
-        status: revertStatus,
-        adminStatusOverride: revertStatus,
-        adminStatusOverrideAt: nowTs,
-        timeline: req.status === 'assigned' ? (req.timeline || []).filter((t) => t.status !== 'assigned') : req.timeline
-      });
-      toast('تخصیص امدادگر برداشته شد.');
-      return;
-    }
-    patch('requests', req.id, {
-      technicianId: techId,
-      manualHold: true,
-      status: RANK[req.status] < 2 ? 'assigned' : req.status,
-      timeline: RANK[req.status] < 2 ? [...(req.timeline || []).filter((t) => t.status !== 'assigned'), { status: 'assigned', at: nowTs }] : req.timeline
-    });
-    const chosen = (state.technicians || []).find((x) => x.id === techId);
-    toast(chosen ? `${chosen.name} به پرونده ${req.code} تخصیص داده شد.` : 'امدادگر تخصیص داده شد.');
-  };
-
-  /* سورپرایز: نمودار ۷ روز اخیر — واقعی از درخواست‌های ثبت‌شده */
   const DAYS = ['ش', 'ی', 'د', 'س', 'چ', 'پ', 'ج'];
   const week = Array.from({ length: 7 }, (_, i) => {
     const d = new Date(); d.setDate(d.getDate() - (6 - i)); d.setHours(0, 0, 0, 0);
@@ -170,7 +136,7 @@ export default function Dispatch() {
                       <td><b>{r.name}</b><br /><small style={{ color: 'var(--muted-2)' }}>{toFa(r.phone)}</small></td>
                       <td>{r.problem}<br /><small style={{ color: 'var(--muted-2)' }}>{r.vehicle.brand} {r.vehicle.model}</small></td>
                       <td>{t ? <Badge tone="blue">{t.name}</Badge> : <span style={{ color: 'var(--muted-2)' }}>—</span>}</td>
-                      <td><StatusBadge status={r.status} /></td>
+                      <td><StatusBadge status={r.status} />{r.deposit?.paid && !r.technicianId && !r.report && <Badge tone="amber">نیاز به تخصیص</Badge>}{r.linkInfo?.sms === 'unknown' && <Badge tone="red">پیامک نامشخص</Badge>}{r.deposit?.status === 'awaiting_route' && <Badge tone="amber">بررسی مسیر</Badge>}</td>
                       <td style={{ color: 'var(--muted)', fontSize: '.8rem' }}>{ago(r.createdAt)}</td>
                       <td><button className="btn btn-ghost btn-sm" onClick={() => setSp({ open: r.id }, { replace: true })}><Icon name="eye" size={15} /> جزئیات</button></td>
                     </tr>
@@ -189,7 +155,7 @@ export default function Dispatch() {
       <Modal open={!!req} onClose={close} width={680} title={req ? `درخواست ${req.code}` : ''}
         footer={req && <>
           <Btn variant="ghost" onClick={close}>بستن</Btn>
-          {RANK[req.status] < 5 && <Btn variant="dark" icon="check" onClick={() => setStatus(ORDER[Math.min(5, RANK[req.status] + 1)])}>انتقال به مرحله بعد ({LABEL[ORDER[RANK[req.status] + 1]]})</Btn>}
+          {['new','assigned','enroute'].includes(req.status) && <Btn variant="dark" icon="check" onClick={() => setStatus(ORDER[Math.min(5, RANK[req.status] + 1)])}>انتقال به مرحله بعد ({LABEL[ORDER[RANK[req.status] + 1]]})</Btn>}
         </>}>
         {req && (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
@@ -203,14 +169,20 @@ export default function Dispatch() {
               <span style={{ color: 'var(--muted)', fontSize: '.85rem' }}>ثبت: {dt(req.createdAt)}</span>
             </div>
 
-            {depStatus === 'pending' && (
+            {req.deposit?.zone && <div className="drive-price">
+              <RouteInfo deposit={req.deposit} />
+              {req.deposit.amount > 0 && depStatus !== 'waived' && <strong>بیعانه: {fmtToman(req.deposit.amount)}</strong>}
+            </div>}
+            {!req.legacyCheck && depStatus === 'awaiting_route' && <ReviewDrive key={req.id} job={req} />}
+            {req.legacyCheck && <div className="note-box">تراکنش قبلی نیازمند تطبیق با گردش بانک است. از مشتری دوباره وجه نگیرید.</div>}
+            {req.surplus?.amount > 0 && <div className="note-box">مازاد بیعانه در انتظار رسیدگی: {toFa(req.surplus.amount.toLocaleString('en-US'))} تومان</div>}
+            {!req.legacyCheck && depStatus === 'pending' && (
               <div className="note-box" style={{ borderColor: 'rgba(255,184,0,.5)' }}>
                 <Icon name="shield" size={18} />
                 <span style={{ flex: 1 }}>بیعانه این مشتری هنوز تایید نشده{depPay ? ' — فیش آپلود شده:' : '.'}
                   {depPay?.receipt && <img src={depPay.receipt} alt="فیش بیعانه" style={{ maxWidth: 120, borderRadius: 8, marginInlineStart: 8 }} />}
                 </span>
                 <span style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-                  {depPay && <Btn variant="green" size="sm" icon="check" onClick={approveDeposit}>تایید بیعانه</Btn>}
                   <Btn variant="ghost" size="sm" onClick={waiveDeposit}>معافیت از بیعانه</Btn>
                 </span>
               </div>
@@ -234,20 +206,17 @@ export default function Dispatch() {
               )}
             </div>
 
+            <MissionLink row={req} />
             <div className="form-grid">
               <Field label="تخصیص امدادگر">
-                <select className="input" value={req.technicianId || ''} onChange={(e) => assign(e.target.value)}>
+                <select className="input" disabled={req.legacyCheck || depStatus === 'awaiting_route' || RANK[req.status] >= 3} value={req.technicianId || ''} onChange={(e) => assign(e.target.value)}>
                   <option value="">— انتخاب امدادگر —</option>
                   {(state.technicians || []).map((t) => (
-                    <option key={t.id} value={t.id}>{t.name} {t.online ? '🟢 آنلاین' : '⚪ آفلاین'} — {t.zone}</option>
+                    <option disabled={!t.online || !t.configured} key={t.id} value={t.id}>{t.name} {t.online ? '🟢 آنلاین' : '⚪ آفلاین'} — {t.zone}</option>
                   ))}
                 </select>
               </Field>
-              <Field label="تغییر وضعیت (دستی)">
-                <select className="input" value={req.status} onChange={(e) => setStatus(e.target.value)}>
-                  {ORDER.map((s) => <option key={s} value={s}>{LABEL[s]}</option>)}
-                </select>
-              </Field>
+              <div className="note-box">پایان کار فقط با گزارش امدادگر ثبت می‌شود. پرداخت فقط با تأیید درگاه است.</div>
             </div>
 
             {/* timeline */}
@@ -305,9 +274,7 @@ export default function Dispatch() {
                 <input className="input" value={note} onChange={(e) => setNote(e.target.value)} placeholder="یادداشت داخلی برای همکاران…" />
                 <Btn variant="dark" icon="plus" onClick={() => {
                   if (!note.trim()) return;
-                  patch('requests', req.id, { internalNotes: [...(req.internalNotes || []), { at: Date.now(), text: note.trim() }] });
-                  setNote('');
-                  toast('یادداشت ثبت شد.');
+                  act('note',{id:req.id,text:note},'یادداشت ثبت شد.').then(ok => { if (ok) setNote(''); });
                 }}>افزودن</Btn>
               </div>
             </div>
